@@ -156,7 +156,7 @@ Ak je zhoda neistá, názov čaká na identifikáciu v Spracované. Otvorte záz
 
 ## Katalóg a metadáta
 
-V Nastaveniach → Katalóg a metadáta nakonfigurujte prístup k TMDB, ak server potrebuje kľúč. Vyberte položku Kontrolné pripojenie pre jeho overenie.
+HWEncoderX môže používať jeden aplikačný kľúč TMDB pre všetky inštalácie. Ak prístup poskytuje projekt, filmy a epizódy môžete vyhľadávať a získavať ich údaje a obaly bez účtu TMDB. Server vyhľadáva v TMDB vo vybranom jazyku a opakovane používa uložené obrázky. V časti **Nastavenia → Katalóg a metadáta** nájdete stav TMDB a možnosť **Skontrolovať pripojenie**. Pole na zadanie kľúča sa zobrazí len vtedy, keď server nemá prístup.
 
 - **Automatický · Presný názov a rok.** Overené zápasy umožňujú export výstupných organizácií a metaúdajov. Ambiciózne výsledky vyžadujú preskúmanie.
 - **Recenzia v Spracované.** Otvorte záznam, hľadať názov, skontrolujte rok a zadajte sezónu a epizódu pre sériu. Potvrdiť zápas a vybrať, kedy exportovať alebo organizovať.

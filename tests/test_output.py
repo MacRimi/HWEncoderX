@@ -92,6 +92,20 @@ class OutputTests(unittest.TestCase):
             with patch.object(catalog,'PROJECT_TOKEN_FILE',token),patch.dict(os.environ,{},clear=True):
                 self.assertFalse(catalog.configured())
 
+    def test_application_key_works_without_a_personal_account(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from hwencoderx import catalog
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
+            key = Path(tmp) / 'app-key'
+            key.write_text('fixture-app-key\n')
+            with patch.object(catalog, 'APPLICATION_KEY_FILE', key), patch.object(catalog, 'PROJECT_TOKEN_FILE', Path(tmp) / 'token'):
+                self.assertTrue(catalog.configured())
+                self.assertEqual(catalog.credentials(), (None, 'fixture-app-key'))
+                with patch.dict(os.environ, {'TMDB_API_KEY': 'fixture-admin-key'}):
+                    self.assertEqual(catalog.credentials(), (None, 'fixture-admin-key'))
+
     def test_hlg_signal_is_retained(self):
         info={**HDR,'hdr':'HLG','color_transfer':'arib-std-b67'}
         args,_=media.plan('a','b',info,{**DEFAULTS,'color':'preserve'},GPU)

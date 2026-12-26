@@ -1131,6 +1131,14 @@ summary span {
   overflow-wrap: anywhere;
 }
 .settings-stack .provider-status.connected { color: var(--green); }
+.catalog-connection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.catalog-connection .text-button { padding: 4px 0; font-size: 12px; }
 .provider-divider {
   border-top: 1px solid var(--border);
   padding-top: 16px;

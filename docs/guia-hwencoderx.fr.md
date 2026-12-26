@@ -156,7 +156,7 @@ Lorsqu'un match est incertain, le titre attend l'identification dans Processed. 
 
 ## Catalogue et métadonnées
 
-Dans Paramètres → Catalogue et métadonnées, configurer l'accès à TMDB si le serveur a besoin d'une clé. Sélectionnez Vérifier la connexion pour la vérifier.
+HWEncoderX peut utiliser une seule clé d’application TMDB pour toutes les installations. Si le projet fournit l’accès, vous pouvez rechercher des films et des épisodes et obtenir leurs fiches et affiches sans compte TMDB. Le serveur interroge TMDB dans la langue choisie et réutilise les images en cache. Dans **Paramètres → Catalogue et métadonnées**, vous voyez l’état de TMDB et **Vérifier la connexion**. Le champ de saisie de la clé apparaît uniquement si le serveur ne dispose pas d’un accès.
 
 - **Automatique · Titre exact et année.** Les correspondances vérifiées permettent l'exportation de l'organisation et des métadonnées.
 - **Revue dans Processed.** Ouvrez le disque, recherchez le titre, vérifiez l'année et spécifiez la saison et l'épisode d'une série. Confirmez le match et choisissez quand exporter ou organiser.

@@ -156,7 +156,7 @@ When a match is uncertain, the title awaits identification in Processed. Open th
 
 ## Catalogue and metadata
 
-In Settings → Catalogue and metadata, configure access to TMDB if the server needs a key. Select Check connection to verify it.
+HWEncoderX can use one TMDB application key across installations. When the project provides access, you can search for movies and episodes and retrieve metadata and artwork without a TMDB account. The server queries TMDB in the selected language and reuses cached images. In **Settings → Catalogue and metadata**, you will see the TMDB status and **Check connection**. The key field appears only when the server lacks access.
 
 - **Automatic · Exact title and year.** Verified matches allow output organization and metadata export. Ambiguous results require review.
 - **Review in Processed.** Open the record, search for the title, check the year and specify the season and episode for a series. Confirm the match and choose when to export or organize.

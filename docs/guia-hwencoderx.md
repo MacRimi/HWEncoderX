@@ -156,7 +156,7 @@ Si no hay una coincidencia segura, el título queda pendiente de identificación
 
 ## Catálogo y metadatos
 
-En **Ajustes → Catálogo y metadatos**, configura el acceso a TMDB si el servidor aún no dispone de una clave. Usa **Comprobar conexión** para verificarla.
+HWEncoderX puede usar una única clave de aplicación de TMDB para todas las instalaciones. Cuando el proyecto proporciona el acceso, la búsqueda de películas y episodios, las fichas y las carátulas funcionan sin crear una cuenta de TMDB. El servidor hace las consultas en el idioma seleccionado y reutiliza las imágenes guardadas. En **Ajustes → Catálogo y metadatos** verás **TMDB configurado** y **Comprobar conexión**. El campo para introducir una clave solo aparece si el servidor carece de acceso.
 
 - **Automática · Título y año exactos.** Las coincidencias verificadas permiten organizar la salida y exportar metadatos. Los resultados ambiguos requieren revisión.
 - **Revisar en Procesados.** Abre la ficha, busca el título, verifica el año y, en series, indica temporada y episodio. Confirma la coincidencia y decide cuándo exportar u organizar.

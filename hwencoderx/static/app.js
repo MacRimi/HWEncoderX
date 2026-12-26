@@ -3423,6 +3423,8 @@ function renderProviderStatus() {
     $(id).classList.toggle("connected", Boolean(connected));
   };
   status("catalog-status", state.catalog_configured, state.catalog_configured ? "TMDB configurado" : "Configura el acceso a TMDB");
+  $("catalog-settings").hidden = Boolean(state.catalog_configured);
+  $("test-providers").hidden = !state.catalog_configured;
   status("ai-status", state.ai_configured, state.ai_configured ? "Proveedor configurado · " + (state.ai?.model || "IA") : "Proveedor pendiente de configurar");
   const flags = telegram.enabled ? "Avisos activos" : telegram.configured ? "Avisos desactivados" : "Bot pendiente de configurar";
   status("telegram-status", telegram.enabled, [flags, telegram.enabled && telegram.last].filter(Boolean).join(" · "));

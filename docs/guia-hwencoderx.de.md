@@ -156,7 +156,7 @@ Wenn eine Übereinstimmung unsicher ist, wartet der Titel auf die Identifizierun
 
 ## Katalog und Metadaten
 
-Konfigurieren Sie unter Einstellungen → Katalog und Metadaten den Zugriff auf TMDB, wenn der Server einen Schlüssel benötigt. Wählen Sie die Verbindung prüfen, um sie zu überprüfen.
+HWEncoderX kann einen einzigen TMDB-Anwendungsschlüssel für alle Installationen verwenden. Wenn das Projekt den Zugriff bereitstellt, können Sie ohne eigenes TMDB-Konto Filme und Folgen suchen sowie Metadaten und Bilder abrufen. Der Server fragt TMDB in der gewählten Sprache ab und verwendet gespeicherte Bilder erneut. Unter **Einstellungen → Katalog und Metadaten** sehen Sie den TMDB-Status und **Verbindung prüfen**. Das Schlüsselfeld erscheint nur, wenn der Server keinen Zugriff hat.
 
 - **Automatisch · Genauer Titel und Jahr.** Verifizierte Übereinstimmungen ermöglichen die Ausgabeorganisation und den Metadatenexport. Mehrdeutige Ergebnisse erfordern eine Überprüfung.
 - **Die Aufzeichnung öffnen, nach dem Titel suchen, das Jahr überprüfen und die Jahreszeit und Episode für eine Serie angeben.**

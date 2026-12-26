@@ -10,9 +10,9 @@
     />
     <title>HWEncoderX · Control de vídeo</title>
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/style.css?v=language-72" />
+    <link rel="stylesheet" href="/style.css?v=catalog-73" />
     <script src="/i18n.js?v=72" defer></script>
-    <script src="/app.js?v=language-71" defer></script>
+    <script src="/app.js?v=catalog-73" defer></script>
   </head>
   <body>
     <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -1238,20 +1238,22 @@
                     <svg><use href="#spark" /></svg>
                     <h2>Catálogo y metadatos</h2>
                   </div>
-                  <div id="catalog-status" class="provider-status"></div>
+                  <div class="catalog-connection">
+                    <div id="catalog-status" class="provider-status"></div>
+                    <button id="test-providers" type="button" class="text-button" hidden>Comprobar conexión</button>
+                  </div>
                   <label for="metadata_mode">Identificación de vídeos tras la conversión</label>
                   <select id="metadata_mode" aria-describedby="metadata-mode-help">
                     <option value="review">Revisar en Procesados</option>
                     <option value="automatic">Automática · Título y año exactos</option>
                   </select>
                   <p class="field-help" id="metadata-mode-help"></p>
-                  <details class="input-advanced">
+                  <details class="input-advanced" id="catalog-settings" hidden>
                     <summary>Acceso a TMDB</summary>
                     <label for="catalog-key">Clave de la aplicación</label>
                     <input id="catalog-key" type="password" autocomplete="new-password" />
                     <div class="provider-actions">
                       <button type="button" id="save-catalog-key" class="button secondary">Guardar acceso</button>
-                      <button type="button" id="test-providers" class="text-button">Comprobar conexión</button>
                     </div>
                   </details>
                   <div class="provider-divider">

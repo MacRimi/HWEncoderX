@@ -36,6 +36,13 @@ assert.equal(get('rule-count').textContent,0);assert.match(get('queue-routing-su
 context.fixture.routing={fallback:'skip',rules:[{id:'one',name:'Activa',enabled:true,settings:{...context.fixture.settings}},{id:'two',name:'Inactiva',enabled:false,settings:{...context.fixture.settings}}]};
 vm.runInContext('renderState()',context);assert.equal(get('rule-count').textContent,1);assert.equal(get('queue-routing-summary').textContent,'Primera coincidencia por archivo · Resto: omitir archivo');
 delete context.fixture.routing;vm.runInContext('renderState()',context);
+assert.equal(get('catalog-settings').hidden,false);
+assert.equal(get('test-providers').hidden,true);
+context.fixture.catalog_configured=true;
+vm.runInContext('renderProviderStatus()',context);
+assert.equal(get('catalog-settings').hidden,true);
+assert.equal(get('test-providers').hidden,false);
+delete context.fixture.catalog_configured;
 assert.match(get('jobs').innerHTML,/Progreso del archivo/);assert.match(get('jobs').innerHTML,/42,5%/);assert.match(get('jobs').innerHTML,/<progress max="100" value="42.5"/);
 context.analysisFixture={...running,progress:0,detail:'Analizando tamaño real de vídeo y pistas…',analysis:{phase:'input',percent:42.5,bytes_read:425000000,total_bytes:1000000000}};
 const phaseMarkup=vm.runInContext('jobProgress(analysisFixture)',context);

@@ -156,7 +156,7 @@ Quando una partita è incerta, il titolo attende l'identificazione in Processed.
 
 ## Catalogo e metadati
 
-In Impostazioni → Catalogo e metadati, configurare l'accesso a TMDB se il server ha bisogno di una chiave.
+HWEncoderX può usare un’unica chiave applicativa TMDB per tutte le installazioni. Quando il progetto fornisce l’accesso, puoi cercare film ed episodi e ottenere schede e copertine senza un account TMDB. Il server interroga TMDB nella lingua selezionata e riutilizza le immagini in cache. In **Impostazioni → Catalogo e metadati** trovi lo stato di TMDB e **Verifica connessione**. Il campo per la chiave appare solo se il server non ha accesso.
 
 - **Automatico · Titolo esatto e anno.** Le partite verificate consentono l'organizzazione di uscita e l'esportazione di metadati.
 - **Aprire il record, cercare il titolo, controllare l'anno e specificare la stagione e l'episodio per una serie.** Confermare la partita e scegliere quando esportare o organizzare.

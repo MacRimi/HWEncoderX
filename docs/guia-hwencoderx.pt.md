@@ -156,7 +156,7 @@ Quando uma partida é incerta, o título aguarda identificação em Processed. A
 
 ## Catálogo e metadados
 
-Em Configurações → Catálogo e metadados, configure o acesso ao TMDB se o servidor precisar de uma chave. Selecione Verificar conexão para verificar.
+O HWEncoderX pode utilizar uma única chave de aplicação TMDB em todas as instalações. Quando o projeto fornece o acesso, pode pesquisar filmes e episódios e obter fichas e capas sem uma conta TMDB. O servidor consulta o TMDB no idioma selecionado e reutiliza as imagens em cache. Em **Definições → Catálogo e metadados**, pode ver o estado do TMDB e **Verificar ligação**. O campo da chave só aparece se o servidor não tiver acesso.
 
 - **Automático · Título e ano exatos.** Correspondências verificadas permitem a organização de saída e exportação de metadados. Resultados ambíguos requerem revisão.
 - **Revisão em Processado.** Abra o registro, procure pelo título, verifique o ano e especifique a estação e o episódio para uma série. Confirme a correspondência e escolha quando exportar ou organizar.

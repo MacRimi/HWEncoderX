@@ -170,6 +170,8 @@ NVENC admission uses reported free VRAM and a conservative surface estimate to a
 
 ## Catalogue access
 
+The project can provide a single application key for multiple installations. The app uses that key for catalogue searches, metadata and artwork lookup. Users can select their language independently. The server caches images and translated records. The API reports whether TMDB is configured without returning the key. An administrator can override the default through the environment.
+
 HWEncoderX accepts a TMDB application API key in Settings or through `TMDB_API_KEY`. For the application read access token, use `TMDB_ACCESS_TOKEN` or the optional [Compose overlay](compose.tmdb.yaml). A key saved in Settings overrides environment credentials. Without an override, the app reads `/run/secrets/tmdb_access_token` at runtime.
 
 Keep the token file outside the source tree. Grant the container user (UID 10001) read access to that file. Set `TMDB_TOKEN_PATH` to its absolute path and use the 4.0 image with the overlay.
@@ -178,7 +180,7 @@ Keep the token file outside the source tree. Grant the container user (UID 10001
 docker compose -f compose.yaml -f compose.tmdb.yaml up -d --no-build
 ```
 
-For NVIDIA, add `-f compose.nvidia.yaml` before `up`. For local builds, replace `--no-build` with `--build`. To rotate the token, replace the file and recreate the container with `--force-recreate`. Verify access in Settings. The repository and images contain no project keys.
+For NVIDIA, add `-f compose.nvidia.yaml` before `up`. For local builds, replace `--no-build` with `--build`. To rotate the token, replace the file and recreate the container with `--force-recreate`. Verify access in Settings. The repository contains no project keys.
 
 See the [TMDB application authentication guide](https://developer.themoviedb.org/docs/authentication-application) and [Docker Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/).
 

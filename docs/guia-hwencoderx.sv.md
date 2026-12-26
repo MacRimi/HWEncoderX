@@ -156,7 +156,7 @@ När en match är osäker väntar titeln på identifiering i bearbetad. Öppna r
 
 ## Katalog och metadata
 
-I Inställningar → Katalog och metadata, konfigurera åtkomst till TMDB om servern behöver en nyckel. Välj Kontrollera anslutningen för att verifiera den.
+HWEncoderX kan använda en gemensam TMDB-appnyckel för alla installationer. När projektet ger åtkomst kan du söka efter filmer och avsnitt och hämta metadata och omslag utan ett TMDB-konto. Servern söker i TMDB på det valda språket och återanvänder sparade bilder. Under **Inställningar → Katalog och metadata** visas TMDB-status och **Kontrollera anslutningen**. Fältet för nyckeln visas bara om servern saknar åtkomst.
 
 - **Automatisk · Exakt titel och år.** Verifierade matcher tillåter utgångsorganisation och metadataexport. tvetydiga resultat kräver granskning.
 - **Öppna rekordet, sök efter titeln, kontrollera året och ange säsongen och avsnittet för en serie.** Bekräfta matchen och välj när du ska exportera eller organisera.
