@@ -6,32 +6,56 @@ HWEncoderX spracováva videá a obrázky Blu-ray alebo UHD ISO vo vstupnom prie�
 
 ## Nastavenie servera
 
-Docker Compose potrebuje prístup ku kompatibilnému GPU. Súbor [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) určuje zväzky a zdroje. Pre NVIDIA pridajte [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml) a nastavte prostredie NVIDIA v hostiteľskom systéme Docker.
+HWEncoderX 4.0 je dostupný ako [obraz na Docker Hube](https://hub.docker.com/r/macrimi/hwencoderx) pre Linux amd64. Môžete použiť Docker Compose alebo ho nainštalovať ako natívny kontajner LXC cez **OCI manager Apps v ProxMenux** na Proxmox VE 9.1 alebo novšom.
 
-| Funkcia | Cesta vnútri kontajnera | Príklad hostiteľa |
+V oboch prípadoch potrebujete kompatibilnú GPU a prístupový token pre HWEncoderX. Vygenerujte ho príkazom `openssl rand -hex 32` a uschovajte si ho na prihlásenie. Ak používate NAS, pred spustením skontrolujte jeho pripojenie.
+
+| Funkcia | Cesta vnútri kontajnera | Príklad na hostiteľovi |
 | --- | --- | --- |
 | Originály | `/input`, len na čítanie | `./data/input` |
 | Výsledky | `/output`, čítanie a zápis | `./data/output` |
-| Konfigurácia, fronta a vyrovnávacia pamäť | `/config`, prečítajte a píšte | `./data/config` |
+| Konfigurácia, fronta a vyrovnávacia pamäť | `/config`, čítanie a zápis | `./data/config` |
 
-1. Skopírujte [vzorovú konfiguráciu](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) do súboru `.env`. Nastavte `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` a `BIND_ADDRESS`. Token vytvorte príkazom `openssl rand -hex 32`.
-2. Skontrolujte skupiny video a render v hostiteľskom systéme. UID 10001 potrebuje právo čítať vstupné súbory, zapisovať do výstupného priečinka a používať GPU.
-3. Ak používate NAS, pred spustením Dockera skontrolujte montáž. Prázdny lokálny priečinok v mieste pripojenia vytvára prázdny zoznam súborov.
-4. Spustite službu. Pripojte sa na port 8098 a zadajte prístupový token. Použite HTTPS prostredníctvom reverzného proxy pre externé siete.
+V adresári projektu skopírujte [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) do `.env`. Nastavte `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` a `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pre prístup z iného zariadenia nastavte `BIND_ADDRESS` na lokálnu IP adresu servera. Obsahuje front v `/config/queue.sqlite3`, prihlasovacie údaje v `/config/providers.json` a obrázky v `/config/artwork`.
 
-Ak chcete použiť obraz z Docker Hubu v systéme Linux amd64, nastavte `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` v súbore `.env`. Spustite `docker compose pull` a potom `docker compose up -d --no-build`. Pre NVIDIA pridajte `-f compose.yaml -f compose.nvidia.yaml` za docker compose. Oficiálny obraz obsahuje aplikačný kľúč TMDB pre HWEncoderX.
+### Docker Compose
 
-```bash
-docker compose up -d --build
-```
+V adresári projektu skopírujte [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) do `.env`. Nastavte `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` a `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pre prístup z iného zariadenia nastavte `BIND_ADDRESS` na lokálnu IP adresu servera.
 
-Použite tento príkaz pre NVIDIA.
+Skontrolujte skupiny video a render na hostiteľovi a oprávnenia k adresárom. Pre Intel alebo AMD spustite tieto príkazy v adresári so súborom [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
 ```bash
-docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
+docker compose pull
+docker compose up -d --no-build
 ```
 
-Pri aktualizácii zachovajte konfiguračný zväzok. Obsahuje front v `/config/queue.sqlite3`, prihlasovacie údaje v `/config/providers.json` a obrázky v `/config/artwork`.
+Pre NVIDIA nastavte na hostiteľovi NVIDIA Container Toolkit, prostredie NVIDIA a špecifikáciu CDI. Pridajte [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml).
+
+```bash
+docker compose -f compose.yaml -f compose.nvidia.yaml pull
+docker compose -f compose.yaml -f compose.nvidia.yaml up -d --no-build
+```
+
+### ProxMenux · OCI manager Apps
+
+Na uzle Proxmox otvorte [OCI manager Apps](https://proxmenux.com/sk/docs/oci-manager/) a zvoľte inštaláciu obrazu mimo katalógu. Vyberte možnosť vložiť súbor Compose do terminálu, vložte tento blok a stlačte Ctrl+D.
+
+```yaml
+services:
+  hwencoderx:
+    image: macrimi/hwencoderx:4.0
+    user: "10001:10001"
+    ports:
+      - "8098:8098"
+    environment:
+      HWENCODERX_TOKEN: ${HWENCODERX_TOKEN}
+```
+
+1. Cestu k `.env` nechajte prázdnu a na výzvu `HWENCODERX_TOKEN` zadajte svoj token. Vyberte **rozšírenú inštaláciu**.
+2. V časti **ďalšie cesty** pripojte adresáre uzla do `/input` a `/output`. Pre `/input` povoľte iba čítanie. Pre `/config` vytvorte trvalý zväzok.
+3. V časti [zariadenia](https://proxmenux.com/sk/docs/oci-manager/hardware/) pridajte vykresľovací uzol Intel alebo AMD (napríklad `/dev/dri/renderD128`) alebo vyberte prostredie NVIDIA s knižnicami ovládača hostiteľa. Pred vytvorením LXC skontrolujte oprávnenia.
+
+V prehliadači otvorte port `8098` na adrese `BIND_ADDRESS` pre Docker alebo na IP adrese LXC pre ProxMenux. Prihláste sa a skontrolujte GPU v časti akcelerácie GPU. Pri prístupe mimo lokálnej siete použite HTTPS cez reverzný proxy server.
 
 ## Jazyky
 
@@ -156,7 +180,7 @@ Ak je zhoda neistá, názov čaká na identifikáciu v Spracované. Otvorte záz
 
 ## Katalóg a metadáta
 
-Oficiálny obraz na Docker Hube obsahuje spoločný aplikačný kľúč TMDB pre HWEncoderX. Filmy a epizódy môžete vyhľadávať a získavať ich údaje a obaly bez účtu TMDB alebo vlastného kľúča. Kľúč projektu je verejný a možno ho získať z obrazu. Ak ste nainštalovali starší obraz 4.0, znova spustite `docker compose pull` a vytvorte kontajner nanovo. Server vyhľadáva v TMDB vo vybranom jazyku a opakovane používa uložené obrázky. V časti **Nastavenia → Katalóg a metadáta** nájdete stav TMDB a možnosť **Skontrolovať pripojenie**. Pole na zadanie kľúča sa zobrazí len vtedy, keď server nemá prístup.
+Oficiálny obraz na Docker Hube obsahuje spoločný aplikačný kľúč TMDB pre HWEncoderX. Filmy a epizódy môžete vyhľadávať a získavať ich údaje a obaly bez účtu TMDB alebo vlastného kľúča. Kľúč projektu je verejný a možno ho získať z obrazu. Ak ste nainštalovali starší obraz 4.0, aktualizujte ho v OCI manager Apps alebo spustite `docker compose pull` a znova vytvorte kontajner cez Docker Compose. Server vyhľadáva v TMDB vo vybranom jazyku a opakovane používa uložené obrázky. V časti **Nastavenia → Katalóg a metadáta** nájdete stav TMDB a možnosť **Skontrolovať pripojenie**. Pole na zadanie kľúča sa zobrazí len vtedy, keď server nemá prístup.
 
 - **Automatický · Presný názov a rok.** Overené zápasy umožňujú export výstupných organizácií a metaúdajov. Ambiciózne výsledky vyžadujú preskúmanie.
 - **Recenzia v Spracované.** Otvorte záznam, hľadať názov, skontrolujte rok a zadajte sezónu a epizódu pre sériu. Potvrdiť zápas a vybrať, kedy exportovať alebo organizovať.

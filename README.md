@@ -14,7 +14,7 @@
   <a href="docs/validacion-perfiles-gpu.md">GPU benchmarks</a>
 </p>
 
-HWEncoderX runs on a Linux server with Docker Compose. Pick a video or an unencrypted Blu-ray or UHD ISO from a mounted input folder, compare a sample and start a job from your browser. The server verifies each result and writes it to a separate output folder. Your originals stay in place.
+HWEncoderX runs on Docker or as a native LXC with ProxMenux OCI manager Apps. Pick a video or an unencrypted Blu-ray or UHD ISO from a mounted input folder, compare a sample and start a job from your browser. The server verifies each result and writes it to a separate output folder. Your originals stay in place.
 
 ![HWEncoderX Activity view with two GPUs processing video and one job waiting](images/workspace-v4.png)
 
@@ -36,50 +36,112 @@ The interface supports English, Spanish, German, French, Italian, Portuguese, Sl
 
 ## Quick start
 
-Use a Linux host with Docker Compose, a supported GPU and its driver. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI routes on the installed hardware. Available codecs and HDR options depend on the probe results. Each physical GPU can run one video job at a time.
+Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenux OCI manager Apps](#proxmenux-oci-manager-apps). All three use the official Linux amd64 image `macrimi/hwencoderx:4.0`. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI on the available hardware. Each physical GPU can run one video job at a time.
+
+For Docker, use a Linux host with a supported GPU and its driver. For `docker run`, start in a new directory. For Compose, first clone the project to get [compose.yaml](compose.yaml) and [compose.nvidia.yaml](compose.nvidia.yaml).
 
 ```sh
 git clone https://github.com/MacRimi/HWEncoderX.git
 cd HWEncoderX
-cp .env.example .env
-openssl rand -hex 32
-stat -c '%g' /dev/dri/renderD128
-mkdir -p data/input data/output data/config
-sudo chown 10001:10001 data/output data/config
 ```
 
-Set `HWENCODERX_TOKEN` in `.env` to the generated value. Set `RENDER_GID` to the device group and verify `VIDEO_GID`. The default folders are `data/input` and `data/output`. To use a NAS, set `INPUT_PATH` and `OUTPUT_PATH` to separate mounted directories and check that the mount is ready before starting Docker. UID 10001 needs read access to input and write access to output and configuration.
+For either Docker method, prepare the folders and generate a token once.
 
-**Docker Hub · Linux amd64**
+```sh
+mkdir -p data/input data/output data/config
+sudo chown 10001:10001 data/output data/config
+(umask 077; set -C; printf 'HWENCODERX_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env)
+```
 
-Set `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`. Keep the version explicit when migrating from 3.0. Use the same Compose files for Intel, AMD and NVIDIA.
+The token in `.env` is your sign-in key. If you already have this file, skip the token generation line. The examples publish port 8098 on localhost. To connect from another computer, use the server’s LAN address in place of `127.0.0.1`. For access outside the LAN, use HTTPS through a reverse proxy.
+
+Mount your originals read-only at `/input`, keep `/output` separate and preserve `/config` across upgrades. UID 10001 needs write access to the last two directories. For NAS storage, check the mount before starting and use the actual paths in `INPUT_PATH` and `OUTPUT_PATH` for Compose or in the `--volume` arguments for `docker run`.
+
+### Docker Compose
+
+Add `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` to `.env`. See [.env.example](.env.example) for `BIND_ADDRESS` and the other settings. Set `RENDER_GID` and `VIDEO_GID` to the numeric device groups on your host and `MEDIA_GID` to the group that can read the original files.
+
+**Intel or AMD**
 
 ```sh
 docker compose pull
 docker compose up -d --no-build
 ```
 
-For NVIDIA, add `-f compose.yaml -f compose.nvidia.yaml` after `docker compose` in both commands. The [Dockerfile](Dockerfile) also supports local builds.
+**NVIDIA with Intel or AMD**
 
-**Build locally for Intel or AMD**
+Install NVIDIA Container Toolkit, configure the NVIDIA runtime and generate a CDI specification on the Docker host. This overlay also exposes `/dev/dri`. For a host without `/dev/dri`, use the NVIDIA `docker run` command below. See the [NVIDIA setup notes](TECHNICAL.md#docker-on-linux) for Proxmox LXC.
+
+```sh
+docker compose -f compose.yaml -f compose.nvidia.yaml pull
+docker compose -f compose.yaml -f compose.nvidia.yaml up -d --no-build
+```
+
+### docker run
+
+Run one of these commands from the directory containing `.env` and `data/`. The Intel and AMD example uses `/dev/dri/renderD128`. Adjust the device and group IDs for your host.
+
+**Intel or AMD**
+
+```sh
+docker run -d --pull always --name hwencoderx --restart unless-stopped --init \
+  --env-file .env -p 127.0.0.1:8098:8098 \
+  --device /dev/dri:/dev/dri \
+  --group-add "$(stat -c '%g' /dev/dri/renderD128)" \
+  --group-add "$(stat -c '%g' /dev/dri/card0)" \
+  --group-add "$(stat -c '%g' ./data/input)" \
+  --volume "$PWD/data/input:/input:ro" \
+  --volume "$PWD/data/output:/output" \
+  --volume "$PWD/data/config:/config" \
+  --cap-drop ALL --security-opt no-new-privileges:true \
+  --cpus 2 --memory 2g --pids-limit 256 \
+  macrimi/hwencoderx:4.0
+```
+
+**NVIDIA**
+
+Use the NVIDIA runtime and CDI setup described above. For a mixed GPU system, add the Intel or AMD device and render group arguments from the first command.
+
+```sh
+docker run -d --pull always --name hwencoderx --restart unless-stopped --init \
+  --env-file .env -p 127.0.0.1:8098:8098 \
+  --runtime nvidia \
+  --env NVIDIA_VISIBLE_DEVICES=nvidia.com/gpu=all \
+  --env NVIDIA_DRIVER_CAPABILITIES=compute,video,utility,graphics \
+  --group-add "$(stat -c '%g' ./data/input)" \
+  --volume "$PWD/data/input:/input:ro" \
+  --volume "$PWD/data/output:/output" \
+  --volume "$PWD/data/config:/config" \
+  --cap-drop ALL --security-opt no-new-privileges:true \
+  --cpus 2 --memory 2g --pids-limit 256 \
+  macrimi/hwencoderx:4.0
+```
+
+### ProxMenux OCI manager Apps
+
+On Proxmox VE 9.1 or later, [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/) can install the image as a native LXC. Follow the [ProxMenux installation steps](docs/guia-hwencoderx.en.md#proxmenux-oci-manager-apps) to import the custom Compose definition, set your token, mount the folders and assign the GPU.
+
+Open [http://127.0.0.1:8098](http://127.0.0.1:8098) for local Docker access or use the LXC’s IP address on port 8098 for ProxMenux. Sign in with your token and select **GPU acceleration → Check GPU**.
+
+### Build from source
+
+To build locally from the [Dockerfile](Dockerfile), use the [Linux build instructions](TECHNICAL.md#docker-on-linux). For Intel or AMD, use the base configuration.
 
 ```sh
 docker compose up -d --build
 ```
 
-**Build locally for NVIDIA** with NVIDIA Container Toolkit, the NVIDIA runtime and a CDI specification on the Docker host. See the [NVIDIA setup notes](TECHNICAL.md#docker-on-linux) for mixed GPU systems and Proxmox LXC.
+For NVIDIA, include the overlay.
 
 ```sh
 docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 ```
 
-Open [http://127.0.0.1:8098](http://127.0.0.1:8098) on the host and enter the token. Set `BIND_ADDRESS` to a LAN interface for access from another machine. Use an HTTPS reverse proxy for access over untrusted networks.
-
 ## TMDB access
 
 The official Docker Hub image `macrimi/hwencoderx:4.0` includes the shared HWEncoderX application key for TMDB. Everyone can look up films and episodes and download artwork without a personal TMDB account or API key. In **Settings → Catalogue and metadata**, use **Check connection** to verify access. The key field appears only when the server has no configured access.
 
-If you pulled the original 4.0 image, set `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` and run the two [Docker Hub commands](#quick-start) again to get the updated image. A local build from source requires an administrator to configure access. Use a TMDB application key in **Settings** or set `TMDB_API_KEY` in `.env`. For a read access token, keep it in a file outside the repository, readable by UID 10001, and set `TMDB_TOKEN_PATH` to that file in `.env`. Add [compose.tmdb.yaml](compose.tmdb.yaml) to the Compose command.
+To update an earlier 4.0 installation, repeat the [Compose commands](#docker-compose), recreate the container with [docker run](#docker-run) or use the update option in OCI manager Apps. Keep your persistent configuration. A local build from source requires an administrator to configure access. Use a TMDB application key in **Settings** or set `TMDB_API_KEY` in `.env`. For a read access token, keep it in a file outside the repository, readable by UID 10001, and set `TMDB_TOKEN_PATH` to that file in `.env`. Add [compose.tmdb.yaml](compose.tmdb.yaml) to the Compose command.
 
 ```sh
 docker compose -f compose.yaml -f compose.tmdb.yaml up -d --no-build

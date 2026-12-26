@@ -6,32 +6,56 @@ HWEncoderX traite les vidéos et les images Blu-ray ou UHD ISO dans le dossier d
 
 ## Préparer le serveur
 
-Docker Compose doit avoir accès à un GPU compatible. Le fichier [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) définit les volumes et les ressources. Pour NVIDIA, ajoutez [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml) et configurez le moteur NVIDIA sur l’hôte Docker.
+HWEncoderX 4.0 est disponible sous forme d’[image Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) pour Linux amd64. Utilisez Docker Compose ou installez un conteneur LXC natif avec **OCI manager Apps de ProxMenux** sur Proxmox VE 9.1 ou ultérieur.
 
-| Fonction | Voie à l'intérieur du conteneur | Exemple d'hôte |
+Dans les deux cas, il vous faut un GPU compatible et un jeton d’accès à HWEncoderX. Générez le jeton avec `openssl rand -hex 32` et conservez-le pour vous connecter. Si vous utilisez un NAS, vérifiez son montage avant le démarrage.
+
+| Fonction | Chemin dans le conteneur | Exemple sur l’hôte |
 | --- | --- | --- |
-| Originals | `/input`, en lecture seule | `./data/input` |
-| Résultats | `/output`, lire et écrire | `./data/output` |
-| Configuration, file d'attente et cache | `/config`, lire et écrire | `./data/config` |
+| Originaux | `/input`, en lecture seule | `./data/input` |
+| Résultats | `/output`, lecture et écriture | `./data/output` |
+| Configuration, file d'attente et cache | `/config`, lecture et écriture | `./data/config` |
 
-1. Copiez [l’exemple de configuration](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) dans `.env`. Définissez `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` et `BIND_ADDRESS`. Générez un jeton avec `openssl rand -hex 32`.
-2. Vérifiez les groupes vidéo et de rendu sur l’hôte. L’UID 10001 doit pouvoir lire les fichiers d’entrée, écrire dans le dossier de sortie et accéder aux GPU.
-3. Si vous utilisez un NAS, vérifiez le montage avant de démarrer Docker. Un dossier local vide à la place du montage produit une liste de fichiers vide.
-4. Démarrez le service. Connectez-vous sur le port 8098 et entrez le jeton d'accès. Utilisez HTTPS via un proxy inverse pour les réseaux externes.
+Dans le répertoire du projet, copiez [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) vers `.env`. Définissez `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` et `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pour un accès depuis un autre appareil, attribuez à `BIND_ADDRESS` l’adresse IP locale du serveur. Il contient la file d’attente dans `/config/queue.sqlite3`, les identifiants dans `/config/providers.json` et les images dans `/config/artwork`.
 
-Pour utiliser l’image Docker Hub sous Linux amd64, définissez `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` dans `.env`, exécutez `docker compose pull` et démarrez avec `docker compose up -d --no-build`. Pour NVIDIA, ajoutez `-f compose.yaml -f compose.nvidia.yaml` après docker compose. L’image officielle contient la clé d’application TMDB de HWEncoderX.
+### Docker Compose
 
-```bash
-docker compose up -d --build
-```
+Dans le répertoire du projet, copiez [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) vers `.env`. Définissez `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` et `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pour un accès depuis un autre appareil, attribuez à `BIND_ADDRESS` l’adresse IP locale du serveur.
 
-Utilisez cette commande pour NVIDIA.
+Vérifiez les groupes vidéo et render de l’hôte et les droits sur les dossiers. Pour Intel ou AMD, lancez ces commandes dans le répertoire de [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
 ```bash
-docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
+docker compose pull
+docker compose up -d --no-build
 ```
 
-Conservez le volume de configuration lors des mises à jour. Il contient la file d’attente dans `/config/queue.sqlite3`, les identifiants dans `/config/providers.json` et les images dans `/config/artwork`.
+Pour NVIDIA, configurez NVIDIA Container Toolkit, le moteur d’exécution NVIDIA et la spécification CDI sur l’hôte. Ajoutez [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml).
+
+```bash
+docker compose -f compose.yaml -f compose.nvidia.yaml pull
+docker compose -f compose.yaml -f compose.nvidia.yaml up -d --no-build
+```
+
+### ProxMenux · OCI manager Apps
+
+Sur le nœud Proxmox, ouvrez [OCI manager Apps](https://proxmenux.com/fr/docs/oci-manager/) et choisissez l’installation d’une image hors catalogue. Sélectionnez l’option permettant de coller un fichier Compose dans le terminal, collez ce bloc et appuyez sur Ctrl+D.
+
+```yaml
+services:
+  hwencoderx:
+    image: macrimi/hwencoderx:4.0
+    user: "10001:10001"
+    ports:
+      - "8098:8098"
+    environment:
+      HWENCODERX_TOKEN: ${HWENCODERX_TOKEN}
+```
+
+1. Laissez le chemin de `.env` vide et saisissez votre jeton à la demande de `HWENCODERX_TOKEN`. Choisissez l’**installation avancée**.
+2. Dans les **chemins supplémentaires**, montez les dossiers du nœud dans `/input` et `/output`. Activez la lecture seule pour `/input`. Créez un volume persistant pour `/config`.
+3. Dans les [périphériques](https://proxmenux.com/fr/docs/oci-manager/hardware/), ajoutez le nœud de rendu Intel ou AMD (par exemple `/dev/dri/renderD128`) ou sélectionnez le moteur NVIDIA avec les bibliothèques du pilote de l’hôte. Vérifiez les droits avant de créer le LXC.
+
+Dans le navigateur, ouvrez le port `8098` à l’adresse `BIND_ADDRESS` pour Docker ou à l’adresse IP du LXC pour ProxMenux. Connectez-vous et vérifiez le GPU dans la section d’accélération GPU. Pour un accès extérieur au réseau local, utilisez HTTPS via un proxy inverse.
 
 ## Langues
 
@@ -156,7 +180,7 @@ Lorsqu'un match est incertain, le titre attend l'identification dans Processed. 
 
 ## Catalogue et métadonnées
 
-L’image officielle sur Docker Hub contient une clé d’application TMDB commune à toutes les installations de HWEncoderX. Vous pouvez rechercher des films et des épisodes et obtenir leurs fiches et affiches sans compte TMDB ni clé personnelle. La clé du projet est publique et peut être extraite de l’image. Si vous avez installé la première image 4.0, relancez `docker compose pull` et recréez le conteneur. Le serveur interroge TMDB dans la langue choisie et réutilise les images en cache. Dans **Paramètres → Catalogue et métadonnées**, vous voyez l’état de TMDB et **Vérifier la connexion**. Le champ de saisie de la clé apparaît uniquement si le serveur ne dispose pas d’un accès.
+L’image officielle sur Docker Hub contient une clé d’application TMDB commune à toutes les installations de HWEncoderX. Vous pouvez rechercher des films et des épisodes et obtenir leurs fiches et affiches sans compte TMDB ni clé personnelle. La clé du projet est publique et peut être extraite de l’image. Si vous avez installé la première image 4.0, mettez-la à jour dans OCI manager Apps ou lancez `docker compose pull` et recréez le conteneur avec Docker Compose. Le serveur interroge TMDB dans la langue choisie et réutilise les images en cache. Dans **Paramètres → Catalogue et métadonnées**, vous voyez l’état de TMDB et **Vérifier la connexion**. Le champ de saisie de la clé apparaît uniquement si le serveur ne dispose pas d’un accès.
 
 - **Automatique · Titre exact et année.** Les correspondances vérifiées permettent l'exportation de l'organisation et des métadonnées.
 - **Revue dans Processed.** Ouvrez le disque, recherchez le titre, vérifiez l'année et spécifiez la saison et l'épisode d'une série. Confirmez le match et choisissez quand exporter ou organiser.

@@ -26,6 +26,9 @@ theme:
     - search.suggest
     - content.code.copy
 
+hooks:
+  - docs_hooks/search.py
+
 plugins:
   - i18n:
       docs_structure: suffix

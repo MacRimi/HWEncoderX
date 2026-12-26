@@ -6,7 +6,9 @@ HWEncoderX processes videos and Blu-ray or UHD ISO images in the input folder. I
 
 ## Set up the server
 
-Installation uses Docker Compose. The container needs access to a compatible GPU. The [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) file defines volumes and resources. For NVIDIA, add [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml) and set up the NVIDIA runtime on the Docker host.
+HWEncoderX 4.0 ships as a [Docker Hub image](https://hub.docker.com/r/macrimi/hwencoderx) for Linux amd64. Run it with Docker Compose or install it as a native LXC container using **ProxMenux OCI manager Apps** on Proxmox VE 9.1 or later.
+
+Both options require a compatible GPU and a HWEncoderX access token. Generate the token with `openssl rand -hex 32` and keep it for signing in. If you use a NAS, check that it is mounted before starting the service.
 
 | Function | Path inside the container | Host example |
 | --- | --- | --- |
@@ -14,24 +16,46 @@ Installation uses Docker Compose. The container needs access to a compatible GPU
 | Results | `/output`, read and write | `./data/output` |
 | Configuration, queue and cache | `/config`, read and write | `./data/config` |
 
-1. Copy the [sample configuration](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) to `.env`. Set `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` and `BIND_ADDRESS`. Use `openssl rand -hex 32` to generate a token.
-2. Check the host video and render groups. UID 10001 needs read access to input, write access to output and access to the GPUs.
-3. If you use a NAS, check the mount before starting Docker. An empty local folder in place of the mount produces an empty file list.
-4. Start the service. Connect on port 8098 and enter the access token. Use HTTPS through a reverse proxy for external networks.
+In the project directory, copy [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) to `.env`. Set `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` and `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. For access from another machine, set `BIND_ADDRESS` to the server’s LAN address. It contains the queue in `/config/queue.sqlite3`, credentials in `/config/providers.json` and artwork in `/config/artwork`.
 
-To use the Docker Hub image on Linux amd64, set `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`, run `docker compose pull` and start with `docker compose up -d --no-build`. For NVIDIA, add `-f compose.yaml -f compose.nvidia.yaml` after docker compose. The official image includes the HWEncoderX application key for TMDB.
+### Docker Compose
 
-```bash
-docker compose up -d --build
-```
+In the project directory, copy [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) to `.env`. Set `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` and `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. For access from another machine, set `BIND_ADDRESS` to the server’s LAN address.
 
-Use this command for NVIDIA.
+Check the host’s video and render groups and directory permissions. For Intel or AMD, run these commands alongside [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
 ```bash
-docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
+docker compose pull
+docker compose up -d --no-build
 ```
 
-Keep the configuration volume when upgrading. It contains the queue in `/config/queue.sqlite3`, credentials in `/config/providers.json` and artwork in `/config/artwork`.
+For NVIDIA, set up NVIDIA Container Toolkit, the NVIDIA runtime and a CDI specification on the host. Include [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml).
+
+```bash
+docker compose -f compose.yaml -f compose.nvidia.yaml pull
+docker compose -f compose.yaml -f compose.nvidia.yaml up -d --no-build
+```
+
+### ProxMenux · OCI manager Apps
+
+On the Proxmox node, open [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/) and choose **Install an image outside the catalogue**. Select the option to paste a Compose file into the terminal, paste this block and press Ctrl+D.
+
+```yaml
+services:
+  hwencoderx:
+    image: macrimi/hwencoderx:4.0
+    user: "10001:10001"
+    ports:
+      - "8098:8098"
+    environment:
+      HWENCODERX_TOKEN: ${HWENCODERX_TOKEN}
+```
+
+1. Leave the `.env` path blank and enter your token when prompted for `HWENCODERX_TOKEN`. Choose **advanced installation**.
+2. Under **additional paths**, mount the node’s directories at `/input` and `/output`. Mark `/input` as read-only. Create a persistent volume for `/config`.
+3. Under [devices](https://proxmenux.com/en/docs/oci-manager/hardware/), add the Intel or AMD render node (for example, `/dev/dri/renderD128`) or select the NVIDIA runtime with the host driver libraries. Check permissions before creating the LXC.
+
+Open port `8098` in your browser using `BIND_ADDRESS` for Docker or the LXC’s IP address for ProxMenux. Sign in and run **GPU acceleration → Check GPU**. For access outside the LAN, use HTTPS through a reverse proxy.
 
 ## Languages
 
@@ -156,7 +180,7 @@ When a match is uncertain, the title awaits identification in Processed. Open th
 
 ## Catalogue and metadata
 
-The official Docker Hub image includes one shared HWEncoderX application key for TMDB. You can search for movies and episodes and download metadata and artwork without a TMDB account or personal key. The project key is public and can be extracted from the image. If you installed the earlier 4.0 image, run `docker compose pull` again and recreate the container. The server queries TMDB in the selected language and reuses cached images. In **Settings → Catalogue and metadata**, you will see the TMDB status and **Check connection**. The key field appears only when the server lacks access.
+The official Docker Hub image includes one shared HWEncoderX application key for TMDB. You can search for movies and episodes and download metadata and artwork without a TMDB account or personal key. The project key is public and can be extracted from the image. If you installed the earlier 4.0 image, update it in OCI manager Apps or run `docker compose pull` and recreate the container with Docker Compose. The server queries TMDB in the selected language and reuses cached images. In **Settings → Catalogue and metadata**, you will see the TMDB status and **Check connection**. The key field appears only when the server lacks access.
 
 - **Automatic · Exact title and year.** Verified matches allow output organization and metadata export. Ambiguous results require review.
 - **Review in Processed.** Open the record, search for the title, check the year and specify the season and episode for a series. Confirm the match and choose when to export or organize.
