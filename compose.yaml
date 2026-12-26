@@ -1,0 +1,41 @@
+services:
+  hwencoderx:
+    build:
+      context: .
+    image: ${HWENCODERX_IMAGE:-hwencoderx:4.0-alpha}
+    restart: unless-stopped
+    init: true
+    cpus: 2.0
+    mem_limit: 2g
+    pids_limit: 256
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8098:8098"
+    environment:
+      HWENCODERX_TOKEN: ${HWENCODERX_TOKEN:?Set an access token in .env}
+      GPU_DEVICE: ${GPU_DEVICE:-/dev/dri/renderD128}
+      INPUT_LABEL: ${INPUT_PATH:-/input}
+      OUTPUT_LABEL: ${OUTPUT_PATH:-/output}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      TMDB_ACCESS_TOKEN: ${TMDB_ACCESS_TOKEN:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-993}"
+      - "${VIDEO_GID:-44}"
+      - "${MEDIA_GID:-100}"
+    volumes:
+      - ./data/config:/config
+      - ${INPUT_PATH:-./data/input}:/input:ro
+      - ${OUTPUT_PATH:-./data/output}:/output
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

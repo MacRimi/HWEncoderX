@@ -1,0 +1,8 @@
+//!HOOK LUMA
+//!BIND HOOKED
+//!DESC HWEncoderX luminance sharpen
+vec4 hook() {
+    vec4 center = HOOKED_tex(HOOKED_pos);
+    vec4 blur = (HOOKED_texOff(vec2(-1, 0)) + HOOKED_texOff(vec2(1, 0)) + HOOKED_texOff(vec2(0, -1)) + HOOKED_texOff(vec2(0, 1)) + 4.0 * center) / 8.0;
+    return center + 0.65 * (center - blur);
+}

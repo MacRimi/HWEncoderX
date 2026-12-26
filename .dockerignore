@@ -1,0 +1,22 @@
+.git
+.DS_Store
+**/.DS_Store
+hwencoderx/engine 2.py
+site
+docs
+*.md
+.venv
+.data
+data
+**/__pycache__
+.env
+images
+dockerfiles
+tests
+
+# Host-side NVIDIA setup artifacts and diagnostic logs
+nvidia-setup/
+*.log
+
+# Distribution credential is injected only by the release build.
+hwencoderx/.tmdb-project-access-token

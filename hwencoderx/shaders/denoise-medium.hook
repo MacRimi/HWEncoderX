@@ -1,0 +1,22 @@
+//!HOOK LUMA
+//!HOOK CHROMA
+//!BIND HOOKED
+//!DESC HWEncoderX bilateral noise reduction
+vec4 hook() {
+    vec4 center = HOOKED_tex(HOOKED_pos);
+    vec4 sum = center;
+    float total = 1.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            if (x != 0 || y != 0) {
+                vec4 neighbor = HOOKED_texOff(vec2(x, y));
+                vec4 delta = neighbor - center;
+                float weight = exp(-dot(delta, delta) / (2.0 * 0.045 * 0.045)
+                                   - float(x * x + y * y) / 2.0);
+                sum += weight * neighbor;
+                total += weight;
+            }
+        }
+    }
+    return sum / total;
+}

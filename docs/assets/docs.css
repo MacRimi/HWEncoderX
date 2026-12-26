@@ -1,0 +1,95 @@
+:root {
+  --md-text-font: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+:root [data-md-color-scheme="slate"] {
+  --md-default-bg-color: #13171a;
+  --md-default-fg-color: #d7dfe5;
+  --md-default-fg-color--light: #b1bec8;
+  --md-default-fg-color--lighter: #92a1ac;
+  --md-default-fg-color--lightest: #344049;
+  --md-primary-fg-color: #191f23;
+  --md-accent-fg-color: #ffae8b;
+  --md-typeset-a-color: #ff9a73;
+  --md-code-bg-color: #1b242b;
+  --md-code-fg-color: #e2ebf0;
+}
+
+.md-grid {
+  max-width: 62rem;
+}
+
+.md-content {
+  max-width: 46rem;
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3 {
+  color: #f0f3f5;
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+
+.md-typeset h1 {
+  margin-bottom: .6em;
+}
+
+.md-typeset .intro {
+  padding: .3rem 0 .3rem;
+  max-width: 38rem;
+}
+
+.md-typeset .intro p {
+  font-size: .9rem;
+  color: var(--md-default-fg-color--light);
+}
+
+.md-typeset .intro .md-button {
+  border-radius: .4rem;
+  padding: .55rem .85rem;
+  font-size: .75rem;
+  margin: .2rem .25rem .2rem 0;
+}
+
+.md-typeset .intro .md-button--primary {
+  background-color: #f58b62;
+  border-color: #f58b62;
+  color: #161a1d;
+}
+
+.md-typeset .intro .md-button:focus,
+.md-typeset .intro .md-button:hover {
+  background-color: var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
+  color: #161a1d;
+}
+
+.md-typeset .grid.cards > ul > li {
+  background: #191f23;
+  border: 1px solid #303a41;
+  border-radius: .55rem;
+  padding: 1rem;
+}
+
+.md-typeset .grid.cards > ul {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.md-typeset .grid.cards > ul > li:hover,
+.md-typeset .grid.cards > ul > li:focus-within {
+  border-color: #f58b62;
+}
+
+.md-typeset .grid.cards p {
+  margin: .45rem 0 0;
+}
+
+.md-typeset table:not([class]) {
+  font-size: .72rem;
+}
+
+.md-typeset table:not([class]) th {
+  background: #20292f;
+  color: #f0f3f5;
+}

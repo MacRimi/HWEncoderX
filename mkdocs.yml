@@ -1,0 +1,50 @@
+site_name: HWEncoderX
+site_description: Guía de uso y administración de HWEncoderX 4
+site_url: https://macrimi.github.io/HWEncoderX/
+repo_name: MacRimi/HWEncoderX
+repo_url: https://github.com/MacRimi/HWEncoderX
+edit_uri: edit/main/docs/
+
+nav:
+  - Inicio: index.md
+  - Guía de uso: guia-hwencoderx.md
+  - Validación de GPU: validacion-perfiles-gpu.md
+
+theme:
+  name: material
+  language: es
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  font: false
+  palette:
+    scheme: slate
+    primary: black
+    accent: deep-orange
+  features:
+    - toc.integrate
+    - navigation.top
+    - navigation.footer
+    - navigation.tracking
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+
+plugins:
+  - search:
+      lang: es
+
+markdown_extensions:
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - toc:
+      slugify: !!python/name:markdown.extensions.toc.slugify_unicode
+      permalink: true
+      toc_depth: 2-3
+
+extra_css:
+  - assets/docs.css
+extra:
+  generator: false

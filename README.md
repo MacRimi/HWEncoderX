@@ -1,183 +1,101 @@
-![HWEncoderX Logo](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/images/logo.png)
+<p align="center">
+  <img src="images/logo-v4.svg" alt="" width="84">
+</p>
+<h1 align="center">HWEncoderX 4.0</h1>
+<p align="center">
+  GPU-accelerated video conversion for your own media library
+</p>
+<p align="center">
+  <a href="https://macrimi.github.io/HWEncoderX/">Documentación en español</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="TECHNICAL.md">Technical reference</a> ·
+  <a href="docs/validacion-perfiles-gpu.md">GPU benchmarks</a>
+</p>
 
-[![Docker Pulls](https://img.shields.io/docker/pulls/macrimi/hwencoderx.svg?color=94398d&labelColor=555555&logoColor=ffffff&style=for-the-badge&label=pulls&logo=docker)](https://hub.docker.com/r/macrimi/hwencoderx)
-[![Docker Stars](https://img.shields.io/docker/stars/macrimi/hwencoderx.svg?color=94398d&labelColor=555555&logoColor=ffffff&style=for-the-badge&label=stars&logo=docker)](https://hub.docker.com/r/macrimi/hwencoderx)
-[![Docker Image Size](https://img.shields.io/docker/image-size/macrimi/hwencoderx/latest?style=for-the-badge&color=94398d&labelColor=555555&logoColor=ffffff&logo=docker)](https://hub.docker.com/r/macrimi/hwencoderx)
+HWEncoderX runs on a Linux server with Docker Compose. Pick a video or an unencrypted Blu-ray or UHD ISO from a mounted input folder, compare a sample and start a job from your browser. The server verifies each result and writes it to a separate output folder. Your originals stay in place.
 
+![HWEncoderX Activity view with two GPUs processing video and one job waiting](images/workspace-v4.png)
 
-# HWEncoderX: Video Transcoder with GPU Hardware Acceleration (Intel QSV, NVENC, VAAPI)
+*Activity with example jobs. The size reduction shows the difference between originals and outputs. The originals still occupy disk space.*
 
-HWEncoderX is a Docker container that allows you to automatically transcode videos to H.265 (HEVC) using your GPU with hardware acceleration, supporting **VAAPI** (Intel/AMD), **NVENC** (NVIDIA), and **Intel Quick Sync (QSV)**. This allows processing only the video track, prioritizing quality while keeping the audio, subtitles, and chapters intact.
+## What you can do
 
-## Features
+| Task | How it works |
+| --- | --- |
+| Convert H.264 to H.265 | Select HEVC, retain the original resolution and choose which audio and subtitle tracks to keep. |
+| Recompress a large 4K file | Keep the source codec and select a quality preset, a bitrate or size target, or perceptual analysis. |
+| Keep the video stream | Copy the encoded video and filter tracks without re-encoding. |
+| Process a disc image | Select titles from an unencrypted ISO. HWEncoderX can identify episodes and group them by series and season. |
+| Compare before encoding | Play the same scene in both versions and check bitrate, size and image detail. |
+| Organize the library | Match titles with TMDB, cache artwork and export NFO files. Review ambiguous matches in **Processed**. |
+| Follow jobs remotely | Enable Telegram notifications with artwork and savings. A batch of ISO titles produces one summary. |
 
-- **Support for Multiple GPUs**: Compatible with **Intel Quick Sync (QSV)**, **NVIDIA NVENC**, and **VAAPI**. If no compatible GPU is detected, the container stops and sends an error notification.
-- **Support for Multiple Input Formats**: Compatible with `.mkv`, `.mp4`, `.avi`, `.mov`, and `.mpeg` files.
-- **Telegram Notifications**: Sends welcome notifications, transcoding details (time, speed, quality), and errors during the process.
-- **Always Active Docker**: The container remains active, constantly monitoring the input directory for new files.
-- **Automatic Quality Adjustment**: Optimized adjustment to **prioritize quality** based on the input video bitrate using the global **QUALITY** variable.
-- **Error Handling and Space Verification**: Checks disk space before transcoding and sends notifications if space is insufficient or if there are errors.
-- **Size Reduction**: Transcodes to H.265 (HEVC) to reduce file size by up to 70%.
-- **Ideal for Media Servers**: Compatible with **Plex**, **Jellyfin**, **Emby**, and more.
-- **Simple**: Just mount the input and output folders, and HWEncoderX does all the work.
-- **Customizable Options**: Manually define the quality using the **QUALITY** variable and select the **preset** to adjust speed and quality as needed.
+The interface supports English, Spanish, German, French, Italian, Portuguese, Slovak and Swedish. The browser remembers the selected language and uses it for TMDB searches and display metadata.
 
-## Telegram Notification Configuration
+## Quick start
 
-To receive Telegram notifications, configure a bot and obtain your **BOT_TOKEN** and **CHAT_ID**. Follow these steps:
+Use a Linux host with Docker Compose, a supported GPU and its driver. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI routes on the installed hardware. Available codecs and HDR options depend on the probe results. Each physical GPU can run one video job at a time.
 
-1. Create a new bot on Telegram using [BotFather](https://t.me/botfather) and follow the instructions until you get your **BOT_TOKEN**.
-2. Obtain your CHAT_ID by sending a message to your bot, then using an API call like:
-   ```bash
-   https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getUpdates
-   ```
-   Replace `<YOUR_BOT_TOKEN>` with your bot token to find your **CHAT_ID** in the response.
-
-## Requirements
-
-You need a GPU compatible with **VAAPI** (Intel/AMD), **NVENC** (NVIDIA), or **Intel Quick Sync (QSV)**. Without a compatible GPU, the container **will not work**.
-
-### Parameters
-
-| Parameters | Requirement | Function |
-| :----: | :----: | --- |
-| `--device=/dev/dri` | Required if using QSV or VAAPI | Needed to enable hardware acceleration through Intel Quick Sync (QSV) and VAAPI. |
-| `--gpus all` | Required if using NVENC | Needed to enable hardware acceleration through NVENC on NVIDIA GPUs. |
-| `-v /path/to/input:/input` | Required | Replace `/path/to/input` with the path to your input folder where the videos to be transcoded are located. |
-| `-v /path/to/output:/output` | Required | Replace `/path/to/output` with the path where the transcoded files will be saved. (This can be the same as the input folder) |
-| `-e PRESET` | Optional | Specifies the preset value (`ultrafast`, `superfast`, `veryfast`, `faster`, `fast`, `medium`, `slow`, `slower`, and `veryslow`). `medium` is the default value. |
-| `-e QUALITY` | Optional | Manually define the quality level for transcoding, used in NVENC, VAAPI, and QSV. If not defined, the quality will be automatically adjusted based on the input bitrate to maintain an optimal balance between quality and file size. |
-| `-e BOT_TOKEN` | Optional if notifications are desired | The token of your Telegram bot for sending notifications. |
-| `-e CHAT_ID` | Optional if notifications are desired | The chat ID where Telegram notifications will be sent. |
-| `-e NOTIFICATIONS` | Optional | Set to `all` to receive all notifications; if not defined, only error notifications will be sent. |
-
-**Note:** `/path/to/input` and `/path/to/output` can be the same folder. Transcoded files will be created with the `_HEVC` suffix.
-
-## Usage Instructions
-
-### Intel Quick Sync (QSV), VAAPI Usage
-
-#### Docker Run
-
-```bash
-docker run -d --name hwencoderx --device=/dev/dri \
-  -v /path/to/input:/input \
-  -v /path/to/output:/output \
-  -e BOT_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxx \
-  -e CHAT_ID=xxxxxxxx \
-  -e QUALITY=18 \
-  -e PRESET=medium \
-  -e NOTIFICATIONS=all \
-  macrimi/hwencoderx:latest
-
-# Explanation of the parameters used:
-# - `-e QUALITY=18`: Optional. Defines the custom quality level (recommended between 16 to 22) for transcoding.
-# - `-e PRESET=medium`: Optional. Defines the custom preset for transcoding (optional).
-# - `-e BOT_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxx`: Optional. Replace with your TOKEN, requires CHAT_ID.
-# - `-e CHAT_ID=xxxxxxxx`: Optional. Replace with your CHAT_ID, requires BOT_TOKEN.
-# - `-e NOTIFICATIONS=all`: Optional.
+```sh
+git clone https://github.com/MacRimi/HWEncoderX.git
+cd HWEncoderX
+cp .env.example .env
+openssl rand -hex 32
+stat -c '%g' /dev/dri/renderD128
+mkdir -p data/input data/output data/config
+sudo chown 10001:10001 data/output data/config
 ```
 
-#### `docker-compose.yml`
+Set `HWENCODERX_TOKEN` in `.env` to the generated value. Set `RENDER_GID` to the device group and verify `VIDEO_GID`. The default folders are `data/input` and `data/output`. To use a NAS, set `INPUT_PATH` and `OUTPUT_PATH` to separate mounted directories and check that the mount is ready before starting Docker. UID 10001 needs read access to input and write access to output and configuration.
 
-```yaml
-version: '3.3'
+**Intel or AMD**
 
-services:
-  hwencoderx:
-    image: macrimi/hwencoderx:latest 
-    container_name: hwencoderx 
-    restart: unless-stopped 
-    devices:
-      - /dev/dri:/dev/dri 
-    volumes:
-      - /path/to/input:/input 
-      - /path/to/output:/output 
-    environment:
-      QUALITY: "18" # Optional
-      PRESET: "medium" # Optional
-      BOT_TOKEN: "xxxxxxxxxxxxxxxxxxxxxxxxxx" # Optional (replace with your TOKEN, requires CHAT_ID)
-      CHAT_ID: "xxxxxxxx" # Optional (replace with your CHAT_ID, requires BOT_TOKEN)
-      NOTIFICATIONS: "all" # Optional
+```sh
+docker compose up -d --build
 ```
 
-### NVIDIA Usage
+**NVIDIA** requires NVIDIA Container Toolkit, the NVIDIA runtime and a CDI specification on the Docker host. See the [NVIDIA setup notes](TECHNICAL.md#docker-on-linux) for mixed GPU systems and Proxmox LXC.
 
-#### Docker Run
-
-```bash
-docker run -d --name hwencoderx --gpus all \ 
-  -v /path/to/input:/input \
-  -v /path/to/output:/output \
-  -e BOT_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxx \
-  -e CHAT_ID=xxxxxxxx \
-  -e QUALITY=18 \
-  -e PRESET=medium \
-  -e NOTIFICATIONS=all \
-  macrimi/hwencoderx:latest
-
-# Explanation of the parameters used:
-# - `-e QUALITY=18`: Optional. Defines the custom quality level (recommended between 16 to 22) for transcoding.
-# - `-e PRESET=medium`: Optional. Defines the custom preset for transcoding.
-# - `-e BOT_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxx`: Optional. Replace with your TOKEN, requires CHAT_ID.
-# - `-e CHAT_ID=xxxxxxxx`: Optional. Replace with your CHAT_ID, requires BOT_TOKEN.
-# - `-e NOTIFICATIONS=all`: Optional.
+```sh
+docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 ```
 
-#### `docker-compose.yml`
+Open [http://127.0.0.1:8098](http://127.0.0.1:8098) on the host and enter the token. Set `BIND_ADDRESS` to a LAN interface for access from another machine. Use an HTTPS reverse proxy for access over untrusted networks.
 
-```yaml
-version: '3.3'
+## Your first conversion
 
-services:
-  hwencoderx:
-    image: macrimi/hwencoderx:latest 
-    container_name: hwencoderx 
-    restart: unless-stopped 
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - capabilities: [gpu] 
-    volumes:
-      - /path/to/input:/input 
-      - /path/to/output:/output 
-    environment:
-      QUALITY: "18" # Optional
-      PRESET: "medium" # Optional
-      BOT_TOKEN: "xxxxxxxxxxxxxxxxxxxxxxxxxx" # Optional (replace with your TOKEN, requires CHAT_ID)
-      CHAT_ID: "xxxxxxxx" # Optional (replace with your CHAT_ID, requires BOT_TOKEN)
-      NOTIFICATIONS: "all" # Optional
+1. Open **GPU acceleration** and check that your GPU supports HEVC.
+2. In **Conversion profile**, add a rule for MKV files with H.264 video. Select **Convert video**, HEVC, MKV and original resolution. Choose your audio and subtitle languages.
+3. In **Files**, refresh the folder and choose a video. Compare a scene with **Test settings** or start the job with **Process**.
+4. Follow progress in **Activity**. Open the completed row to inspect the output, including the actual savings and retained tracks.
+
+Rules run from top to bottom. The first matching rule wins. Automatic mode checks for new files every 30 seconds. Turning it off stops discovery while queued jobs continue.
+
+## Quality, size and HDR
+
+The three automatic presets use device-specific settings. For a particular video, **Perceptual mode** tests scenes against the selected display using VMAF. A 1080p video can be evaluated for a 4K TV while keeping the output at 1080p. A sample measures one scene, so actual savings vary across a full movie.
+
+For standalone video conversions, HWEncoderX skips a result that grows or raises the video bitrate. ISO encoding follows the selected operation and reports missed size or quality targets alongside the verified result. **Keep video** is the explicit choice for copying the original bitstream.
+
+HDR preservation requires a compatible, verified path. Dolby Vision 8.1 and HDR10+ preservation use 10-bit HEVC in MKV. See the [technical reference](TECHNICAL.md#color-support-and-limits) and the [full-length results](docs/validacion-perfiles-gpu.md) for the tested hardware and limitations.
+
+## Documentation and development
+
+- [Spanish web documentation](https://macrimi.github.io/HWEncoderX/) · [Guide in this repository](docs/guia-hwencoderx.md)
+- [Technical reference](TECHNICAL.md) · [Validation history](VALIDATION.md)
+- [Legacy v3 instructions](docs-legacy-v3.md) · [Earlier Docker builds](dockerfiles/)
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m unittest discover -s tests
+node tests/test_gpu_ui.cjs
 ```
 
-## Additional Notes
+To preview the website, install `requirements-docs.txt` and run `python -m mkdocs serve`. The [Pages workflow](.github/workflows/pages.yml) builds and deploys documentation updates on `main`.
 
-HWEncoderX works with hardware acceleration **VAAPI**, **NVENC**, and **QSV**. Without a compatible **Intel**, **AMD**, or **NVIDIA** GPU, the container will not work. Original files are not deleted after transcoding, allowing you to keep both the original and the transcoded files with the `_HEVC` suffix.
+## License and credits
 
-### Synology/XPenology NAS Compatibility
-Works on any NAS with a functional **Intel** or **NVIDIA** GPU.
+[MIT](LICENSE) · Original project by MacRimi. [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg), VMAF and the other bundled tools retain their own licenses.
 
-### DVA Models
-On **DVA** Synology NAS that use the **NVIDIA Runtime Library** for **Surveillance Station**, it is not possible to run this container as they do not have NVIDIA Container Toolkit.
-
-### License
-This project is under the **MIT License**. You are free to use, modify, and distribute the code as long as proper credit is given. See the `LICENSE` file for more details.
-
-### Third-party Software
-This container uses **FFmpeg**, licensed under **LGPL 2.1 or later**. See the [FFmpeg documentation](https://ffmpeg.org/legal.html) for more information.
-
-#
-
-
-## ⭐ Support the Project!
-If you find **HWEncoderX** useful, consider giving it a ⭐ on GitHub to help others discover it!
-
-<div style="display: flex; justify-content: center; align-items: center;">
-  <a href="https://ko-fi.com/G2G313ECAN" target="_blank" style="display: flex; align-items: center; text-decoration: none;">
-    <img src="https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/images/kofi.png" alt="Support me on Ko-fi" style="width:175px; margin-right:65px;"/>
-  </a>
-</div>
-
-If you would like to support the project, you can buy me a coffee on Ko-fi! Thank you! 😊
-
-
+HWEncoderX uses the [TMDB](https://www.themoviedb.org/) API for catalogue data and artwork. TMDB does not endorse or certify this project. A source build can run without a catalogue key. To enable TMDB, configure a key in **Settings** or in `.env`.
