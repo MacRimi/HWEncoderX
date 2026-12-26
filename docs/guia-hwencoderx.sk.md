@@ -19,7 +19,7 @@ Docker Compose potrebuje prístup ku kompatibilnému GPU. Súbor [compose.yaml](
 3. Ak používate NAS, pred spustením Dockera skontrolujte montáž. Prázdny lokálny priečinok v mieste pripojenia vytvára prázdny zoznam súborov.
 4. Spustite službu. Pripojte sa na port 8098 a zadajte prístupový token. Použite HTTPS prostredníctvom reverzného proxy pre externé siete.
 
-Ak chcete použiť obraz z Docker Hubu v systéme Linux amd64, nastavte `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` v súbore `.env`. Spustite `docker compose pull` a potom `docker compose up -d --no-build`. Pre NVIDIA pridajte `-f compose.yaml -f compose.nvidia.yaml` za docker compose. Prístup k TMDB nastavte pri spustení alebo v nastaveniach.
+Ak chcete použiť obraz z Docker Hubu v systéme Linux amd64, nastavte `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` v súbore `.env`. Spustite `docker compose pull` a potom `docker compose up -d --no-build`. Pre NVIDIA pridajte `-f compose.yaml -f compose.nvidia.yaml` za docker compose. Oficiálny obraz obsahuje aplikačný kľúč TMDB pre HWEncoderX.
 
 ```bash
 docker compose up -d --build
@@ -156,7 +156,7 @@ Ak je zhoda neistá, názov čaká na identifikáciu v Spracované. Otvorte záz
 
 ## Katalóg a metadáta
 
-HWEncoderX môže používať jeden aplikačný kľúč TMDB pre všetky inštalácie. Ak prístup poskytuje projekt, filmy a epizódy môžete vyhľadávať a získavať ich údaje a obaly bez účtu TMDB. Server vyhľadáva v TMDB vo vybranom jazyku a opakovane používa uložené obrázky. V časti **Nastavenia → Katalóg a metadáta** nájdete stav TMDB a možnosť **Skontrolovať pripojenie**. Pole na zadanie kľúča sa zobrazí len vtedy, keď server nemá prístup.
+Oficiálny obraz na Docker Hube obsahuje spoločný aplikačný kľúč TMDB pre HWEncoderX. Filmy a epizódy môžete vyhľadávať a získavať ich údaje a obaly bez účtu TMDB alebo vlastného kľúča. Kľúč projektu je verejný a možno ho získať z obrazu. Ak ste nainštalovali starší obraz 4.0, znova spustite `docker compose pull` a vytvorte kontajner nanovo. Server vyhľadáva v TMDB vo vybranom jazyku a opakovane používa uložené obrázky. V časti **Nastavenia → Katalóg a metadáta** nájdete stav TMDB a možnosť **Skontrolovať pripojenie**. Pole na zadanie kľúča sa zobrazí len vtedy, keď server nemá prístup.
 
 - **Automatický · Presný názov a rok.** Overené zápasy umožňujú export výstupných organizácií a metaúdajov. Ambiciózne výsledky vyžadujú preskúmanie.
 - **Recenzia v Spracované.** Otvorte záznam, hľadať názov, skontrolujte rok a zadajte sezónu a epizódu pre sériu. Potvrdiť zápas a vybrať, kedy exportovať alebo organizovať.

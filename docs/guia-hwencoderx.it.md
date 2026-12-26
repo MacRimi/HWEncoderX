@@ -19,7 +19,7 @@ Docker Compose richiede l’accesso a una GPU compatibile. Il file [compose.yaml
 3. Se si utilizza un NAS, controllare il montaggio prima di avviare Docker. Una cartella locale vuota al posto del supporto produce un elenco di file vuoto.
 4. Avviare il servizio. Collegare la porta 8098 e inserire il gettone di accesso. Utilizzare HTTPS attraverso un proxy inverso per le reti esterne.
 
-Per usare l’immagine Docker Hub su Linux amd64, imposta `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`, esegui `docker compose pull` e avvia con `docker compose up -d --no-build`. Per NVIDIA aggiungi `-f compose.yaml -f compose.nvidia.yaml` dopo docker compose. Configura TMDB all’avvio o nelle impostazioni.
+Per usare l’immagine Docker Hub su Linux amd64, imposta `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`, esegui `docker compose pull` e avvia con `docker compose up -d --no-build`. Per NVIDIA aggiungi `-f compose.yaml -f compose.nvidia.yaml` dopo docker compose. L’immagine ufficiale include la chiave applicativa TMDB di HWEncoderX.
 
 ```bash
 docker compose up -d --build
@@ -156,7 +156,7 @@ Quando una partita è incerta, il titolo attende l'identificazione in Processed.
 
 ## Catalogo e metadati
 
-HWEncoderX può usare un’unica chiave applicativa TMDB per tutte le installazioni. Quando il progetto fornisce l’accesso, puoi cercare film ed episodi e ottenere schede e copertine senza un account TMDB. Il server interroga TMDB nella lingua selezionata e riutilizza le immagini in cache. In **Impostazioni → Catalogo e metadati** trovi lo stato di TMDB e **Verifica connessione**. Il campo per la chiave appare solo se il server non ha accesso.
+L’immagine ufficiale su Docker Hub include un’unica chiave applicativa TMDB per HWEncoderX. Puoi cercare film ed episodi e ottenere schede e copertine senza un account TMDB o una chiave personale. La chiave del progetto è pubblica e può essere estratta dall’immagine. Se hai installato la versione precedente dell’immagine 4.0, esegui di nuovo `docker compose pull` e ricrea il contenitore. Il server interroga TMDB nella lingua selezionata e riutilizza le immagini in cache. In **Impostazioni → Catalogo e metadati** trovi lo stato di TMDB e **Verifica connessione**. Il campo per la chiave appare solo se il server non ha accesso.
 
 - **Automatico · Titolo esatto e anno.** Le partite verificate consentono l'organizzazione di uscita e l'esportazione di metadati.
 - **Aprire il record, cercare il titolo, controllare l'anno e specificare la stagione e l'episodio per una serie.** Confermare la partita e scegliere quando esportare o organizzare.

@@ -19,7 +19,7 @@ Installation uses Docker Compose. The container needs access to a compatible GPU
 3. If you use a NAS, check the mount before starting Docker. An empty local folder in place of the mount produces an empty file list.
 4. Start the service. Connect on port 8098 and enter the access token. Use HTTPS through a reverse proxy for external networks.
 
-To use the Docker Hub image on Linux amd64, set `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`, run `docker compose pull` and start with `docker compose up -d --no-build`. For NVIDIA, add `-f compose.yaml -f compose.nvidia.yaml` after docker compose. Configure TMDB at startup or in Settings.
+To use the Docker Hub image on Linux amd64, set `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`, run `docker compose pull` and start with `docker compose up -d --no-build`. For NVIDIA, add `-f compose.yaml -f compose.nvidia.yaml` after docker compose. The official image includes the HWEncoderX application key for TMDB.
 
 ```bash
 docker compose up -d --build
@@ -156,7 +156,7 @@ When a match is uncertain, the title awaits identification in Processed. Open th
 
 ## Catalogue and metadata
 
-HWEncoderX can use one TMDB application key across installations. When the project provides access, you can search for movies and episodes and retrieve metadata and artwork without a TMDB account. The server queries TMDB in the selected language and reuses cached images. In **Settings → Catalogue and metadata**, you will see the TMDB status and **Check connection**. The key field appears only when the server lacks access.
+The official Docker Hub image includes one shared HWEncoderX application key for TMDB. You can search for movies and episodes and download metadata and artwork without a TMDB account or personal key. The project key is public and can be extracted from the image. If you installed the earlier 4.0 image, run `docker compose pull` again and recreate the container. The server queries TMDB in the selected language and reuses cached images. In **Settings → Catalogue and metadata**, you will see the TMDB status and **Check connection**. The key field appears only when the server lacks access.
 
 - **Automatic · Exact title and year.** Verified matches allow output organization and metadata export. Ambiguous results require review.
 - **Review in Processed.** Open the record, search for the title, check the year and specify the season and episode for a series. Confirm the match and choose when to export or organize.

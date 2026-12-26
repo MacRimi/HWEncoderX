@@ -21,3 +21,4 @@ nvidia-setup/
 # Exclude local credentials and legacy build artifacts.
 **/tmdb_access_token
 hwencoderx/.tmdb-project-access-token
+hwencoderx/.tmdb-project-api-key

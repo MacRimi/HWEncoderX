@@ -170,9 +170,17 @@ NVENC admission uses reported free VRAM and a conservative surface estimate to a
 
 ## Catalogue access
 
-The project can provide a single application key for multiple installations. The app uses that key for catalogue searches, metadata and artwork lookup. Users can select their language independently. The server caches images and translated records. The API reports whether TMDB is configured without returning the key. An administrator can override the default through the environment.
+The official Docker Hub image includes the HWEncoderX application key for catalogue searches, metadata and artwork lookup. The server queries TMDB in the selected language and caches images and translated records. The API reports whether TMDB is configured without returning the key. Administrators can override the default through the environment.
 
-HWEncoderX accepts a TMDB application API key in Settings or through `TMDB_API_KEY`. For the application read access token, use `TMDB_ACCESS_TOKEN` or the optional [Compose overlay](compose.tmdb.yaml). A key saved in Settings overrides environment credentials. Without an override, the app reads `/run/secrets/tmdb_access_token` at runtime.
+The shared key is public to anyone who can download the image. It belongs to the project and is separate from individual credentials. The release build uses a BuildKit secret to provide the key without storing its value in Git. The default local build omits the key. Release maintainers can build the official image with the project key stored outside the source tree.
+
+```sh
+docker buildx build --load --target distribution --no-cache-filter distribution \
+  --secret id=tmdb_project_api_key,src=/path/to/project-key \
+  --tag macrimi/hwencoderx:4.0 .
+```
+
+HWEncoderX accepts a TMDB application API key in Settings or through `TMDB_API_KEY`. For the application read access token, use `TMDB_ACCESS_TOKEN` or the optional [Compose overlay](compose.tmdb.yaml). A key saved in Settings overrides environment credentials. The app checks `/run/secrets/tmdb_access_token` before using the bundled application key.
 
 Keep the token file outside the source tree. Grant the container user (UID 10001) read access to that file. Set `TMDB_TOKEN_PATH` to its absolute path and use the 4.0 image with the overlay.
 

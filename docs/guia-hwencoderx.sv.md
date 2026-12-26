@@ -19,7 +19,7 @@ Docker Compose behöver tillgång till en kompatibel GPU. Filen [compose.yaml](h
 3. Om du använder en NAS, kontrollera monteringen innan du startar Docker. En tom lokal mapp i stället för monteringen producerar en tom fillista.
 4. Starta tjänsten. Anslut på port 8098 och ange åtkomsttoken. Använd HTTPS genom en omvänd proxy för externa nätverk.
 
-För Docker Hub-avbildningen på Linux amd64, ange `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` i `.env`, kör `docker compose pull` och starta med `docker compose up -d --no-build`. För NVIDIA, lägg till `-f compose.yaml -f compose.nvidia.yaml` efter docker compose. Konfigurera TMDB vid start eller i inställningarna.
+För Docker Hub-avbildningen på Linux amd64, ange `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` i `.env`, kör `docker compose pull` och starta med `docker compose up -d --no-build`. För NVIDIA, lägg till `-f compose.yaml -f compose.nvidia.yaml` efter docker compose. Den officiella avbildningen innehåller HWEncoderX appnyckel för TMDB.
 
 ```bash
 docker compose up -d --build
@@ -156,7 +156,7 @@ När en match är osäker väntar titeln på identifiering i bearbetad. Öppna r
 
 ## Katalog och metadata
 
-HWEncoderX kan använda en gemensam TMDB-appnyckel för alla installationer. När projektet ger åtkomst kan du söka efter filmer och avsnitt och hämta metadata och omslag utan ett TMDB-konto. Servern söker i TMDB på det valda språket och återanvänder sparade bilder. Under **Inställningar → Katalog och metadata** visas TMDB-status och **Kontrollera anslutningen**. Fältet för nyckeln visas bara om servern saknar åtkomst.
+Den officiella avbildningen på Docker Hub innehåller en gemensam TMDB-appnyckel för HWEncoderX. Du kan söka efter filmer och avsnitt och hämta metadata och omslag utan ett TMDB-konto eller en egen nyckel. Projektets nyckel är offentlig och kan hämtas ur avbildningen. Om du installerade den tidigare 4.0-avbildningen kör du `docker compose pull` igen och skapar om containern. Servern söker i TMDB på det valda språket och återanvänder sparade bilder. Under **Inställningar → Katalog och metadata** visas TMDB-status och **Kontrollera anslutningen**. Fältet för nyckeln visas bara om servern saknar åtkomst.
 
 - **Automatisk · Exakt titel och år.** Verifierade matcher tillåter utgångsorganisation och metadataexport. tvetydiga resultat kräver granskning.
 - **Öppna rekordet, sök efter titeln, kontrollera året och ange säsongen och avsnittet för en serie.** Bekräfta matchen och välj när du ska exportera eller organisera.

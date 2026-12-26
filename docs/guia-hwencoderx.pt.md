@@ -19,7 +19,7 @@ O Docker Compose precisa de acesso a uma GPU compatível. O ficheiro [compose.ya
 3. Se você usar um NAS, verifique a montagem antes de iniciar o Docker. Uma pasta local vazia no lugar da montagem produz uma lista de arquivos vazia.
 4. Inicie o serviço. Conecte-se à porta 8098 e digite o token de acesso. Use HTTPS através de um proxy reverso para redes externas.
 
-Para utilizar a imagem do Docker Hub em Linux amd64, defina `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` em `.env`, execute `docker compose pull` e inicie com `docker compose up -d --no-build`. Para NVIDIA, adicione `-f compose.yaml -f compose.nvidia.yaml` após docker compose. Configure o TMDB no arranque ou nas definições.
+Para utilizar a imagem do Docker Hub em Linux amd64, defina `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` em `.env`, execute `docker compose pull` e inicie com `docker compose up -d --no-build`. Para NVIDIA, adicione `-f compose.yaml -f compose.nvidia.yaml` após docker compose. A imagem oficial inclui a chave de aplicação TMDB do HWEncoderX.
 
 ```bash
 docker compose up -d --build
@@ -156,7 +156,7 @@ Quando uma partida é incerta, o título aguarda identificação em Processed. A
 
 ## Catálogo e metadados
 
-O HWEncoderX pode utilizar uma única chave de aplicação TMDB em todas as instalações. Quando o projeto fornece o acesso, pode pesquisar filmes e episódios e obter fichas e capas sem uma conta TMDB. O servidor consulta o TMDB no idioma selecionado e reutiliza as imagens em cache. Em **Definições → Catálogo e metadados**, pode ver o estado do TMDB e **Verificar ligação**. O campo da chave só aparece se o servidor não tiver acesso.
+A imagem oficial no Docker Hub inclui uma única chave de aplicação TMDB para o HWEncoderX. Pode pesquisar filmes e episódios e obter fichas e capas sem uma conta TMDB ou chave pessoal. A chave do projeto é pública e pode ser extraída da imagem. Se instalou a imagem 4.0 anterior, execute novamente `docker compose pull` e recrie o contentor. O servidor consulta o TMDB no idioma selecionado e reutiliza as imagens em cache. Em **Definições → Catálogo e metadados**, pode ver o estado do TMDB e **Verificar ligação**. O campo da chave só aparece se o servidor não tiver acesso.
 
 - **Automático · Título e ano exatos.** Correspondências verificadas permitem a organização de saída e exportação de metadados. Resultados ambíguos requerem revisão.
 - **Revisão em Processado.** Abra o registro, procure pelo título, verifique o ano e especifique a estação e o episódio para uma série. Confirme a correspondência e escolha quando exportar ou organizar.

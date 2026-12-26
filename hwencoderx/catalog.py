@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 PROJECT_TOKEN_FILE = Path('/run/secrets/tmdb_access_token')
-APPLICATION_KEY_FILE = Path(__file__).with_name('.tmdb-project-access-token')
+APPLICATION_KEY_FILE = Path(__file__).with_name('.tmdb-project-api-key')
 CATALOG_REVISION = 2
 LANGUAGES = {'es': 'es-ES', 'en': 'en-US', 'de': 'de-DE', 'fr': 'fr-FR',
              'it': 'it-IT', 'pt': 'pt-PT', 'sk': 'sk-SK', 'sv': 'sv-SE'}
@@ -21,7 +21,7 @@ def locale(language):
 
 
 def credentials():
-    """Use a configured override or read the deployment secret at runtime."""
+    """Prefer administrator credentials to the public distribution's application key."""
     token = os.getenv('TMDB_ACCESS_TOKEN')
     if token:
         return token, None

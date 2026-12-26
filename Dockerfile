@@ -50,11 +50,18 @@ EXPOSE 8098
 HEALTHCHECK --interval=30s --start-period=90s --timeout=5s CMD /opt/venv/bin/python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8098/',timeout=3)"
 CMD ["/opt/venv/bin/python", "-m", "uvicorn", "hwencoderx.app:app", "--host", "0.0.0.0", "--port", "8098", "--workers", "1"]
 
-# A public image must not contain deployment credentials.
+# Only the official distribution includes the public HWEncoderX application key.
+# Never use a personal credential. Image users can read this file.
 FROM runtime AS distribution
+USER root
+RUN --mount=type=secret,id=tmdb_project_api_key,required=true \
+    grep -Eq '^[[:xdigit:]]{32}$' /run/secrets/tmdb_project_api_key \
+    && install -o 10001 -g 10001 -m 0400 /run/secrets/tmdb_project_api_key /app/hwencoderx/.tmdb-project-api-key
+USER 10001:10001
 LABEL org.opencontainers.image.source="https://github.com/MacRimi/HWEncoderX" \
       org.opencontainers.image.title="HWEncoderX" \
       org.opencontainers.image.version="4.0" \
       org.opencontainers.image.licenses="MIT"
 
+# The default source build uses the administrator's runtime configuration.
 FROM runtime AS local

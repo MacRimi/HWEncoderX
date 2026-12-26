@@ -19,7 +19,7 @@ Docker Compose benötigt Zugriff auf eine kompatible GPU. Die Datei [compose.yam
 3. Wenn Sie ein NAS verwenden, überprüfen Sie das Mount, bevor Sie Docker starten.Ein leerer lokaler Ordner anstelle des Mounts erzeugt eine leere Dateiliste.
 4. Starten Sie den Dienst. Verbinden Sie sich mit Port 8098 und geben Sie das Zugriffstoken ein. Verwenden Sie HTTPS über einen Reverse-Proxy für externe Netzwerke.
 
-Für das Docker-Hub-Image unter Linux amd64 setzen Sie `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`. Führen Sie `docker compose pull` aus und starten Sie mit `docker compose up -d --no-build`. Für NVIDIA ergänzen Sie `-f compose.yaml -f compose.nvidia.yaml` nach docker compose. Konfigurieren Sie TMDB beim Start oder in den Einstellungen.
+Für das Docker-Hub-Image unter Linux amd64 setzen Sie `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`. Führen Sie `docker compose pull` aus und starten Sie mit `docker compose up -d --no-build`. Für NVIDIA ergänzen Sie `-f compose.yaml -f compose.nvidia.yaml` nach docker compose. Das offizielle Image enthält den TMDB-Anwendungsschlüssel von HWEncoderX.
 
 ```bash
 docker compose up -d --build
@@ -156,7 +156,7 @@ Wenn eine Übereinstimmung unsicher ist, wartet der Titel auf die Identifizierun
 
 ## Katalog und Metadaten
 
-HWEncoderX kann einen einzigen TMDB-Anwendungsschlüssel für alle Installationen verwenden. Wenn das Projekt den Zugriff bereitstellt, können Sie ohne eigenes TMDB-Konto Filme und Folgen suchen sowie Metadaten und Bilder abrufen. Der Server fragt TMDB in der gewählten Sprache ab und verwendet gespeicherte Bilder erneut. Unter **Einstellungen → Katalog und Metadaten** sehen Sie den TMDB-Status und **Verbindung prüfen**. Das Schlüsselfeld erscheint nur, wenn der Server keinen Zugriff hat.
+Das offizielle Docker-Hub-Image enthält einen gemeinsamen TMDB-Anwendungsschlüssel für HWEncoderX. Sie können ohne eigenes TMDB-Konto oder persönlichen Schlüssel Filme und Folgen suchen sowie Metadaten und Bilder abrufen. Der Projektschlüssel ist öffentlich und kann aus dem Image ausgelesen werden. Wenn Sie das frühere 4.0-Image installiert haben, führen Sie erneut `docker compose pull` aus und erstellen Sie den Container neu. Der Server fragt TMDB in der gewählten Sprache ab und verwendet gespeicherte Bilder erneut. Unter **Einstellungen → Katalog und Metadaten** sehen Sie den TMDB-Status und **Verbindung prüfen**. Das Schlüsselfeld erscheint nur, wenn der Server keinen Zugriff hat.
 
 - **Automatisch · Genauer Titel und Jahr.** Verifizierte Übereinstimmungen ermöglichen die Ausgabeorganisation und den Metadatenexport. Mehrdeutige Ergebnisse erfordern eine Überprüfung.
 - **Die Aufzeichnung öffnen, nach dem Titel suchen, das Jahr überprüfen und die Jahreszeit und Episode für eine Serie angeben.**

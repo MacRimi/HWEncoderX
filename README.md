@@ -77,9 +77,9 @@ Open [http://127.0.0.1:8098](http://127.0.0.1:8098) on the host and enter the to
 
 ## TMDB access
 
-HWEncoderX supports a shared TMDB application key. When the project provides access, everyone can look up films and episodes and download artwork without a personal TMDB account. In **Settings → Catalogue and metadata**, use **Check connection** to verify access. The key field appears only when the server has no configured access.
+The official Docker Hub image `macrimi/hwencoderx:4.0` includes the shared HWEncoderX application key for TMDB. Everyone can look up films and episodes and download artwork without a personal TMDB account or API key. In **Settings → Catalogue and metadata**, use **Check connection** to verify access. The key field appears only when the server has no configured access.
 
-The original Docker Hub 4.0 image requires an administrator to configure access. Use a TMDB application key in **Settings** or set `TMDB_API_KEY` in `.env`. For a read access token, keep it in a file outside the repository, readable by UID 10001, and set `TMDB_TOKEN_PATH` to that file in `.env`. Add [compose.tmdb.yaml](compose.tmdb.yaml) to the Compose command.
+If you pulled the original 4.0 image, set `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` and run the two [Docker Hub commands](#quick-start) again to get the updated image. A local build from source requires an administrator to configure access. Use a TMDB application key in **Settings** or set `TMDB_API_KEY` in `.env`. For a read access token, keep it in a file outside the repository, readable by UID 10001, and set `TMDB_TOKEN_PATH` to that file in `.env`. Add [compose.tmdb.yaml](compose.tmdb.yaml) to the Compose command.
 
 ```sh
 docker compose -f compose.yaml -f compose.tmdb.yaml up -d --no-build

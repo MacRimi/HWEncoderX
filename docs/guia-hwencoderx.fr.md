@@ -19,7 +19,7 @@ Docker Compose doit avoir accès à un GPU compatible. Le fichier [compose.yaml]
 3. Si vous utilisez un NAS, vérifiez le montage avant de démarrer Docker. Un dossier local vide à la place du montage produit une liste de fichiers vide.
 4. Démarrez le service. Connectez-vous sur le port 8098 et entrez le jeton d'accès. Utilisez HTTPS via un proxy inverse pour les réseaux externes.
 
-Pour utiliser l’image Docker Hub sous Linux amd64, définissez `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` dans `.env`, exécutez `docker compose pull` et démarrez avec `docker compose up -d --no-build`. Pour NVIDIA, ajoutez `-f compose.yaml -f compose.nvidia.yaml` après docker compose. Configurez TMDB au démarrage ou dans les paramètres.
+Pour utiliser l’image Docker Hub sous Linux amd64, définissez `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` dans `.env`, exécutez `docker compose pull` et démarrez avec `docker compose up -d --no-build`. Pour NVIDIA, ajoutez `-f compose.yaml -f compose.nvidia.yaml` après docker compose. L’image officielle contient la clé d’application TMDB de HWEncoderX.
 
 ```bash
 docker compose up -d --build
@@ -156,7 +156,7 @@ Lorsqu'un match est incertain, le titre attend l'identification dans Processed. 
 
 ## Catalogue et métadonnées
 
-HWEncoderX peut utiliser une seule clé d’application TMDB pour toutes les installations. Si le projet fournit l’accès, vous pouvez rechercher des films et des épisodes et obtenir leurs fiches et affiches sans compte TMDB. Le serveur interroge TMDB dans la langue choisie et réutilise les images en cache. Dans **Paramètres → Catalogue et métadonnées**, vous voyez l’état de TMDB et **Vérifier la connexion**. Le champ de saisie de la clé apparaît uniquement si le serveur ne dispose pas d’un accès.
+L’image officielle sur Docker Hub contient une clé d’application TMDB commune à toutes les installations de HWEncoderX. Vous pouvez rechercher des films et des épisodes et obtenir leurs fiches et affiches sans compte TMDB ni clé personnelle. La clé du projet est publique et peut être extraite de l’image. Si vous avez installé la première image 4.0, relancez `docker compose pull` et recréez le conteneur. Le serveur interroge TMDB dans la langue choisie et réutilise les images en cache. Dans **Paramètres → Catalogue et métadonnées**, vous voyez l’état de TMDB et **Vérifier la connexion**. Le champ de saisie de la clé apparaît uniquement si le serveur ne dispose pas d’un accès.
 
 - **Automatique · Titre exact et année.** Les correspondances vérifiées permettent l'exportation de l'organisation et des métadonnées.
 - **Revue dans Processed.** Ouvrez le disque, recherchez le titre, vérifiez l'année et spécifiez la saison et l'épisode d'une série. Confirmez le match et choisissez quand exporter ou organiser.
