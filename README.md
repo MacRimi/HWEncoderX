@@ -7,6 +7,8 @@
 </p>
 <p align="center">
   <a href="https://macrimi.github.io/HWEncoderX/">Documentación en español</a> ·
+  <a href="https://macrimi.github.io/HWEncoderX/en/">English guide</a> ·
+  <a href="https://hub.docker.com/r/macrimi/hwencoderx">Docker Hub</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="TECHNICAL.md">Technical reference</a> ·
   <a href="docs/validacion-perfiles-gpu.md">GPU benchmarks</a>
@@ -48,19 +50,40 @@ sudo chown 10001:10001 data/output data/config
 
 Set `HWENCODERX_TOKEN` in `.env` to the generated value. Set `RENDER_GID` to the device group and verify `VIDEO_GID`. The default folders are `data/input` and `data/output`. To use a NAS, set `INPUT_PATH` and `OUTPUT_PATH` to separate mounted directories and check that the mount is ready before starting Docker. UID 10001 needs read access to input and write access to output and configuration.
 
-**Intel or AMD**
+**Docker Hub · Linux amd64**
+
+Set `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`. Keep the version explicit when migrating from 3.0. Use the same Compose files for Intel, AMD and NVIDIA.
+
+```sh
+docker compose pull
+docker compose up -d --no-build
+```
+
+For NVIDIA, add `-f compose.yaml -f compose.nvidia.yaml` after `docker compose` in both commands. The [Dockerfile](Dockerfile) also supports local builds.
+
+**Build locally for Intel or AMD**
 
 ```sh
 docker compose up -d --build
 ```
 
-**NVIDIA** requires NVIDIA Container Toolkit, the NVIDIA runtime and a CDI specification on the Docker host. See the [NVIDIA setup notes](TECHNICAL.md#docker-on-linux) for mixed GPU systems and Proxmox LXC.
+**Build locally for NVIDIA** with NVIDIA Container Toolkit, the NVIDIA runtime and a CDI specification on the Docker host. See the [NVIDIA setup notes](TECHNICAL.md#docker-on-linux) for mixed GPU systems and Proxmox LXC.
 
 ```sh
 docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 ```
 
 Open [http://127.0.0.1:8098](http://127.0.0.1:8098) on the host and enter the token. Set `BIND_ADDRESS` to a LAN interface for access from another machine. Use an HTTPS reverse proxy for access over untrusted networks.
+
+## TMDB access
+
+For catalogue data, use a TMDB application key in **Settings** or set `TMDB_API_KEY` in `.env`. To use a read access token instead, keep it in a file outside the repository, readable by UID 10001, and set `TMDB_TOKEN_PATH` to that file in `.env`. Add [compose.tmdb.yaml](compose.tmdb.yaml) to the Compose command.
+
+```sh
+docker compose -f compose.yaml -f compose.tmdb.yaml up -d --no-build
+```
+
+The token is mounted at runtime. The public image contains no TMDB credentials. The [technical reference](TECHNICAL.md#catalogue-access) explains overrides and rotation.
 
 ## Your first conversion
 
@@ -81,7 +104,7 @@ HDR preservation requires a compatible, verified path. Dolby Vision 8.1 and HDR1
 
 ## Documentation and development
 
-- [Spanish web documentation](https://macrimi.github.io/HWEncoderX/) · [Guide in this repository](docs/guia-hwencoderx.md)
+- [Español](https://macrimi.github.io/HWEncoderX/) · [English](https://macrimi.github.io/HWEncoderX/en/) · [Deutsch](https://macrimi.github.io/HWEncoderX/de/) · [Français](https://macrimi.github.io/HWEncoderX/fr/) · [Italiano](https://macrimi.github.io/HWEncoderX/it/) · [Português](https://macrimi.github.io/HWEncoderX/pt/) · [Slovenčina](https://macrimi.github.io/HWEncoderX/sk/) · [Svenska](https://macrimi.github.io/HWEncoderX/sv/)
 - [Technical reference](TECHNICAL.md) · [Validation history](VALIDATION.md)
 - [Legacy v3 instructions](docs-legacy-v3.md) · [Earlier Docker builds](dockerfiles/)
 
@@ -98,4 +121,4 @@ To preview the website, install `requirements-docs.txt` and run `python -m mkdoc
 
 [MIT](LICENSE) · Original project by MacRimi. [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg), VMAF and the other bundled tools retain their own licenses.
 
-HWEncoderX uses the [TMDB](https://www.themoviedb.org/) API for catalogue data and artwork. TMDB does not endorse or certify this project. A source build can run without a catalogue key. To enable TMDB, configure a key in **Settings** or in `.env`.
+HWEncoderX uses the [TMDB](https://www.themoviedb.org/) API for catalogue data and artwork. TMDB does not endorse or certify this project. Catalogue access is optional.

@@ -10,5 +10,6 @@ data/
 /hwencoderx/engine 2.py
 /tests/lab_quarantine_old_result.py
 
-# Distribution credential is injected only by the release build.
+# Exclude local credentials and legacy build artifacts.
+tmdb_access_token
 hwencoderx/.tmdb-project-access-token

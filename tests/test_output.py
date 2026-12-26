@@ -73,7 +73,7 @@ class OutputTests(unittest.TestCase):
         with patch.dict(os.environ,{'TMDB_PROJECT_API_KEY':'project-credential'},clear=True):
             self.assertTrue(catalog.configured())
 
-    def test_provisioned_distribution_uses_project_token_and_accepts_override(self):
+    def test_runtime_secret_uses_project_token_and_accepts_override(self):
         import os
         import tempfile
         from pathlib import Path

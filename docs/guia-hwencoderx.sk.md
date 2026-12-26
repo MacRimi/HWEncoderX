@@ -1,0 +1,216 @@
+# HWEncoderX 4 · Sprievodca užívateľom a administrátorom
+
+HWEncoderX spracováva videá a obrázky Blu-ray alebo UHD ISO vo vstupnom priečinku. Udržuje originál, overuje výsledok a ukladá ho vo výstupnom priečinku. Použite prehliadač na správu fronty a kontrolu spracovaných videí.
+
+[Nastavenie servera](#nastavenie-servera) · [Jazyky](#jazyky) · [Pravidlá konverzie](#pravidlá-konverzie) · [Kvalita a veľkosť](#kvalita-a-veľkosť) · [Obrazy ISO](#obrazy-iso) · [Katalóg a metadáta](#katalóg-a-metadáta) · [Riešenie problémov](#riešenie-problémov)
+
+## Nastavenie servera
+
+Docker Compose potrebuje prístup ku kompatibilnému GPU. Súbor [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) určuje zväzky a zdroje. Pre NVIDIA pridajte [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml) a nastavte prostredie NVIDIA v hostiteľskom systéme Docker.
+
+| Funkcia | Cesta vnútri kontajnera | Príklad hostiteľa |
+| --- | --- | --- |
+| Originály | `/input`, len na čítanie | `./data/input` |
+| Výsledky | `/output`, čítanie a zápis | `./data/output` |
+| Konfigurácia, fronta a vyrovnávacia pamäť | `/config`, prečítajte a píšte | `./data/config` |
+
+1. Skopírujte [vzorovú konfiguráciu](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) do súboru `.env`. Nastavte `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` a `BIND_ADDRESS`. Token vytvorte príkazom `openssl rand -hex 32`.
+2. Skontrolujte skupiny video a render v hostiteľskom systéme. UID 10001 potrebuje právo čítať vstupné súbory, zapisovať do výstupného priečinka a používať GPU.
+3. Ak používate NAS, pred spustením Dockera skontrolujte montáž. Prázdny lokálny priečinok v mieste pripojenia vytvára prázdny zoznam súborov.
+4. Spustite službu. Pripojte sa na port 8098 a zadajte prístupový token. Použite HTTPS prostredníctvom reverzného proxy pre externé siete.
+
+Ak chcete použiť obraz z Docker Hubu v systéme Linux amd64, nastavte `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` v súbore `.env`. Spustite `docker compose pull` a potom `docker compose up -d --no-build`. Pre NVIDIA pridajte `-f compose.yaml -f compose.nvidia.yaml` za docker compose. Prístup k TMDB nastavte pri spustení alebo v nastaveniach.
+
+```bash
+docker compose up -d --build
+```
+
+Použite tento príkaz pre NVIDIA.
+
+```bash
+docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
+```
+
+Pri aktualizácii zachovajte konfiguračný zväzok. Obsahuje front v `/config/queue.sqlite3`, prihlasovacie údaje v `/config/providers.json` a obrázky v `/config/artwork`.
+
+## Jazyky
+
+Použite volič v hornom pravom rohu pre zmenu jazyka rozhrania bez opätovného načítania. Menu zvýrazňuje aktívny jazyk. Pomocou klávesov so šípkami pre navigáciu, Zadajte pre potvrdenie a uniknúť zavrieť. Prispôsobia sa aj dátumy, desatinné čísla, názvy krajín a názvy jazykov. Prehliadač si pamätá na výber. Pri vašej prvej návšteve používa HWEncoderX prvý podporovaný jazyk prehliadača a spadá späť do španielčiny.
+
+| Jazyk | Kód rozhrania | TMDB locale |
+| --- | --- | --- |
+| Español | es | es-ES |
+| English | en | en-US |
+| Deutsch | de | de-DE |
+| Français | fr | fr-FR |
+| Italiano | it | it-IT |
+| Português | pt | pt-PT |
+| Slovenčina | sk | sk-SK |
+| Svenska | sv | sv-SE |
+
+### Čo sa zmení pri výbere jazyka
+
+- **Rozhranie.** Menu, ovládacie prvky a správy sa menia, keď sú k dispozícii preklady. Názvy súborov, pravidiel a zariadení sú dáta. Externé nástroje môžu vrátiť technické správy v pôvodnom jazyku.
+- **Spracované.** TMDB vyhľadávanie a metadáta používajú jazyk prehliadača. Knižnica získa potvrdené zhody pomocou ID TMDB. Môžete vidieť uložený záznam, zatiaľ čo prekladateľské zaťaženie. cache zabraňuje opakovaným dotazom pri obnovovaní.
+- **Nové úlohy.** Manuálne výbery a skeny prehliadača používajú vybraný jazyk pri pridávaní úlohy. Automatické skeny používajú jazyk aktívny, keď umožňujete automatický režim. Nové potvrdené záznamy používajú jazyk dotazu.
+- **Existujúce súbory.** Zmena rozhrania zachová cesty, potvrdené zápasy, NFO súbory a umelecké diela. Dva prehliadače môžu zobraziť rôzne tituly pre ten istý film. Osobné metadáta a miestne NFO súbory uchovávajú svoj pôvodný text.
+- **Audio a titulky.** Každé pravidlo vyberá tieto skladby samostatne. Môžete použiť rozhranie v angličtine a udržať len španielsky zvuk.
+
+Ak TMDB chýba preklad, záznam môže zobraziť pôvodný názov, prázdny popis alebo existujúce dáta. Dostupnosť sa líši podľa filmu a epizód.
+
+## Prvá úloha
+
+1. Otvorte zrýchlenie GPU a skontrolujte, či je karta pripravená. Použite GPU na opakovanie testov po aktualizácii ovládača alebo obrázku.
+2. V profile konverzie vytvorte pravidlo a vyberte vstupné formáty a kodeky. Nastavte prevádzku, kvalitu a stopy.
+3. Prejdite do súborov a vyberte Obnoviť. Otvorte video pre preskúmanie jeho detailov. Použite nastavenia testovania pre porovnanie klipu alebo procesu pre frontu súboru.
+4. Postupujte podľa úlohy v činnosti. Keď sa skončí, otvorte riadok v dokončenom vidieť záznam a spracovanie detaily.
+5. V Spracovanom, prehodnoťte výsledok, úspory a stav identifikácie. Stiahnite si súbor alebo spustite novú verziu.
+
+Skenovať priečinok v aktívnych frontoch oprávnených súborov. Obnoviť súbory aktualizuje inventár. Automatické kontroly režimu pre nové súbory každých 30 sekúnd. Vypnúť vypnutie zastaví nové skeny a umožní dokončiť úlohy v čakacom rade.
+
+Radové skupiny pracovných miest do Active, Completed, Issues and Skipped. Problémy ukazujú chyby a zrušenia. Preskočené obsahuje súbory vylúčené pravidlami alebo kritériami sporenia.
+
+## Pravidlá konverzie
+
+Aktívne pravidlá bežia zhora nadol. Uplatňuje sa prvé pravidlo zodpovedajúce vstupnému formátu, kodeku, dynamickému rozsahu, veľkosti a hraniciam dátového toku. Ak sa žiadny nezhoduje, HWEncoderX používa predvolený profil alebo preskočí súbor podľa vašej preferencie.
+
+| Činnosť | Výsledok | Príklad |
+| --- | --- | --- |
+| Previesť video | Kód s vybraným kodek a konfigurovať filtre, rozlíšenie a farbu | H.264 a H.265 |
+| Rekomprimovať video | Re-encode s pôvodnými kodek a video vlastnosti | HEVC 4K a HEVC 4K |
+| Udržať video | Skopírujte video s vybranými skladbami a kontajnerom | Odstrániť nežiaduce zvukové stopy zo súboru MKV |
+
+### Vzorové pravidlá
+
+| Článok | Vstup | Činnosť |
+| --- | --- | --- |
+| H.264 a H.265 | MKV s H.264 | Previesť na HEVC v MKV pri pôvodnom rozlíšení |
+| Blu-ray AVC | ISO s H.264 | Previesť na HEVC v MKV s vybranými zvukovými a titulkami |
+| UHD | ISO alebo MKV s HEVC | Rekomprimovať a zachovať dynamický rozsah |
+| Vyberte jazyky | MKV s kodekom, ktorý si chcete nechať | Udržať video a filtrovať stopy |
+
+Nastavte výstupné rozlíšenie pod Konvertovať video. Udržujte pôvodné zachováva rozmery videa. Rozlíšenie rešpektuje pomer strán. Pre prepletený materiál skontrolujte deinterlacing a otestujte klip pred spracovaním série.
+
+### Trate a kontajnery
+
+MKV podporuje viac typov zvuku a titulkov. Nekompatibilná trať MP4 môže vyžadovať MKV. HWEncoderX skopíruje vybrané skladby v pôvodných kodekoch. Ak filter odstráni každú platnú audio skladbu, aplikácia vás požiada o preskúmanie výberu.
+
+Každá skladba je filtrovaná jeho deklarovaným jazykom. Stopy s neznámym jazykom sú zachované. Môžete pridať jazykové kódy v profile. Ak je predvolený zvuk vylúčený, prvý zadržaný zvuk so známym jazykom sa môže stať predvoleným.
+
+## Kvalita a veľkosť
+
+**Automatický · Štandard používa vstupné hodnoty pre kóder a typ videa**. Uprednostňujete kvalitu detailov. Uprednostňujete kompresiu s cieľom dosiahnuť väčšie úspory. Manuál vám umožňuje vybrať hodnotu enkoderu. Rovnaké číslo má rôzne významy v Intel QSV, NVIDIA NVENC a AMD VAAPI.
+
+Úspory závisia od materiálu, predchádzajúcej kompresie, GPU a zadržaných skladieb. Na porovnanie výsledkov použite reprezentatívnu scénu z rovnakého zdroja.
+
+### Perceptuálny režim
+
+Povoliť Perceptual režim a vyberte cieľovú obrazovku. Systém analyzuje vzorky v celom videu a odhaduje stratu v porovnaní s originálom. Analýza môže trvať až 90 sekúnd. Vnímavý režim znemožňuje kontrolu kvality a kompresie.
+
+4K displej môže byť použitý na vyhodnotenie 1080p filmu. Vzorky sú škálované tak, aby simulovali prehrávanie. S Keep originálne, výstup zostáva na 1080p.
+
+| Zobrazenie | Cieľ SDR | Cieľ HDR |
+| --- | ---: | ---: |
+| Full HD | 3,5 / 7 | 5 / 9 |
+| 4K pri normálnej vzdialenosti pozorovania | 6 / 9 | 7,5 / 11 |
+| 4K zblízka | 3 / 6 | 4 / 8 |
+
+Každý pár dáva priemernú stratu a 95. percentil straty v bodoch VMAF. Výsledok určuje najnáročnejšia scéna. Nižšia strata naznačuje väčšiu vernosť vo vzorke scén. Vnímaná kvalita závisí aj od zobrazovacej a pozorovacej vzdialenosti.
+
+### Ciele kompresie
+
+- **Redukcia pôvodného dátového toku.** 25% zníženie na 20 Mbps video nastaví 15 Mbps video cieľ.
+- **Maximálny priemerný dátový tok.** Nastavte cieľ video v Mbps.
+- **Maximálna celková veľkosť.** Zahŕňa video, zadržané stopy a kontajner.
+
+Aplikácia meria výsledok a zaznamenáva, či bol cieľ splnený. Pre samostatné videá môže preskočiť konverziu, ak výstup rastie, alebo ak perceptual režim nemôže splniť oba ciele. ISO dodržiavať politiku v ďalšej časti.
+
+### Porovnanie
+
+Otvorte video v súboroch a vyberte testovacie nastavenia. Vyberte scénu, trvanie a prevádzku. Obe verzie používajú rovnaký klip iba videa. Vystrihnutie sa môže zladiť s kľúčovými rámmi. Porovnajte snímky, prehrajte klipy alebo si ich stiahnite. Ukladanie vzorky sa môže líšiť od celého filmu.
+
+## Obrazy ISO
+
+1. Umiestnite Blu-ray alebo UHD ISO do vstupného priečinka a zapnite ISO v príslušnom pravidle.
+2. Vyberte vstupné kodeky, ktoré chcete prijať. HEVC ISO vyžaduje pravidlo akceptujúce HEVC.
+3. Otvorte nešifrovanú ISO v súboroch. Preskúmajte navrhované tituly, audio a titulky. Môžete tiež zobraziť všetky tituly a vybrať si, ktoré z nich spracovať.
+4. Vyberte proces pomocou profilu. Automatické skenovanie vyberá navrhované názvy, ktoré zodpovedajú povoleným kodekom.
+
+Motor extrahuje každý titul do dočasného súboru a uplatňuje prvé zodpovedajúce pravidlo. Udržujte video kopíruje pôvodný prúd. Konvertovať a Recompress produkovať overený kód, aj keď výstup rastie alebo chýba vnímavý cieľ. Práca hlási varovanie.
+
+Vnímavá analýza uprednostňuje najmenšiu možnosť, ako splniť cieľ a ušetriť priestor. Ak len väčšie výsledky spĺňajú cieľ, vyberie najmenší z nich. Ak žiadny z nich spĺňa cieľ, uprednostňuje najvyššiu meranej kvality medzi menšími výstupmi. Ak všetci rastú, vyberie najvyššiu nameranú kvalitu. Keď analýza vyprší čas, práca oznamuje, že používa Prvoradú kvalitu.
+
+### Identifikácia epizód
+
+Systém interpretuje názov disku, dotazy TMDB, číta tituly na obrazovke a môže použiť index špecifický pre vydanie. Index sa zhoduje s playlistom, veľkosťou a trvaním do sezóny a epizód. Objednávka disku sa môže líšiť od objednávky vysielania.
+
+Identifikovaná séria je organizovaná show a sezóna.
+
+```text
+Documentales/Series/Los Misterios de Egipto (2008)/
+  Temporada 01/
+    Los Misterios de Egipto (2008) S01E06 - Los Secretos del Valle de los Reyes.mkv
+```
+
+Ak je zhoda neistá, názov čaká na identifikáciu v Spracované. Otvorte záznam a potvrdiť epizódu. Indexy vydania sú uložené v `/config/disc-index/`.
+
+## Katalóg a metadáta
+
+V Nastaveniach → Katalóg a metadáta nakonfigurujte prístup k TMDB, ak server potrebuje kľúč. Vyberte položku Kontrolné pripojenie pre jeho overenie.
+
+- **Automatický · Presný názov a rok.** Overené zápasy umožňujú export výstupných organizácií a metaúdajov. Ambiciózne výsledky vyžadujú preskúmanie.
+- **Recenzia v Spracované.** Otvorte záznam, hľadať názov, skontrolujte rok a zadajte sezónu a epizódu pre sériu. Potvrdiť zápas a vybrať, kedy exportovať alebo organizovať.
+
+Export metaúdaje vytvára NFO súbory a obrázky vedľa videa. Organizujte výstupné skupiny výsledkov podľa obsahu a exportujú záznam. Kompatibilné knižnice si môžu prečítať tieto samostatné súbory.
+
+Aplikácia uchováva existujúce súbory a obrázky NFO. Ukladá a znovu používa plagáty a epizódy. Obnoviť metadáta vyhľadávať nevybavené zápasy a aktualizácie záznamov, ktoré potrebujú novú katalógovú recenziu.
+
+Dáta a umelecké diela pochádzajú z TMDB. HWEncoderX používa TMDB API a nie je schválený ani certifikovaný TMDB.
+
+### Pomoc umelej inteligencie
+
+AI je voliteľná. V Nastaveniach nakonfigurujte poskytovateľa dokončenia HTTPS chat, jeho model a kľúč API. Uložte nastavenia, skontrolujte pripojenie a povoľte pomoc AI.
+
+UI navrhuje názov a rok od názvu súboru. Pomáha manuálnym vyhľadávaním a identifikácii ISO pri zlyhaní pravidelného vyhľadávania. TMDB poskytuje potvrdený záznam. Rozpoznávanie textu na obrazovke beží lokálne. Žiadosť UI posiela názov súboru.
+
+### Telegram
+
+V Nastaveniach → Upozornenia na telegram, zadajte token bota a ID chatu alebo kanála. Vyberte udalosti, zapnite upozornenia a uložte. Použite test Odoslať na kontrolu miesta určenia.
+
+Doplňujúca správa môže obsahovať umelecké diela, formáty, GPU, veľkosť vstupov a výstupov a zmenu veľkosti. Váha titulov ISO vygeneruje jeden súhrn po dokončení. Oznámenia používajú serverové záznamy a správy Telegram sú v španielčine.
+
+## Zrýchlenie GPU a HDR
+
+HWEncoderX testuje každý GPU s nainštalovaným ovládačom a encoderom. Dostupné možnosti závisia od zariadenia a súboru. V Nastaveniach vyberte GPU alebo použite automatickú priradenie. Každý fyzický GPU môže spracovať jednu video prácu naraz. Intel QSV a VAAPI môžu zdieľať rovnakú kartu.
+
+Konverzia vyžaduje kompatibilné dekódovanie, filtrovanie a kódovanie. Kopírovať režim zachová video bez opätovného kódovania. GPU akcelerácia ukazuje aktivitu, zdroje a podrobnosti o kompatibilite. Voliteľné kalibrácia používa klipy z knižnice.
+
+Pre HDR10, HDR10+ a Dolby Vision skontrolujte dostupnú cestu konzervácie. Dolby Vision 8.1 a HDR10+ vyžadujú overené 10-bitové HEVC v MKV. Profily s vrstvami vylepšenia môžu vyžadovať Keep video. Pre konverziu SDR vyberte metódu mapovania tónu. Skontrolujte výstupný rozsah v detailoch výsledku.
+
+## Riešenie problémov
+
+| Symptómy | Skontrolovať |
+| --- | --- |
+| Priečinok sa zdá prázdny | Skontrolujte NAS pripojenie, vstupnú cestu a práva. Vyberte Obnoviť. |
+| A video does not enter the queue | Preskúmajte prvé pravidlo párovania, kodeky, formáty, rozsah a prahové hodnoty. |
+| ISO sa nespracúva | Skontrolujte, či ISO a kodek pre každý názov sú povolené. Prečítajte si navrhované názvy. |
+| Záznam sa objavuje v inom jazyku | Počkajte, kým sa preklad načíta. Skontrolujte TMDB a dostupnosť dát pre tento jazyk. |
+| Film stále potrebuje identifikáciu | Potvrďte názov a rok v Spracované. Pre sériu, tiež skontrolujte sezónu a epizódu. |
+| Práca zlyhá pri zachovaní HDR | Skontrolujte dostupnú cestu a údaje o chybe v rámci problémov. |
+| Úspory sa objavujú bez dodatočného voľného miesta | Redukcia porovnáva veľkosť výstupu s ponechanými originálmi. |
+| Grafy ukazujú nulu | Kontrola aktívnych pracovných miest. Transkódovacie metriky odrážajú súčasnú aktivitu. |
+
+## Údržba prekladov
+
+Výber jazyka sa nachádza v `hwencoderx/static/index.html`. Skript `i18n.js` načíta slovníky JSON z `static/locales/` a používa španielčinu ako zdrojový jazyk. Zachovajte zástupné symboly, napríklad `{v1}`, a skontrolujte popisy pre čítačky obrazovky.
+
+API prijíma `X-HWEncoderX-Language`. Modul `catalog.py` priradí kód jazyka k miestnym nastaveniam TMDB. Modul `library.py` ukladá preklady do `localized_catalog` oddelene od potvrdených záznamov. Sťahovanie prebieha na pozadí. Pri dočasnej chybe sa zopakuje po piatich minútach.
+
+Ak chcete pridať jazyk, vytvorte možnosť v ponuke, slovník JSON a položku v `catalog.LANGUAGES`. Overte prepínanie, uloženie jazyka, dynamické správy a mobilné zobrazenie. Otestujte film a epizódu s TMDB a miestnymi metadátami.
+
+```bash
+python -m unittest discover -s tests
+node tests/test_gpu_ui.cjs
+```
+
+Validácia profilu GPU zahŕňa testy a merania kvality. Technická referencia vysvetľuje zavedenie, závislosti a konfiguračné premenné. [Overenie profilu GPU](validacion-perfiles-gpu.md) [technický odkaz](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md)

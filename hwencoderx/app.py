@@ -32,7 +32,7 @@ async def lifespan(app):
     app.state.engine.close()
 
 
-app = FastAPI(title='HWEncoderX', version='4.0.0-alpha', lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title='HWEncoderX', version='4.0.0', lifespan=lifespan, docs_url=None, redoc_url=None)
 
 
 @app.exception_handler(RequestValidationError)

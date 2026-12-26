@@ -1,0 +1,8 @@
+services:
+  hwencoderx:
+    secrets:
+      - tmdb_access_token
+
+secrets:
+  tmdb_access_token:
+    file: ${TMDB_TOKEN_PATH:?Set TMDB_TOKEN_PATH to the file containing your TMDB read access token}

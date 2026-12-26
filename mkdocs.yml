@@ -1,9 +1,6 @@
 site_name: HWEncoderX
 site_description: Guía de uso y administración de HWEncoderX 4
 site_url: https://macrimi.github.io/HWEncoderX/
-repo_name: MacRimi/HWEncoderX
-repo_url: https://github.com/MacRimi/HWEncoderX
-edit_uri: edit/main/docs/
 
 nav:
   - Inicio: index.md
@@ -30,6 +27,55 @@ theme:
     - content.code.copy
 
 plugins:
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: false
+      languages:
+        - locale: es
+          name: Español
+          default: true
+        - locale: en
+          name: English
+          nav_translations:
+            Inicio: Home
+            Guía de uso: User guide
+            Validación de GPU: GPU validation
+        - locale: de
+          name: Deutsch
+          nav_translations:
+            Inicio: Startseite
+            Guía de uso: Benutzerhandbuch
+            Validación de GPU: GPU-Tests
+        - locale: fr
+          name: Français
+          nav_translations:
+            Inicio: Accueil
+            Guía de uso: Guide d’utilisation
+            Validación de GPU: Validation des GPU
+        - locale: it
+          name: Italiano
+          nav_translations:
+            Inicio: Home
+            Guía de uso: Guida all’uso
+            Validación de GPU: Verifica delle GPU
+        - locale: pt
+          name: Português
+          nav_translations:
+            Inicio: Início
+            Guía de uso: Guia de utilização
+            Validación de GPU: Validação das GPU
+        - locale: sk
+          name: Slovenčina
+          nav_translations:
+            Inicio: Úvod
+            Guía de uso: Používateľská príručka
+            Validación de GPU: Testy GPU
+        - locale: sv
+          name: Svenska
+          nav_translations:
+            Inicio: Start
+            Guía de uso: Användarhandbok
+            Validación de GPU: GPU-tester
   - search:
       lang: es
 
@@ -41,7 +87,7 @@ markdown_extensions:
   - pymdownx.superfences
   - toc:
       slugify: !!python/name:markdown.extensions.toc.slugify_unicode
-      permalink: true
+      permalink: "🔗"
       toc_depth: 2-3
 
 extra_css:

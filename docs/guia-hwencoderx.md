@@ -19,6 +19,8 @@ La instalación utiliza Docker Compose. Hace falta una GPU compatible y acceso a
 3. Si utilizas un NAS, comprueba el montaje antes de iniciar Docker. Un directorio local vacío en lugar del montaje hace que el inventario aparezca vacío.
 4. Inicia el servicio. Entra por el puerto 8098 y usa la clave de acceso. Para redes externas, utiliza HTTPS mediante un proxy inverso.
 
+Para usar la imagen de Docker Hub en Linux amd64, define `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` en `.env`, ejecuta `docker compose pull` y arranca con `docker compose up -d --no-build`. Para NVIDIA, añade `-f compose.yaml -f compose.nvidia.yaml` tras docker compose. El acceso a TMDB se configura al arrancar o desde Ajustes.
+
 ```bash
 docker compose up -d --build
 ```

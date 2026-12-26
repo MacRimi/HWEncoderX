@@ -168,23 +168,19 @@ Selecting a resolution cap enables only SDR. The UI selects SDR and disables pre
 
 NVENC admission uses reported free VRAM and a conservative surface estimate to avoid assigning large/10-bit jobs to a busy NVIDIA card when another GPU can perform them. Estimates are not an allocation guarantee; output verification remains mandatory. No external GPU workload is stopped by the application.
 
-## Catalogue without personal accounts
+## Catalogue access
 
-HWEncoderX supports a project credential in a distribution image. The release maintainer provisions a dedicated HWEncoderX TMDB application read-access token. A provisioned image needs no personal TMDB account or key from its users. `TMDB_API_KEY`, `TMDB_ACCESS_TOKEN`, and the advanced administration field are optional runtime overrides. A source build works without a catalogue credential.
+HWEncoderX accepts a TMDB application API key in Settings or through `TMDB_API_KEY`. For the application read access token, use `TMDB_ACCESS_TOKEN` or the optional [Compose overlay](compose.tmdb.yaml). A key saved in Settings overrides environment credentials. Without an override, the app reads `/run/secrets/tmdb_access_token` at runtime.
 
-For a distribution build, set `TMDB_PROJECT_ACCESS_TOKEN` in the release build environment through its secret manager. Build the `distribution` target using BuildKit:
+Keep the token file outside the source tree. Grant the container user (UID 10001) read access to that file. Set `TMDB_TOKEN_PATH` to its absolute path and use the 4.0 image with the overlay.
 
 ```sh
-docker buildx build --target distribution --no-cache-filter distribution \
-  --secret id=tmdb_project_access_token,env=TMDB_PROJECT_ACCESS_TOKEN \
-  --tag hwencoderx:4.0-alpha --load .
+docker compose -f compose.yaml -f compose.tmdb.yaml up -d --no-build
 ```
 
-The `distribution` target requires the token. The default `local` target excludes it. `--no-cache-filter distribution` ensures rotation uses the current secret. The token is omitted from Git, build arguments and image environment variables, and installed with restricted file permissions. An owner of the distributed image can still extract the included credential; plan for rotation. Use the project's dedicated token, separate from a personal testing credential.
+For NVIDIA, add `-f compose.nvidia.yaml` before `up`. For local builds, replace `--no-build` with `--build`. To rotate the token, replace the file and recreate the container with `--force-recreate`. Verify access in Settings. The repository and images contain no project keys.
 
-Once an official image has been published, set `HWENCODERX_IMAGE` to its release tag in the installation configuration and use `docker compose pull` followed by `docker compose up -d --no-build`. The official installation package should already include the image reference.
-
-Application-key access follows the provider's attribution/usage requirements. References: [Jellyfin client implementation](https://github.com/jellyfin/jellyfin/blob/master/MediaBrowser.Providers/Plugins/Tmdb/TmdbClientManager.cs), [TMDB FAQ](https://developer.themoviedb.org/docs/faq), [current Plex NFO agents](https://support.plex.tv/articles/using-nfo-metadata-files-with-plex/).
+See the [TMDB application authentication guide](https://developer.themoviedb.org/docs/authentication-application) and [Docker Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/).
 
 ## Capabilities per physical GPU and encoder
 

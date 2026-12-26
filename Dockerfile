@@ -50,14 +50,11 @@ EXPOSE 8098
 HEALTHCHECK --interval=30s --start-period=90s --timeout=5s CMD /opt/venv/bin/python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8098/',timeout=3)"
 CMD ["/opt/venv/bin/python", "-m", "uvicorn", "hwencoderx.app:app", "--host", "0.0.0.0", "--port", "8098", "--workers", "1"]
 
-# Official distribution: provide the dedicated project token through BuildKit.
-# The distributed image contains this credential, which an image owner can extract.
+# A public image must not contain deployment credentials.
 FROM runtime AS distribution
-USER root
-RUN --mount=type=secret,id=tmdb_project_access_token,required=true \
-    test -s /run/secrets/tmdb_project_access_token \
-    && install -o 10001 -g 10001 -m 0400 /run/secrets/tmdb_project_access_token /app/hwencoderx/.tmdb-project-access-token
-USER 10001:10001
+LABEL org.opencontainers.image.source="https://github.com/MacRimi/HWEncoderX" \
+      org.opencontainers.image.title="HWEncoderX" \
+      org.opencontainers.image.version="4.0" \
+      org.opencontainers.image.licenses="MIT"
 
-# Source builds never inherit the official distribution's credential layer.
 FROM runtime AS local

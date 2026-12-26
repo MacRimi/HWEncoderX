@@ -1,0 +1,216 @@
+# HWEncoderX 4 · Guida utente e amministratore
+
+HWEncoderX elabora video e immagini Blu-ray o UHD ISO nella cartella input. Mantiene l'originale, verifica il risultato e lo memorizza nella cartella di uscita. Utilizzare il browser per gestire la coda e rivedere i video elaborati.
+
+[Configurare il server](#configurare-il-server) · [Lingue](#lingue) · [Regole di conversione](#regole-di-conversione) · [Qualità e dimensioni](#qualità-e-dimensioni) · [Immagini ISO](#immagini-iso) · [Catalogo e metadati](#catalogo-e-metadati) · [Risoluzione dei problemi](#risoluzione-dei-problemi)
+
+## Configurare il server
+
+Docker Compose richiede l’accesso a una GPU compatibile. Il file [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) definisce volumi e risorse. Per NVIDIA aggiungi [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml) e configura il runtime NVIDIA sull’host Docker.
+
+| Funzione | Percorso all'interno del contenitore | Esempio di host |
+| --- | --- | --- |
+| Originali | `/input`, sola lettura | `./data/input` |
+| Risultati | `/output`, leggere e scrivere | `./data/output` |
+| Configurazione, coda e cache | `/config`, leggere e scrivere | `./data/config` |
+
+1. Copia il [file di esempio](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) in `.env`. Imposta `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` e `BIND_ADDRESS`. Genera un token con `openssl rand -hex 32`.
+2. Controlla i gruppi video e render sull’host. L’UID 10001 deve poter leggere i file di ingresso, scrivere nella cartella di uscita e accedere alle GPU.
+3. Se si utilizza un NAS, controllare il montaggio prima di avviare Docker. Una cartella locale vuota al posto del supporto produce un elenco di file vuoto.
+4. Avviare il servizio. Collegare la porta 8098 e inserire il gettone di accesso. Utilizzare HTTPS attraverso un proxy inverso per le reti esterne.
+
+Per usare l’immagine Docker Hub su Linux amd64, imposta `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`, esegui `docker compose pull` e avvia con `docker compose up -d --no-build`. Per NVIDIA aggiungi `-f compose.yaml -f compose.nvidia.yaml` dopo docker compose. Configura TMDB all’avvio o nelle impostazioni.
+
+```bash
+docker compose up -d --build
+```
+
+Utilizzare questo comando per NVIDIA.
+
+```bash
+docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
+```
+
+Conserva il volume di configurazione durante gli aggiornamenti. Contiene la coda in `/config/queue.sqlite3`, le credenziali in `/config/providers.json` e le immagini in `/config/artwork`.
+
+## Lingue
+
+Utilizzare il selettore in alto a destra per cambiare la lingua dell'interfaccia senza ricaricare. Il menu mette in evidenza la lingua attiva. Utilizzare i tasti freccia per navigare, entrare per confermare e fuga per chiudere. Le date, i separatori decimali, i nomi dei paesi e i nomi delle lingue si adattano anche. Il browser ricorda la scelta. Nella tua prima visita, HWEncoderX utilizza la prima lingua del browser supportata e torna in spagnolo.
+
+| Lingua | Codice di interfaccia | TMDB locale |
+| --- | --- | --- |
+| Español | es | es-ES |
+| English | en | en-US |
+| Deutsch | de | de-DE |
+| Français | fr | fr-FR |
+| Italiano | it | it-IT |
+| Português | pt | pt-PT |
+| Slovenčina | sk | sk-SK |
+| Svenska | sv | sv-SE |
+
+### Cosa cambia quando si seleziona una lingua
+
+- **Interfaccia.** I menu, i controlli e i messaggi cambiano quando le traduzioni sono disponibili. I nomi dei file, delle regole e dei dispositivi sono dati. Gli strumenti esterni possono restituire i messaggi tecnici nella loro lingua originale.
+- **Le ricerche e i metadati TMDB utilizzano la lingua del browser.** La libreria recupera le partite confermate da TMDB ID. È possibile visualizzare il record salvato durante i carichi di traduzione. La cache impedisce ripetute domande su aggiornamento.
+- **Le selezioni manuali e le scansioni del browser utilizzano la lingua selezionata quando si aggiunge il lavoro.** Le scansioni automatiche utilizzano la lingua attiva quando si abilita la modalità automatica.
+- **Cambiare l'interfaccia conserva i percorsi, le partite confermate, i file NFO e le opere d'arte.** Due browser possono visualizzare diversi titoli per lo stesso film. I metadati personali e i file NFO locali mantengono il loro testo originale.
+- **Audio e sottotitoli.** Ogni regola seleziona queste tracce separatamente. È possibile utilizzare l'interfaccia in inglese e mantenere solo l'audio spagnolo.
+
+Se TMDB manca di una traduzione, il record può mostrare il titolo originale, una descrizione vuota o dati esistenti.
+
+## Primo lavoro
+
+1. Aprire l'accelerazione GPU e verificare che la scheda sia pronta. Utilizzare Controllare la GPU per ripetere i test dopo l'aggiornamento del driver o dell'immagine.
+2. Nel profilo Conversion, creare una regola e selezionare i formati di input e codec. Impostare il funzionamento, la qualità e le tracce.
+3. Vai ai file e seleziona Refresh. Apri un video per rivedere i suoi dettagli. Utilizzare le impostazioni Test per confrontare una clip o Process per la coda del file.
+4. Quando finisce, apri la riga sotto Completato per vedere i dettagli del record e dell'elaborazione.
+5. In Processed, rivedere il risultato, il risparmio e lo stato di identificazione. Scaricare il file o avviare una nuova versione.
+
+Aggiornamento in File aggiorna l'inventario. Controllo automatico della modalità per nuovi file ogni 30 secondi. Spegnilo arresta nuove scansioni e consente lavori in coda per finire.
+
+I gruppi di coda lavorano in Active, Completed, Issues e Skipped. I problemi mostrano errori e cancellazioni. Skipped include i file esclusi da regole o criteri di risparmio.
+
+## Regole di conversione
+
+Le regole attive vanno dall'alto al basso. Si applica la prima regola corrispondente al formato di ingresso, al codec, al range dinamico, alla dimensione e ai limiti di bitrate. Se non corrisponde, HWEncoderX utilizza il profilo predefinito o salta il file secondo la vostra preferenza.
+
+| Operazione | Risultato | Esempio |
+| --- | --- | --- |
+| Convertire video | codificare con il codec selezionato e configurare filtri, risoluzione e colore | H.264 a H.265 |
+| Recompressore video | Re-encode con le proprietà codec e video originali | HEVC 4K a HEVC 4K |
+| Tenere il video | Copiare il video con le tracce selezionate e il contenitore | Rimuovere tracce audio indesiderate da un file MKV |
+
+### Regole di esempio
+
+| Articolo | Input | Operazione |
+| --- | --- | --- |
+| H.264 a H.265 | MKV con H.264 | Converti in HEVC in MKV alla risoluzione originale |
+| AVC Blu-ray | ISO con H.264 | Converti in HEVC in MKV con audio e sottotitoli selezionati |
+| UHD | ISO o MKV con HEVC | Ricomprimere e preservare la gamma dinamica |
+| Scegli le lingue | MKV con il codec che si desidera mantenere | Tenere traccia video e filtri |
+
+Impostare la risoluzione di output in Convert video. Mantenere le dimensioni originali del video. Limiti di risoluzione rispetto al rapporto di aspetto. Per il materiale interlacciato, controllare i dinterlacing e testare una clip prima di elaborare la serie.
+
+### Tracce e contenitori
+
+MKV supporta più tipi di audio e sottotitoli. Una traccia MP4 incompatibile può richiedere MKV. HWEncoderX copie selezionate tracce nei loro codec originali. Se un filtro rimuove ogni traccia audio valida, l'app ti chiede di rivedere la selezione.
+
+Ogni traccia è filtrata dalla lingua dichiarata. Le tracce con una lingua sconosciuta sono conservate. È possibile aggiungere i codici di lingua nel profilo. Se l'audio predefinito è escluso, il primo audio conservato con una lingua conosciuta può diventare il default.
+
+## Qualità e dimensioni
+
+**Automatico · Standard utilizza i valori di partenza per l'encoder e il tipo di video**. Prioritize quality favors dettaglio. La compressione prioritaria cerca maggiori risparmi. Manuale consente di scegliere il valore dell'encoder. Lo stesso numero ha significati diversi in Intel QSV, NVIDIA NVENC e AMD VAAPI.
+
+I risparmi dipendono dal materiale, dalla compressione precedente, dalla GPU e dalle tracce conservate, per confrontare i risultati, utilizzare una scena rappresentativa dalla stessa fonte.
+
+### Modalità percettiva
+
+Abilita la modalità percettiva e seleziona il display di destinazione. Il sistema analizza i campioni attraverso il video e stima la perdita rispetto all'originale. L'analisi può richiedere fino a 90 secondi. La modalità percettiva disabilita i controlli di qualità e limite di compressione.
+
+Un display 4K può essere utilizzato per valutare un film da 1080p. I campioni sono scalati per simulare la riproduzione. Con Keep originale, l'output rimane a 1080p.
+
+| Visualizza | Obiettivo SDR | Obiettivo HDR |
+| --- | ---: | ---: |
+| Full HD | 3,5 / 7 | 5 / 9 |
+| 4K a distanza di visione normale | 6 / 9 | 7,5 / 11 |
+| 4K up vicino | 3 / 6 | 4 / 8 |
+
+Ogni coppia dà la perdita media e il 95esimo per cento della perdita nei punti VMAF. La scena campione più esigente determina il risultato. Una perdita inferiore indica una maggiore fedeltà nelle scene campionate. La qualità percepita dipende anche dal display e dalla distanza di visualizzazione.
+
+### Obiettivi di compressione
+
+- **Una riduzione del 25% su un video di 20 Mbps imposta un target video di 15 Mbps.**
+- **Impostare un obiettivo video in Mbps.**
+- **Dimensione totale massima.** Include video, tracce conservate e il contenitore.
+
+L'applicazione misura il risultato e registra se l'obiettivo è stato raggiunto. Per i video standalone può saltare la conversione se l'output cresce o se la modalità percettiva non può soddisfare entrambi gli obiettivi.
+
+### Confronto
+
+Aprire un video in File e selezionare Impostazioni Test. Scegli la scena, la durata e il funzionamento. Entrambe le versioni utilizzano lo stesso clip solo video. Il taglio può allineare con i keyframe. Confronta i frame, gioca le clip o scaricali.
+
+## Immagini ISO
+
+1. Posizionare la ISO Blu-ray o UHD nella cartella di input e abilitare l'ISO nella regola applicabile.
+2. Seleziona i codec di ingresso da accettare. Una ISO HEVC richiede una regola che accetta HEVC.
+3. Aprire l'ISO non crittografato in file. Verificare i titoli, audio e sottotitoli suggeriti. Puoi anche mostrare tutti i titoli e scegliere quali elaborare.
+4. Selezionare Process utilizzando il profilo. La scansione automatica seleziona i titoli suggeriti che corrispondono ai codec abilitati.
+
+Il motore estrae ogni titolo a un file temporaneo e applica la prima regola corrispondente. Tenere le copie video del flusso originale. Converti e Recompress produrre un codice verificato anche se l'output cresce o manca l'obiettivo percettivo. Il lavoro segnala l'avvertimento.
+
+Se solo i risultati più grandi soddisfano l'obiettivo, sceglie il più piccolo di loro. Se nessuno incontra l'obiettivo, favorisce la qualità più alta misurata tra le uscite più piccole. Se tutti crescono, sceglie la qualità più alta misurata. Quando l'analisi esegue il tempo, il rapporto di lavoro che ha usato la qualità Prioritize.
+
+### Identificazione dell'episodio
+
+Il sistema interpreta il nome del disco, interroga TMDB, legge i titoli sullo schermo e può utilizzare un indice specifico dell'edizione. L'indice corrisponde a playlist, dimensione e durata di una stagione e episodio. L'ordine del disco può differire dall'ordine di trasmissione.
+
+Una serie identificata è organizzata per spettacolo e stagione. Ad esempio
+
+```text
+Documentales/Series/Los Misterios de Egipto (2008)/
+  Temporada 01/
+    Los Misterios de Egipto (2008) S01E06 - Los Secretos del Valle de los Reyes.mkv
+```
+
+Quando una partita è incerta, il titolo attende l'identificazione in Processed. Apri il disco e conferma l'episodio. Gli indici di edizione sono memorizzati in `/config/disc-index/`.
+
+## Catalogo e metadati
+
+In Impostazioni → Catalogo e metadati, configurare l'accesso a TMDB se il server ha bisogno di una chiave.
+
+- **Automatico · Titolo esatto e anno.** Le partite verificate consentono l'organizzazione di uscita e l'esportazione di metadati.
+- **Aprire il record, cercare il titolo, controllare l'anno e specificare la stagione e l'episodio per una serie.** Confermare la partita e scegliere quando esportare o organizzare.
+
+Esportare i metadati crea file e immagini NFO insieme al video. Organizzare i gruppi di output il risultato per contenuto ed esportare il record.
+
+L'app conserva file e immagini NFO esistenti, memorizza e riutilizza i poster e gli episodi.Rifiuta i metadati per le partite in sospeso e aggiorna i record che necessitano di una nuova recensione del catalogo.
+
+I dati e le opere d'arte provengono da TMDB. HWEncoderX utilizza l'API TMDB e non è approvato o certificato da TMDB.
+
+### Assistenza con IA
+
+In Impostazioni, configurare un provider HTTPS Chat Completions, il suo modello e la chiave API. Salvare le impostazioni, controllare la connessione e attivare l'assistenza AI.
+
+L'IA suggerisce un titolo e un anno dal nome del file. Aiuta le ricerche manuali e l'identificazione ISO quando la ricerca regolare fallisce. TMDB fornisce il record confermato. Il riconoscimento del testo on-screen viene eseguito localmente. La richiesta AI invia il nome del file.
+
+### Telegram
+
+In Impostazioni → notifiche Telegram, inserire il gettone del bot e la chat o il canale ID. Selezionare eventi, abilitare le notifiche e salvare.
+
+Un messaggio di completamento può includere opere d'arte, formati, GPU, dimensioni di input e output e il cambiamento di dimensione. Un lotto di titoli ISO produce un riassunto quando finisce. Le notifiche utilizzano i record del server e i messaggi di Telegram sono in spagnolo.
+
+## Accelerazione GPU e HDR
+
+HWEncoderX testa ogni GPU con il driver installato encoder. Le opzioni disponibili dipendono dal dispositivo e dal file. In Impostazioni, scegliere una GPU o utilizzare l'assegnazione automatica. Ogni GPU fisica può elaborare un lavoro video alla volta. Intel QSV e VAAPI possono condividere la stessa scheda.
+
+La modalità Copia mantiene il video senza ri-codifica. L'accelerazione GPU mostra attività, risorse e dettagli di compatibilità. La calibrazione opzionale utilizza clip dalla libreria.
+
+Per HDR10, HDR10+ e Dolby Vision, controlla il percorso di conservazione disponibile. Dolby Vision 8.1 e HDR10+ richiedono un HEVC a 10 bit verificato in MKV. I profili con livelli di miglioramento possono richiedere Mantenere il video. Per la conversione SDR, scegliere un metodo di mappatura tono. Controllare l'intervallo di uscita nei dettagli del risultato.
+
+## Risoluzione dei problemi
+
+| Sintomo | Check |
+| --- | --- |
+| La cartella appare vuota | Controllare il montaggio del NAS, il percorso di input e le autorizzazioni. |
+| Un video non entra nella coda | Rivedere la prima regola corrispondente, codec, formati, gamma e soglie. |
+| Un ISO non viene elaborato | Controllare che ISO e il codec per ogni titolo siano abilitati. |
+| Il record appare in un'altra lingua | Attendere che la traduzione venga caricata. Controllare TMDB e la disponibilità dei dati per quella lingua. |
+| Un film ha ancora bisogno di identificazione | Conferma il titolo e l'anno in Processed. Per una serie, controlla anche la stagione e l'episodio. |
+| Un lavoro non riesce a preservare HDR | Controllare il percorso disponibile e i dettagli di errore in Questioni. |
+| Risparmio appaiono senza spazio libero aggiuntivo | La riduzione confronta le dimensioni di uscita con gli originali conservati. |
+| I grafici mostrano zero | Controllare i lavori attivi. Le metriche di transcodifica riflettono l'attività corrente. |
+
+## Gestione delle lingue
+
+Il selettore si trova in `hwencoderx/static/index.html`. Lo script `i18n.js` carica i dizionari JSON da `static/locales/` e usa lo spagnolo come lingua di origine. Mantieni i segnaposto come `{v1}` e controlla le etichette accessibili.
+
+L’API riceve `X-HWEncoderX-Language`. Il modulo `catalog.py` associa il codice della lingua alle impostazioni locali di TMDB. Il modulo `library.py` memorizza le traduzioni in `localized_catalog`, separatamente dalle schede confermate. Il download avviene in background. In caso di errore temporaneo, il sistema riprova dopo cinque minuti.
+
+Per aggiungere una lingua, crea un’opzione, il dizionario JSON e la voce in `catalog.LANGUAGES`. Verifica il cambio di lingua, la memorizzazione, i messaggi dinamici e la visualizzazione mobile. Prova un film e un episodio con TMDB e metadati locali.
+
+```bash
+python -m unittest discover -s tests
+node tests/test_gpu_ui.cjs
+```
+
+La validazione del profilo GPU copre test e misurazioni di qualità. Il [riferimento tecnico](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md) spiega distribuzione, dipendenze e variabili di configurazione. [convalida del profilo GPU](validacion-perfiles-gpu.md)

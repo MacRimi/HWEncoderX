@@ -93,3 +93,18 @@
   background: #20292f;
   color: #f0f3f5;
 }
+
+.md-typeset .headerlink {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  vertical-align: middle;
+  text-indent: -9999px;
+  background-color: currentColor;
+  mask: url("link.svg") center / contain no-repeat;
+}
+
+.md-typeset .headerlink:focus-visible {
+  opacity: 1;
+}

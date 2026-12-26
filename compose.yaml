@@ -2,7 +2,7 @@ services:
   hwencoderx:
     build:
       context: .
-    image: ${HWENCODERX_IMAGE:-hwencoderx:4.0-alpha}
+    image: ${HWENCODERX_IMAGE:-hwencoderx:4.0}
     restart: unless-stopped
     init: true
     cpus: 2.0
