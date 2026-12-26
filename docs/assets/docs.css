@@ -23,6 +23,34 @@
   max-width: 46rem;
 }
 
+/* Fit all eight languages, with scrolling for short landscape viewports. */
+.md-select:focus-within .md-select__inner,
+.md-select:hover .md-select__inner {
+  max-height: min(16rem, calc(100vh - 3rem));
+  max-height: min(16rem, calc(100dvh - 3rem));
+}
+
+.md-select__inner,
+.md-select__list {
+  border-radius: .4rem;
+}
+
+.md-select__list {
+  padding-block: .2rem;
+  overscroll-behavior: contain;
+}
+
+.md-select__link:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: -2px;
+}
+
+@media (max-height: 360px) {
+  .md-select__item {
+    line-height: 1.55rem;
+  }
+}
+
 .md-typeset h1,
 .md-typeset h2,
 .md-typeset h3 {
