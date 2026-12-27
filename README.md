@@ -6,8 +6,13 @@
   GPU-accelerated video conversion for your own media library
 </p>
 <p align="center">
-  <a href="https://macrimi.github.io/HWEncoderX/">Documentación en español</a> ·
-  <a href="https://macrimi.github.io/HWEncoderX/en/">English guide</a> ·
+  <a href="https://hub.docker.com/r/macrimi/hwencoderx"><img src="https://img.shields.io/docker/pulls/macrimi/hwencoderx.svg?color=94398d&amp;labelColor=555555&amp;logoColor=ffffff&amp;style=for-the-badge&amp;label=pulls&amp;logo=docker" alt="Docker Pulls"></a>
+  <a href="https://hub.docker.com/r/macrimi/hwencoderx"><img src="https://img.shields.io/docker/stars/macrimi/hwencoderx.svg?color=94398d&amp;labelColor=555555&amp;logoColor=ffffff&amp;style=for-the-badge&amp;label=stars&amp;logo=docker" alt="Docker Stars"></a>
+  <a href="https://hub.docker.com/r/macrimi/hwencoderx"><img src="https://img.shields.io/docker/image-size/macrimi/hwencoderx/latest?style=for-the-badge&amp;color=94398d&amp;labelColor=555555&amp;logoColor=ffffff&amp;logo=docker" alt="Docker Image Size"></a>
+  <a href="https://github.com/macrimi/hwencoderx/blob/main/LICENSE"><img src="https://img.shields.io/github/license/macrimi/hwencoderx?style=for-the-badge&amp;color=94398d" alt="GitHub License"></a>
+</p>
+<p align="center">
+  <a href="https://macrimi.github.io/HWEncoderX/">Documentation</a> ·
   <a href="https://hub.docker.com/r/macrimi/hwencoderx">Docker Hub</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#upgrade-to-hwencoderx-40">Upgrade from v3</a> ·
@@ -151,8 +156,6 @@ To roll back, stop 4.0 and restart the original container with `docker compose s
 
 **From an earlier 4.0 image** — Finish active jobs, stop the service and back up the entire `/config` volume. Preserve the existing token, paths and GPU settings. Repeat the [Compose pull and start commands](#docker-compose) with the same files, recreate the [docker run](#docker-run) container with the same mounts or use **Update** in OCI manager Apps.
 
-For details, see the [upgrade guide](https://macrimi.github.io/HWEncoderX/en/guia-hwencoderx/#upgrade-to-hwencoderx-40).
-
 ## TMDB access
 
 The official Docker Hub image `macrimi/hwencoderx:4.0` includes the shared HWEncoderX application key for TMDB. Everyone can look up films and episodes and download artwork without a personal TMDB account or API key. In **Settings → Catalogue and metadata**, use **Check connection** to verify access. The key field appears only when the server has no configured access.
@@ -178,9 +181,8 @@ HDR preservation requires a compatible, verified path. Dolby Vision 8.1 and HDR1
 
 The [test bench](docs/validacion-perfiles-gpu.en.md) covered three GPUs across two systems. The main system used an NVIDIA Quadro P1000 and Intel Alder Lake-P GT1 (UHD Graphics). The second system used an AMD Rembrandt Radeon 680M.
 
-## Documentation and development
+## Development
 
-- [Español](https://macrimi.github.io/HWEncoderX/) · [English](https://macrimi.github.io/HWEncoderX/en/) · [Deutsch](https://macrimi.github.io/HWEncoderX/de/) · [Français](https://macrimi.github.io/HWEncoderX/fr/) · [Italiano](https://macrimi.github.io/HWEncoderX/it/) · [Português](https://macrimi.github.io/HWEncoderX/pt/) · [Slovenčina](https://macrimi.github.io/HWEncoderX/sk/) · [Svenska](https://macrimi.github.io/HWEncoderX/sv/)
 - [Technical reference](TECHNICAL.md) · [Validation history](VALIDATION.md)
 - [Legacy v3 instructions](docs-legacy-v3.md) · [Earlier Docker builds](dockerfiles/)
 
