@@ -1,7 +1,7 @@
 <p align="center">
   <img src="images/logo-v4.svg" alt="" width="84">
 </p>
-<h1 align="center">HWEncoderX 4.0</h1>
+<h1 align="center">HWEncoderX</h1>
 <p align="center">
   GPU-accelerated video conversion for your own media library
 </p>
