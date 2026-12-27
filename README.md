@@ -8,7 +8,6 @@
 <p align="center">
   <a href="https://hub.docker.com/r/macrimi/hwencoderx"><img src="https://img.shields.io/docker/pulls/macrimi/hwencoderx.svg?color=94398d&amp;labelColor=555555&amp;logoColor=ffffff&amp;style=for-the-badge&amp;label=pulls&amp;logo=docker" alt="Docker Pulls"></a>
   <a href="https://github.com/MacRimi/HWEncoderX"><img src="https://img.shields.io/github/stars/MacRimi/HWEncoderX?color=94398d&amp;labelColor=555555&amp;logoColor=ffffff&amp;style=for-the-badge&amp;label=GitHub%20stars&amp;logo=github" alt="GitHub Stars"></a>
-  <a href="https://hub.docker.com/r/macrimi/hwencoderx"><img src="https://img.shields.io/docker/stars/macrimi/hwencoderx.svg?color=94398d&amp;labelColor=555555&amp;logoColor=ffffff&amp;style=for-the-badge&amp;label=Docker%20Hub%20stars&amp;logo=docker" alt="Docker Hub Stars"></a>
   <a href="https://hub.docker.com/r/macrimi/hwencoderx"><img src="https://img.shields.io/docker/image-size/macrimi/hwencoderx/latest?style=for-the-badge&amp;color=94398d&amp;labelColor=555555&amp;logoColor=ffffff&amp;logo=docker" alt="Docker Image Size"></a>
   <a href="https://github.com/macrimi/hwencoderx/blob/main/LICENSE"><img src="https://img.shields.io/github/license/macrimi/hwencoderx?style=for-the-badge&amp;color=94398d" alt="GitHub License"></a>
 </p>
@@ -204,7 +203,7 @@ HWEncoderX uses the [TMDB](https://www.themoviedb.org/) API for catalogue data a
 
 ## ⭐ Support the project
 
-If you find **HWEncoderX** useful, give it a star on [GitHub](https://github.com/MacRimi/HWEncoderX) and [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) to help others discover it!
+If you find **HWEncoderX** useful, give it a star on [GitHub](https://github.com/MacRimi/HWEncoderX) to help others discover it!
 
 You can also [buy me a coffee on Ko-fi](https://ko-fi.com/G2G313ECAN). Thank you!
 
