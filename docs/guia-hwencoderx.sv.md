@@ -226,7 +226,7 @@ AI föreslår en titel och år från filnamnet. Det hjälper manuella sökningar
 
 ### Telegram
 
-I Inställningar → Telegram meddelanden, ange bot token och chatt eller kanal ID. Välj händelser, aktivera meddelanden och spara. Använd Skicka test för att kontrollera destinationen.
+I Inställningar → Telegram meddelanden, ange bot token och chatt eller kanal ID. Välj händelser, aktivera meddelanden och spara. När du aktiverar aviseringar för första gången skickar boten ett välkomstmeddelande med HWEncoderX-logotypen. Du kan spara den och använda den som botens profilbild i @BotFather. Välj **Skicka test** för att få den igen.
 
 Ett slutförande meddelande kan innehålla konstverk, format, GPU, ingångs- och utgångsstorlekar och storleksändringen. En sats av ISO-titlar producerar en sammanfattning när den slutar. Meddelanden använder serverposterna och Telegram-meddelandena är på spanska.
 

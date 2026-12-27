@@ -226,7 +226,7 @@ AI schlägt einen Titel und ein Jahr aus dem Dateinamen vor. Es unterstützt die
 
 ### Telegram
 
-In Einstellungen → Telegrammbenachrichtigungen geben Sie das Bot-Token und die Chat- oder Kanal-ID ein. Wählen Sie Ereignisse aus, aktivieren Sie Benachrichtigungen und speichern Sie. Verwenden Sie den Send-Test, um das Ziel zu überprüfen.
+In Einstellungen → Telegrammbenachrichtigungen geben Sie das Bot-Token und die Chat- oder Kanal-ID ein. Wählen Sie Ereignisse aus, aktivieren Sie Benachrichtigungen und speichern Sie. Beim ersten Aktivieren der Benachrichtigungen sendet der Bot eine Willkommensnachricht mit dem HWEncoderX-Logo. Sie können es speichern und in @BotFather als Profilbild des Bots verwenden. Mit **Test senden** erhalten Sie es erneut.
 
 Eine Vervollständigungsnachricht kann Artwork, Formate, GPU, Input- und Output-Größen und die Größenänderung enthalten. Eine Reihe von ISO-Titeln erzeugt eine Zusammenfassung, wenn sie fertig ist. Benachrichtigungen verwenden die Serverdatensätze und Telegrammnachrichten sind in Spanisch.
 

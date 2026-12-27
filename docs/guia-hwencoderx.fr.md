@@ -226,7 +226,7 @@ AI suggère un titre et une année à partir du nom du fichier. Il aide les rech
 
 ### Telegram
 
-Dans Paramètres → Notifications par télégramme, entrez le jeton bot et l'identifiant de chat ou de canal. Sélectionnez les événements, activez les notifications et enregistrez. Utilisez Envoyer le test pour vérifier la destination.
+Dans Paramètres → Notifications par télégramme, entrez le jeton bot et l'identifiant de chat ou de canal. Sélectionnez les événements, activez les notifications et enregistrez. Lorsque vous activez les notifications pour la première fois, le bot envoie un message de bienvenue avec le logo de HWEncoderX. Vous pouvez l’enregistrer et l’utiliser comme photo de profil du bot dans @BotFather. Sélectionnez **Envoyer un test** pour le recevoir à nouveau.
 
 Un message d'achèvement peut inclure des images, des formats, des GPU, des tailles d'entrée et de sortie et le changement de taille. Un lot de titres ISO produit un résumé quand il se termine.
 

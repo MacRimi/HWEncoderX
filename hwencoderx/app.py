@@ -748,9 +748,14 @@ def telegram_provider(value: TelegramProvider, request: Request):
             raise ValueError('Introduce el token del bot de Telegram')
         if value.enabled and not (value.completed or value.incidents or value.review):
             raise ValueError('Selecciona al menos un tipo de aviso')
-        providers.save(e, 'telegram', {**value.model_dump(), 'token': token})
-        if not value.enabled or previous.get('chat_id') != value.chat_id or previous.get('token') != token:
+        changed = previous.get('chat_id') != value.chat_id or previous.get('token') != token
+        welcomed = not changed and previous.get('welcomed', previous.get('enabled', False))
+        providers.save(e, 'telegram', {**value.model_dump(), 'token': token, 'welcomed': welcomed or value.enabled})
+        if not value.enabled or changed:
             e.db.execute("UPDATE telegram_outbox SET status='filtered' WHERE status='pending'")
+        if value.enabled and not welcomed:
+            telegram.queue_welcome(e, catalogue_language(request))
+        if not value.enabled or changed or not welcomed:
             e.db.commit()
     return telegram.status(e)
 
@@ -760,8 +765,8 @@ def telegram_test(request: Request):
     config = request.app.state.engine.providers.get('telegram')
     if not config:
         raise ValueError('Guarda primero el bot y el chat de Telegram')
-    telegram.send(config, 'HWEncoderX · Aviso de prueba. Telegram está conectado.')
-    return {'ok': True}
+    photo = telegram.welcome(config, catalogue_language(request))
+    return {'ok': True, 'photo': photo}
 
 
 @app.post('/api/providers/ai/test')

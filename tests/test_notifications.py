@@ -7,6 +7,7 @@ from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from hwencoderx import app, catalog, iso, library, metadata, telegram
 from hwencoderx.engine import Engine
@@ -22,6 +23,8 @@ class NotificationTests(unittest.TestCase):
         self.engine.destination.mkdir()
         self.config = app.TelegramProvider(token='123:' + 'x' * 32, chat_id='-100123', enabled=True)
         app.telegram_provider(self.config, self.request)
+        with patch.object(telegram, 'send'):
+            telegram.process(self.engine)
 
     def open_engine(self):
         self.engine = Engine(self.root / 'config', self.root / 'in', self.root / 'out')
@@ -43,6 +46,37 @@ class NotificationTests(unittest.TestCase):
         self.engine.update(ident, state='completed', output=str(path), input_size=10 * 1024**3,
                            output_size=size * 1024**3, info=json.dumps(info), started=100, finished=160)
         return path
+
+    def test_welcome_is_sent_once_per_destination_and_can_be_repeated_manually(self):
+        self.request.headers = {'X-HWEncoderX-Language': 'en'}
+        config = app.TelegramProvider(chat_id='456', enabled=False)
+        app.telegram_provider(config, self.request)
+        with patch('urllib.request.urlopen') as http:
+            http.return_value.__enter__.return_value.read.return_value = b'{"ok":true}'
+            telegram.process(self.engine)
+            http.assert_not_called()
+            app.telegram_provider(config.model_copy(update={'enabled': True}), self.request)
+            self.open_engine()
+            telegram.process(self.engine)
+            app.telegram_provider(config.model_copy(update={'enabled': True, 'review': False}), self.request)
+            telegram.process(self.engine)
+            http.assert_called_once()
+            req = http.call_args.args[0]
+            self.assertTrue(req.full_url.endswith('/sendPhoto'))
+            self.assertIn(b'Welcome to HWEncoderX!', req.data)
+            self.assertIn(b'@BotFather', req.data)
+            self.assertIn(b'456', req.data)
+            self.assertIn(b'Content-Type: image/png', req.data)
+            self.assertIn((Path(telegram.__file__).parent / 'static' / 'telegram.png').read_bytes(), req.data)
+            self.assertEqual(app.telegram_test(self.request), {'ok': True, 'photo': True})
+            self.assertEqual(http.call_count, 2)
+
+    def test_rejected_welcome_photo_reports_text_only(self):
+        with patch('urllib.request.urlopen') as http:
+            http.side_effect = [HTTPError('', 400, '', {}, None),
+                                BytesIO(b'{"ok":true}')]
+            self.assertEqual(app.telegram_test(self.request), {'ok': True, 'photo': False})
+            self.assertTrue(http.call_args.args[0].full_url.endswith('/sendMessage'))
 
     def test_batch_waits_for_every_title_and_survives_restart(self):
         self.engine.configure({'input_extensions': ['.iso']})

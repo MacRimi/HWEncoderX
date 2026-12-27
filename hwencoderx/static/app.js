@@ -3632,8 +3632,8 @@ $("test-ai").onclick = () => busy($("test-ai"), async () => {
   toast("Conexión con la IA verificada");
 });
 $("test-telegram").onclick = () => busy($("test-telegram"), async () => {
-  await api("/providers/telegram/test", "POST");
-  toast("Aviso de prueba enviado");
+  const result = await api("/providers/telegram/test", "POST");
+  toast(result.photo ? "Bienvenida con logo enviada" : "Bienvenida enviada sin imagen", !result.photo);
 });
 $("test-providers").onclick = () => busy($("test-providers"), async () => {
   const r = await api("/providers/test?catalog_only=1", "POST");

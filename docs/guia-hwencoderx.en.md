@@ -226,7 +226,7 @@ AI suggests a title and year from the filename. It assists manual searches and I
 
 ### Telegram
 
-In Settings → Telegram notifications, enter the bot token and the chat or channel ID. Select events, enable notifications and save. Use Send test to check the destination.
+In Settings → Telegram notifications, enter the bot token and the chat or channel ID. Select events, enable notifications and save. When you first enable notifications, the bot sends a welcome message with the HWEncoderX logo. Save it if you want to use it as the bot’s profile photo in @BotFather. Select **Send test** to receive it again.
 
 A completion message can include artwork, formats, GPU, input and output sizes and the size change. A batch of ISO titles produces one summary when it finishes. Notifications use the server records and Telegram messages are in Spanish.
 

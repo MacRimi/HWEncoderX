@@ -226,7 +226,7 @@ L'IA suggerisce un titolo e un anno dal nome del file. Aiuta le ricerche manuali
 
 ### Telegram
 
-In Impostazioni → notifiche Telegram, inserire il gettone del bot e la chat o il canale ID. Selezionare eventi, abilitare le notifiche e salvare.
+In Impostazioni → notifiche Telegram, inserire il gettone del bot e la chat o il canale ID. Selezionare eventi, abilitare le notifiche e salvare. Quando attivi le notifiche per la prima volta, il bot invia un messaggio di benvenuto con il logo di HWEncoderX. Puoi salvarlo e usarlo come foto del profilo del bot in @BotFather. Seleziona **Invia test** per riceverlo di nuovo.
 
 Un messaggio di completamento può includere opere d'arte, formati, GPU, dimensioni di input e output e il cambiamento di dimensione. Un lotto di titoli ISO produce un riassunto quando finisce. Le notifiche utilizzano i record del server e i messaggi di Telegram sono in spagnolo.
 

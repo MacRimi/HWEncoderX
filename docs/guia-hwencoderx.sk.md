@@ -226,7 +226,7 @@ UI navrhuje názov a rok od názvu súboru. Pomáha manuálnym vyhľadávaním a
 
 ### Telegram
 
-V Nastaveniach → Upozornenia na telegram, zadajte token bota a ID chatu alebo kanála. Vyberte udalosti, zapnite upozornenia a uložte. Použite test Odoslať na kontrolu miesta určenia.
+V Nastaveniach → Upozornenia na telegram, zadajte token bota a ID chatu alebo kanála. Vyberte udalosti, zapnite upozornenia a uložte. Pri prvom zapnutí upozornení bot odošle uvítaciu správu s logom HWEncoderX. Logo môžete uložiť a použiť ako profilový obrázok bota v @BotFather. Ak ho chcete dostať znova, vyberte **Odoslať test**.
 
 Doplňujúca správa môže obsahovať umelecké diela, formáty, GPU, veľkosť vstupov a výstupov a zmenu veľkosti. Váha titulov ISO vygeneruje jeden súhrn po dokončení. Oznámenia používajú serverové záznamy a správy Telegram sú v španielčine.
 

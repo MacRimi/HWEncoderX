@@ -10,10 +10,24 @@ from pathlib import Path
 from . import catalog, library
 
 
+WELCOME = {
+    'es': '¡Bienvenido a HWEncoderX! Aquí recibirás los avisos que elijas. Si quieres, usa este logo como foto de perfil del bot en @BotFather.',
+    'en': 'Welcome to HWEncoderX! You’ll receive your selected notifications here. You can use this logo as your bot’s profile photo in @BotFather.',
+    'de': 'Willkommen bei HWEncoderX! Hier erhältst du die ausgewählten Benachrichtigungen. In @BotFather kannst du dieses Logo als Profilbild deines Bots verwenden.',
+    'fr': 'Bienvenue sur HWEncoderX ! Vous recevrez ici les notifications choisies. Vous pouvez utiliser ce logo comme photo de profil du bot dans @BotFather.',
+    'it': 'Benvenuto in HWEncoderX! Qui riceverai le notifiche selezionate. Puoi usare questo logo come foto del profilo del bot in @BotFather.',
+    'pt': 'Boas-vindas ao HWEncoderX! Aqui receberá as notificações escolhidas. Pode usar este logótipo como foto de perfil do bot em @BotFather.',
+    'sk': 'Vitajte v HWEncoderX! Tu budete dostávať vybrané upozornenia. V @BotFather môžete toto logo použiť ako profilový obrázok bota.',
+    'sv': 'Välkommen till HWEncoderX! Här får du de aviseringar du har valt. Du kan använda logotypen som botens profilbild i @BotFather.',
+}
+
+
 def initialize(engine):
     engine.db.execute('''CREATE TABLE IF NOT EXISTS telegram_outbox (
         id TEXT PRIMARY KEY, members TEXT NOT NULL, created REAL NOT NULL,
-        status TEXT NOT NULL DEFAULT 'pending', detail TEXT)''')
+        status TEXT NOT NULL DEFAULT 'pending', detail TEXT, welcome_locale TEXT)''')
+    if 'welcome_locale' not in {row[1] for row in engine.db.execute('PRAGMA table_info(telegram_outbox)')}:
+        engine.db.execute('ALTER TABLE telegram_outbox ADD COLUMN welcome_locale TEXT')
     # A request interrupted after transmission may already have reached the chat.
     engine.db.execute("CREATE INDEX IF NOT EXISTS telegram_pending ON telegram_outbox(status) WHERE status='pending'")
     engine.db.execute("UPDATE telegram_outbox SET status='failed', detail='Envío interrumpido' WHERE status='sending'")
@@ -44,7 +58,18 @@ def register(engine, ids):
                       (uuid.uuid4().hex, json.dumps(ids), time.time()))
 
 
-def send(config, text, image=None):
+def queue_welcome(engine, language):
+    engine.db.execute(
+        "INSERT INTO telegram_outbox(id,members,created,welcome_locale) VALUES (?,'[]',?,?)",
+        (uuid.uuid4().hex, time.time(), language))
+
+
+def welcome(config, language):
+    logo = Path(__file__).with_name('static') / 'telegram.png'
+    return send(config, WELCOME[language.split('-')[0]], logo.read_bytes(), filename='HWEncoderX.png')
+
+
+def send(config, text, image=None, *, filename='cover'):
     """Upload a local image directly. Only the chat, message and image leave the server."""
     fields = {'chat_id': config['chat_id']}
     if image:
@@ -55,7 +80,7 @@ def send(config, text, image=None):
         for key, value in fields.items():
             body.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
         mime = 'image/png' if image.startswith(b'\x89PNG') else 'image/jpeg'
-        body.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="cover"\r\n'
+        body.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="{filename}"\r\n'
                     f'Content-Type: {mime}\r\n\r\n'.encode())
         body.extend(image)
         body.extend(f'\r\n--{boundary}--\r\n'.encode())
@@ -70,7 +95,7 @@ def send(config, text, image=None):
     try:
         with urllib.request.urlopen(request, timeout=12) as result:
             if json.loads(result.read(65536)).get('ok') is True:
-                return
+                return bool(image)
     except urllib.error.HTTPError as error:
         # A rejected photo can safely be replaced by a single text notification.
         if image and error.code in (400, 413):
@@ -195,7 +220,9 @@ def process(engine):
         config = engine.providers.get('telegram', {})
         if not config.get('enabled'):
             return
-        batches = engine.db.execute("SELECT id,members FROM telegram_outbox WHERE status='pending'").fetchall()
+        batches = engine.db.execute(
+            "SELECT id,members,welcome_locale FROM telegram_outbox WHERE status='pending' ORDER BY rowid"
+        ).fetchall()
         for batch in batches:
             ids = json.loads(batch['members'])
             if any(ident in engine.active or ident in engine.enriching for ident in ids):
@@ -216,11 +243,15 @@ def process(engine):
         else:
             return
     try:
-        for item in jobs:
-            item['settings'] = json.loads(item['settings'])
-            item['info'] = json.loads(item['info'])
-        sent = deliver(engine, config, jobs)
-        result = ('sent', 'Último aviso entregado') if sent else ('filtered', '')
+        if batch['welcome_locale']:
+            photo = welcome(config, batch['welcome_locale'])
+            result = ('sent', 'Bienvenida con logo enviada' if photo else 'Bienvenida enviada sin imagen')
+        else:
+            for item in jobs:
+                item['settings'] = json.loads(item['settings'])
+                item['info'] = json.loads(item['info'])
+            sent = deliver(engine, config, jobs)
+            result = ('sent', 'Último aviso entregado') if sent else ('filtered', '')
     except (OSError, ValueError, KeyError, TypeError):
         result = ('failed', 'No se pudo entregar el último aviso')
     with engine.lock:

@@ -226,7 +226,7 @@ A IA sugere um título e ano a partir do nome do ficheiro. Ela ajuda as pesquisa
 
 ### Telegram
 
-Em Definições → notificações de Telegram, insira o token bot e o chat ou ID do canal. Selecione eventos, habilite notificações e salve. Use Enviar teste para verificar o destino.
+Em Definições → notificações de Telegram, insira o token bot e o chat ou ID do canal. Selecione eventos, habilite notificações e salve. Ao ativar as notificações pela primeira vez, o bot envia uma mensagem de boas-vindas com o logótipo do HWEncoderX. Pode guardá-lo e usá-lo como foto de perfil do bot em @BotFather. Selecione **Enviar teste** para o receber novamente.
 
 Uma mensagem de conclusão pode incluir obras de arte, formatos, GPU, tamanhos de entrada e saída e a mudança de tamanho. Um lote de títulos ISO produz um resumo quando termina. As notificações usam os registros do servidor e as mensagens do Telegram estão em espanhol.
 
