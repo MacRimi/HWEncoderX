@@ -1,0 +1,79 @@
+name: Container image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - requirements.txt
+      - hwencoderx/**
+      - .github/workflows/container.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: hwencoderx-distribution
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the official image once
+        uses: docker/build-push-action@v7
+        env:
+          TMDB_PROJECT_API_KEY: ${{ secrets.TMDB_PROJECT_API_KEY }}
+        with:
+          context: .
+          target: distribution
+          platforms: linux/amd64
+          load: true
+          tags: hwencoderx:distribution
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          secret-envs: tmdb_project_api_key=TMDB_PROJECT_API_KEY
+          no-cache-filters: distribution
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Verify the image without external credentials
+        id: image
+        run: |
+          version=$(docker image inspect hwencoderx:distribution --format '{{index .Config.Labels "org.opencontainers.image.version"}}')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          docker run --rm --network none --entrypoint /opt/venv/bin/python hwencoderx:distribution -c '
+          import sys
+          from hwencoderx import catalog
+          from hwencoderx.app import app
+          assert catalog.configured() and catalog.APPLICATION_KEY_FILE.is_file()
+          assert app.version == sys.argv[1] or app.version.startswith(sys.argv[1] + ".")
+          ' "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Sign in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Sign in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: macrimi
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish the same image to both registries
+        env:
+          VERSION: ${{ steps.image.outputs.version }}
+        run: |
+          for registry in ghcr.io/macrimi/hwencoderx docker.io/macrimi/hwencoderx; do
+            for tag in "$VERSION" latest; do
+              docker tag hwencoderx:distribution "$registry:$tag"
+              docker push "$registry:$tag"
+            done
+          done
