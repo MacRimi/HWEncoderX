@@ -201,12 +201,14 @@ To preview the website, install `requirements-docs.txt` and run `python -m mkdoc
 
 HWEncoderX uses the [TMDB](https://www.themoviedb.org/) API for catalogue data and artwork. TMDB does not endorse or certify this project. Catalogue access is optional.
 
-## ⭐ Support the project
+## ⭐ Support the Project
 
-If you find **HWEncoderX** useful, give it a star on [GitHub](https://github.com/MacRimi/HWEncoderX) to help others discover it!
+If **HWEncoderX** is useful to you, the simplest way to support it is a ⭐ on [GitHub](https://github.com/MacRimi/HWEncoderX). It really helps others discover the project.
 
-You can also [buy me a coffee on Ko-fi](https://ko-fi.com/G2G313ECAN). Thank you!
+If you want to go a step further, a coffee on Ko-fi keeps development going.
 
-<p align="center">
-  <a href="https://ko-fi.com/G2G313ECAN"><img src="images/kofi.png" alt="Support me on Ko-fi" width="175"></a>
+<p>
+  <a href="https://ko-fi.com/G2G313ECAN">
+    <img src="https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white" alt="Support on Ko-fi" />
+  </a>
 </p>
