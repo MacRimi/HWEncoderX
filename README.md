@@ -197,6 +197,7 @@ The [test bench](docs/validacion-perfiles-gpu.en.md) covered three GPUs across t
 
 ## Development
 
+- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
 - [Technical reference](TECHNICAL.md) · [Validation history](VALIDATION.md)
 - [Legacy v3 instructions](docs-legacy-v3.md) · [Docker builds by version](dockerfiles/)
 
