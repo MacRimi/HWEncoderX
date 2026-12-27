@@ -43,12 +43,12 @@ The interface supports English, Spanish, German, French, Italian, Portuguese, Sl
 
 ## Quick start
 
-Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenux OCI manager Apps](#proxmenux-oci-manager-apps). Both registries publish the same Linux amd64 image with the tags `4.0` and `latest`. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI on the available hardware. Each physical GPU can run one video job at a time.
+Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenux OCI manager Apps](#proxmenux-oci-manager-apps). Both registries publish the same Linux amd64 image under the `latest` tag. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI on the available hardware. Each physical GPU can run one video job at a time.
 
 | Registry | Image |
 | --- | --- |
-| Docker Hub | `macrimi/hwencoderx:4.0` |
-| GitHub Container Registry | `ghcr.io/macrimi/hwencoderx:4.0` |
+| Docker Hub | `macrimi/hwencoderx:latest` |
+| GitHub Container Registry | `ghcr.io/macrimi/hwencoderx:latest` |
 
 The commands below use Docker Hub. To use GHCR, substitute its image reference in `HWENCODERX_IMAGE`, the `docker run` command or the ProxMenux Compose definition.
 
@@ -73,7 +73,7 @@ Mount your originals read-only at `/input`, keep `/output` separate and preserve
 
 ### Docker Compose
 
-Add `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` to `.env`. See [.env.example](.env.example) for `BIND_ADDRESS` and the other settings. Set `RENDER_GID` and `VIDEO_GID` to the numeric device groups on your host and `MEDIA_GID` to the group that can read the original files.
+Add `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` to `.env`. See [.env.example](.env.example) for `BIND_ADDRESS` and the other settings. Set `RENDER_GID` and `VIDEO_GID` to the numeric device groups on your host and `MEDIA_GID` to the group that can read the original files.
 
 **Intel or AMD**
 
@@ -109,7 +109,7 @@ docker run -d --pull always --name hwencoderx --restart unless-stopped --init \
   --volume "$PWD/data/config:/config" \
   --cap-drop ALL --security-opt no-new-privileges:true \
   --cpus 2 --memory 2g --pids-limit 256 \
-  macrimi/hwencoderx:4.0
+  macrimi/hwencoderx:latest
 ```
 
 **NVIDIA**
@@ -128,7 +128,7 @@ docker run -d --pull always --name hwencoderx --restart unless-stopped --init \
   --volume "$PWD/data/config:/config" \
   --cap-drop ALL --security-opt no-new-privileges:true \
   --cpus 2 --memory 2g --pids-limit 256 \
-  macrimi/hwencoderx:4.0
+  macrimi/hwencoderx:latest
 ```
 
 ### ProxMenux OCI manager Apps
@@ -163,7 +163,7 @@ docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 
 1. Save your old Compose file or launch command and record the paths mounted at `/input` and `/output`. Let the current job finish, then stop v3 with `docker compose stop` in its project directory or `docker stop hwencoderx` for the original `docker run` example.
 2. Set up 4.0 in a new directory using [Quick start](#quick-start). Reuse the originals as read-only input. Choose a separate output folder outside the input tree. If v3 used a single folder for both, select a new output folder and exclude existing `_HEVC` copies from input. Create a persistent `/config` mount and set `HWENCODERX_ADMIN_PASSWORD` for the first start.
-3. Use the new Compose files with `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` and the correct GPU settings. For [docker run](#docker-run), choose a different name such as `hwencoderx-v4` if you keep the old container.
+3. Use the new Compose files with `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` and the correct GPU settings. For [docker run](#docker-run), choose a different name such as `hwencoderx-v4` if you keep the old container.
 4. Open port 8098, sign in and check the GPU. Recreate your conversion rules in **Conversion profile** and configure Telegram in **Settings**. Test a file before enabling automatic mode.
 
 To roll back, stop 4.0 and restart the original container with `docker compose start` in the old project or `docker start hwencoderx`. Keep the old image and settings until you have verified the new installation.

@@ -8,7 +8,7 @@ HWEncoderX spracováva videá a obrázky Blu-ray alebo UHD ISO vo vstupnom prie�
 
 HWEncoderX 4.0 je dostupný pre Linux amd64 v registroch [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) a [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Použite Docker Compose alebo nainštalujte natívny kontajner LXC cez **OCI manager Apps v ProxMenux** na Proxmox VE 9.1 alebo novšom.
 
-Oba registre ponúkajú rovnaký obraz. Príklady používajú `macrimi/hwencoderx:4.0`. Pre GitHub použite `ghcr.io/macrimi/hwencoderx:4.0`. Potrebujete kompatibilnú GPU. Ak používate NAS, pred spustením skontrolujte jeho pripojenie.
+Oba registre ponúkajú rovnaký obraz. Príklady používajú `macrimi/hwencoderx:latest`. Pre GitHub použite `ghcr.io/macrimi/hwencoderx:latest`. Potrebujete kompatibilnú GPU. Ak používate NAS, pred spustením skontrolujte jeho pripojenie.
 
 Pri prvom spustení HWEncoderX vytvorí účet `admin` s heslom nastaveným v `HWENCODERX_ADMIN_PASSWORD`. Použite 8 až 256 znakov. Heslo môžete vygenerovať príkazom `openssl rand -hex 32`.
 
@@ -22,7 +22,7 @@ Používateľ aplikácie (UID 10001) potrebuje prístup ku GPU a oprávnenia uve
 
 ### Docker Compose
 
-V adresári projektu skopírujte [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) do `.env`. Nastavte `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` a `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pre prístup z iného zariadenia nastavte `BIND_ADDRESS` na lokálnu IP adresu servera.
+V adresári projektu skopírujte [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) do `.env`. Nastavte `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` a `HWENCODERX_IMAGE=macrimi/hwencoderx:latest`. Pre prístup z iného zariadenia nastavte `BIND_ADDRESS` na lokálnu IP adresu servera.
 
 Skontrolujte skupiny video a render na hostiteľovi a oprávnenia k adresárom. Pre Intel alebo AMD spustite tieto príkazy v adresári so súborom [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
@@ -45,7 +45,7 @@ Na uzle Proxmox otvorte [OCI manager Apps](https://proxmenux.com/sk/docs/oci-man
 ```yaml
 services:
   hwencoderx:
-    image: macrimi/hwencoderx:4.0
+    image: macrimi/hwencoderx:latest
     user: "10001:10001"
     ports:
       - "8098:8098"
@@ -67,13 +67,13 @@ Môžete pridať správcov a odstrániť iné účty. V bočnom paneli použite 
 
 ## Prechod na HWEncoderX 4.0
 
-Značky `macrimi/hwencoderx:latest` a `macrimi/hwencoderx:4.0` sťahujú rovnaký obraz. Ak chcete zostať pri verzii 3, nastavte v pôvodnej konfigurácii `macrimi/hwencoderx:3.0`.
+Ak chcete zostať pri verzii 3, nastavte v pôvodnej konfigurácii `macrimi/hwencoderx:3.0`.
 
 ### Z verzie 3
 
 1. Ak používate `latest`, pozastavte automatické aktualizácie. Uložte pôvodný súbor Compose alebo príkaz na spustenie a poznačte si cesty pre `/input` a `/output`. Počkajte na dokončenie úlohy a zastavte verziu 3. `docker compose stop` (Compose) · `docker stop hwencoderx` (Docker).
 2. Nainštalujte 4.0 do nového adresára podľa časti [Nastavenie servera](#nastavenie-servera). Originály pripojte do `/input` iba na čítanie. Vyberte samostatný výstupný adresár mimo vstupného adresára. Ak boli cesty rovnaké, ponechajte kópie `_HEVC` mimo vstupu, aby sa znova nespracovali.
-3. Vytvorte trvalý zväzok pre `/config` a nastavte úvodné heslo v `HWENCODERX_ADMIN_PASSWORD`. Pre Compose použite súbory verzie 4.0 a v `.env` nastavte `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pri [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run) zvoľte nový názov, napríklad `hwencoderx-v4`, aby ste zachovali pôvodný kontajner.
+3. Vytvorte trvalý zväzok pre `/config` a nastavte úvodné heslo v `HWENCODERX_ADMIN_PASSWORD`. Pre Compose použite súbory verzie 4.0 a v `.env` nastavte `HWENCODERX_IMAGE=macrimi/hwencoderx:latest`. Pri [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run) zvoľte nový názov, napríklad `hwencoderx-v4`, aby ste zachovali pôvodný kontajner.
 4. Prihláste sa cez port `8098` a skontrolujte GPU. Znova vytvorte pravidlá v **profile konverzie** a nastavte Telegram v **nastaveniach**. Pred zapnutím automatického režimu vyskúšajte jedno video.
 
 Ak sa chcete vrátiť k verzii 3, zastavte 4.0 a spustite pôvodný kontajner príkazom `docker compose start` v pôvodnom projekte alebo `docker start hwencoderx`, ak ste použili tento názov.

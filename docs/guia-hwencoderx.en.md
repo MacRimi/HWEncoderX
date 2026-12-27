@@ -8,7 +8,7 @@ HWEncoderX processes videos and Blu-ray or UHD ISO images in the input folder. I
 
 HWEncoderX 4.0 is available for Linux amd64 on [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) and [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Use Docker Compose or install a native LXC with **ProxMenux OCI manager Apps** on Proxmox VE 9.1 or later.
 
-Both registries publish the same image. The examples use `macrimi/hwencoderx:4.0`. To use GitHub, substitute `ghcr.io/macrimi/hwencoderx:4.0`. You need a compatible GPU. If you use a NAS, check the mount before starting.
+Both registries publish the same image. The examples use `macrimi/hwencoderx:latest`. To use GitHub, substitute `ghcr.io/macrimi/hwencoderx:latest`. You need a compatible GPU. If you use a NAS, check the mount before starting.
 
 On first startup, HWEncoderX creates the `admin` account with the password you set in `HWENCODERX_ADMIN_PASSWORD`. Use 8–256 characters. You can generate a password with `openssl rand -hex 32`.
 
@@ -22,7 +22,7 @@ The application user (UID 10001) needs GPU access and the permissions listed abo
 
 ### Docker Compose
 
-In the project directory, copy [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) to `.env`. Set `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` and `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. For access from another machine, set `BIND_ADDRESS` to the server’s LAN address.
+In the project directory, copy [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) to `.env`. Set `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` and `HWENCODERX_IMAGE=macrimi/hwencoderx:latest`. For access from another machine, set `BIND_ADDRESS` to the server’s LAN address.
 
 Check the host’s video and render groups and directory permissions. For Intel or AMD, run these commands alongside [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
@@ -45,7 +45,7 @@ On the Proxmox node, open [OCI manager Apps](https://proxmenux.com/en/docs/oci-m
 ```yaml
 services:
   hwencoderx:
-    image: macrimi/hwencoderx:4.0
+    image: macrimi/hwencoderx:latest
     user: "10001:10001"
     ports:
       - "8098:8098"
@@ -67,13 +67,13 @@ You can add administrators and remove other accounts. Use **Sign out** in the si
 
 ## Upgrade to HWEncoderX 4.0
 
-The tags `macrimi/hwencoderx:latest` and `macrimi/hwencoderx:4.0` download the same image. To stay on version 3, pin `macrimi/hwencoderx:3.0` in your old configuration.
+To stay on version 3, pin `macrimi/hwencoderx:3.0` in your old configuration.
 
 ### From version 3
 
 1. If you use `latest`, pause automatic updates. Save your old Compose file or launch command and record the paths for `/input` and `/output`. Let the active job finish and stop v3 with `docker compose stop` in the old project or `docker stop hwencoderx` if you used that name.
 2. Install 4.0 in a new directory using [Set up the server](#set-up-the-server). Mount the originals read-only at `/input`. Choose a separate output folder outside the input tree. If both paths used to be the same, keep existing `_HEVC` copies outside the input folder to avoid processing them again.
-3. Create a persistent `/config` volume and set the initial password in `HWENCODERX_ADMIN_PASSWORD`. For Compose, use the 4.0 files and set `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`. For [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), choose a new name such as `hwencoderx-v4` so you can keep the old container.
+3. Create a persistent `/config` volume and set the initial password in `HWENCODERX_ADMIN_PASSWORD`. For Compose, use the 4.0 files and set `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` in `.env`. For [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), choose a new name such as `hwencoderx-v4` so you can keep the old container.
 4. Sign in on port `8098` and check the GPU. Recreate your rules in **Conversion profile** and configure Telegram in **Settings**. Test a video before enabling automatic mode.
 
 To roll back, stop 4.0 and restart the old container with `docker compose start` in the original project or `docker start hwencoderx` if you used that name.

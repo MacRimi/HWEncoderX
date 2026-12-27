@@ -8,7 +8,7 @@ HWEncoderX traite les vidéos et les images Blu-ray ou UHD ISO dans le dossier d
 
 HWEncoderX 4.0 est disponible pour Linux amd64 sur [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) et [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Utilisez Docker Compose ou installez un LXC natif avec **OCI manager Apps de ProxMenux** sur Proxmox VE 9.1 ou ultérieur.
 
-Les deux registres publient la même image. Les exemples utilisent `macrimi/hwencoderx:4.0`. Pour GitHub, utilisez `ghcr.io/macrimi/hwencoderx:4.0`. Un GPU compatible est nécessaire. Si vous utilisez un NAS, vérifiez le montage avant le démarrage.
+Les deux registres publient la même image. Les exemples utilisent `macrimi/hwencoderx:latest`. Pour GitHub, utilisez `ghcr.io/macrimi/hwencoderx:latest`. Un GPU compatible est nécessaire. Si vous utilisez un NAS, vérifiez le montage avant le démarrage.
 
 Au premier démarrage, HWEncoderX crée le compte `admin` avec le mot de passe défini dans `HWENCODERX_ADMIN_PASSWORD`. Utilisez 8 à 256 caractères. Vous pouvez générer un mot de passe avec `openssl rand -hex 32`.
 
@@ -22,7 +22,7 @@ Le compte de l’application (UID 10001) doit avoir accès au GPU et disposer de
 
 ### Docker Compose
 
-Dans le répertoire du projet, copiez [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) vers `.env`. Définissez `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` et `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pour un accès depuis un autre appareil, attribuez à `BIND_ADDRESS` l’adresse IP locale du serveur.
+Dans le répertoire du projet, copiez [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) vers `.env`. Définissez `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` et `HWENCODERX_IMAGE=macrimi/hwencoderx:latest`. Pour un accès depuis un autre appareil, attribuez à `BIND_ADDRESS` l’adresse IP locale du serveur.
 
 Vérifiez les groupes vidéo et render de l’hôte et les droits sur les dossiers. Pour Intel ou AMD, lancez ces commandes dans le répertoire de [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
@@ -45,7 +45,7 @@ Sur le nœud Proxmox, ouvrez [OCI manager Apps](https://proxmenux.com/fr/docs/oc
 ```yaml
 services:
   hwencoderx:
-    image: macrimi/hwencoderx:4.0
+    image: macrimi/hwencoderx:latest
     user: "10001:10001"
     ports:
       - "8098:8098"
@@ -67,13 +67,13 @@ Vous pouvez ajouter des administrateurs et supprimer d’autres comptes. Utilise
 
 ## Passer à HWEncoderX 4.0
 
-Les étiquettes `macrimi/hwencoderx:latest` et `macrimi/hwencoderx:4.0` téléchargent la même image. Pour rester en version 3, indiquez `macrimi/hwencoderx:3.0` dans votre ancienne configuration.
+Pour rester en version 3, indiquez `macrimi/hwencoderx:3.0` dans votre ancienne configuration.
 
 ### Depuis la version 3
 
 1. Si vous utilisez `latest`, suspendez les mises à jour automatiques. Conservez votre fichier Compose ou votre commande de lancement et notez les chemins de `/input` et `/output`. Attendez la fin de la tâche en cours et arrêtez la v3. `docker compose stop` (Compose) · `docker stop hwencoderx` (Docker).
 2. Installez la 4.0 dans un nouveau répertoire en suivant [Préparer le serveur](#préparer-le-serveur). Montez les originaux en lecture seule dans `/input`. Choisissez un dossier de sortie distinct, hors du dossier d’entrée. Si les deux chemins étaient identiques, gardez les copies `_HEVC` hors du dossier d’entrée pour éviter de les traiter à nouveau.
-3. Créez un volume persistant pour `/config` et définissez le mot de passe initial dans `HWENCODERX_ADMIN_PASSWORD`. Avec Compose, utilisez les fichiers de la version 4.0 et définissez `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` dans `.env`. Avec [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), choisissez un autre nom, par exemple `hwencoderx-v4`, pour conserver l’ancien conteneur.
+3. Créez un volume persistant pour `/config` et définissez le mot de passe initial dans `HWENCODERX_ADMIN_PASSWORD`. Avec Compose, utilisez les fichiers de la version 4.0 et définissez `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` dans `.env`. Avec [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), choisissez un autre nom, par exemple `hwencoderx-v4`, pour conserver l’ancien conteneur.
 4. Connectez-vous sur le port `8098` et vérifiez le GPU. Recréez vos règles dans le **profil de conversion** et configurez Telegram dans les **paramètres**. Testez une vidéo avant d’activer le mode automatique.
 
 Pour revenir à la v3, arrêtez la 4.0 et redémarrez l’ancien conteneur avec `docker compose start` dans le projet d’origine ou `docker start hwencoderx` si vous avez utilisé ce nom.
