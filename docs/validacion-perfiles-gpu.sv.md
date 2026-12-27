@@ -2,6 +2,8 @@
 
 Tester den 22 december och 23, 2026. Avsnitt 9 omfattar den andra HDR-kalibreringen för revidering 27.
 
+Testmiljön omfattade tre GPU:er på två system. Huvudsystemet använde NVIDIA Quadro P1000 med NVENC och Intel Alder Lake-P GT1 (UHD Graphics) med Quick Sync. Det andra systemet använde AMD Rembrandt Radeon 680M med VAAPI.
+
 ## 1. Sammanfattning
 
 Sju fulla 4K 10-bitars HEVC-filmer komprimerades i automatisk · Standardläge. Vi jämförde 36 kombinationer av GPU och läge på klipp från tre UHD-källor och 12 på ett HD AVC-klipp. Resultaten bevarade upplösning, ramhastighet, dynamiskt intervall, ljud och undertexter. Alla sju godkända integritetskontroller, inklusive HDR10 och Dolby Vision 8.1 bevarande i förekommande fall. Sex positioner per film gav 42 mätningar.

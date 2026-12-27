@@ -5,6 +5,7 @@
 Nainštalujte server, vytvoriť pravidlo konverzie a porovnať scénu pred spracovaním celého videa.
 
 [Nastavenie servera](guia-hwencoderx.md#nastavenie-servera){ .md-button .md-button--primary }
+[Prechod na HWEncoderX 4.0](guia-hwencoderx.md#prechod-na-hwencoderx-40){ .md-button }
 [Spracovanie prvého videa](guia-hwencoderx.md#prvá-úloha){ .md-button }
 
 </div>
@@ -40,4 +41,4 @@ Nainštalujte server, vytvoriť pravidlo konverzie a porovnať scénu pred sprac
 
 ## Výsledky skúšky
 
-[Správa o overení GPU](validacion-perfiles-gpu.md) sa vzťahuje na kvalitu, veľkosť a rýchlosť na Intel, NVIDIA a AMD. Preskúmajte výsledky celej dĺžky a kalibračné testy na krátkych klipoch.
+[Správa o overení](validacion-perfiles-gpu.md) obsahuje výsledky celých filmov a ukážok testovaných na troch GPU. Pri testoch sa použili NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) a AMD Rembrandt Radeon 680M.

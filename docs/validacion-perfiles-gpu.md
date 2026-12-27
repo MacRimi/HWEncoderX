@@ -2,6 +2,8 @@
 
 Pruebas realizadas el 22 y 23 de diciembre de 2026. Revisión 27 preparada para evaluación conjunta; la sección 9 contiene la segunda calibración HDR.
 
+El banco de pruebas utilizó tres GPU en dos equipos. En el equipo principal se probaron la NVIDIA Quadro P1000 con NVENC y la Intel Alder Lake-P GT1 (UHD Graphics) con Quick Sync. En el segundo se probó la AMD Rembrandt Radeon 680M con VAAPI.
+
 ## 1. Resumen ejecutivo
 
 Se han completado siete recompresiones de películas 4K HEVC de 10 bits con el modo Automático · Estándar y se han comparado 36 combinaciones de GPU y modo en fragmentos de tres fuentes UHD, además de 12 combinaciones en un fragmento AVC HD. Se conservaron resolución, frecuencia de fotogramas, rango dinámico, audio y subtítulos. Las siete salidas pasaron las comprobaciones de integridad, incluida la conservación HDR10 y Dolby Vision 8.1 cuando correspondía, y la evaluación objetiva en seis posiciones por película (42 mediciones de resultado).

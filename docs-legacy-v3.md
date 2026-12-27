@@ -2,8 +2,10 @@
 
 [![Docker Pulls](https://img.shields.io/docker/pulls/macrimi/hwencoderx.svg?color=94398d&labelColor=555555&logoColor=ffffff&style=for-the-badge&label=pulls&logo=docker)](https://hub.docker.com/r/macrimi/hwencoderx)
 [![Docker Stars](https://img.shields.io/docker/stars/macrimi/hwencoderx.svg?color=94398d&labelColor=555555&logoColor=ffffff&style=for-the-badge&label=stars&logo=docker)](https://hub.docker.com/r/macrimi/hwencoderx)
-[![Docker Image Size](https://img.shields.io/docker/image-size/macrimi/hwencoderx/latest?style=for-the-badge&color=94398d&labelColor=555555&logoColor=ffffff&logo=docker)](https://hub.docker.com/r/macrimi/hwencoderx)
+[![Docker Image Size](https://img.shields.io/docker/image-size/macrimi/hwencoderx/3.0?style=for-the-badge&color=94398d&labelColor=555555&logoColor=ffffff&logo=docker)](https://hub.docker.com/r/macrimi/hwencoderx)
 
+
+> These instructions are for HWEncoderX 3.0. Use the `:3.0` tag for this configuration. For `:latest`, follow the [upgrade guide](README.md#upgrade-to-hwencoderx-40).
 
 # HWEncoderX: Video Transcoder with GPU Hardware Acceleration (Intel QSV, NVENC, VAAPI)
 
@@ -68,7 +70,7 @@ docker run -d --name hwencoderx --device=/dev/dri \
   -e QUALITY=18 \
   -e PRESET=medium \
   -e NOTIFICATIONS=all \
-  macrimi/hwencoderx:latest
+  macrimi/hwencoderx:3.0
 
 # Explanation of the parameters used:
 # - `-e QUALITY=18`: Optional. Defines the custom quality level (recommended between 16 to 22) for transcoding.
@@ -85,7 +87,7 @@ version: '3.3'
 
 services:
   hwencoderx:
-    image: macrimi/hwencoderx:latest
+    image: macrimi/hwencoderx:3.0
     container_name: hwencoderx
     restart: unless-stopped
     devices:
@@ -114,7 +116,7 @@ docker run -d --name hwencoderx --gpus all \
   -e QUALITY=18 \
   -e PRESET=medium \
   -e NOTIFICATIONS=all \
-  macrimi/hwencoderx:latest
+  macrimi/hwencoderx:3.0
 
 # Explanation of the parameters used:
 # - `-e QUALITY=18`: Optional. Defines the custom quality level (recommended between 16 to 22) for transcoding.
@@ -131,7 +133,7 @@ version: '3.3'
 
 services:
   hwencoderx:
-    image: macrimi/hwencoderx:latest
+    image: macrimi/hwencoderx:3.0
     container_name: hwencoderx
     restart: unless-stopped
     deploy:

@@ -2,6 +2,8 @@
 
 Tests on December 22 and 23, 2026. Section 9 covers the second HDR calibration for revision 27.
 
+The test bench covered three GPUs across two systems. The main system used an NVIDIA Quadro P1000 with NVENC and Intel Alder Lake-P GT1 (UHD Graphics) with Quick Sync. The second system used an AMD Rembrandt Radeon 680M with VAAPI.
+
 ## 1. Executive summary
 
 Seven full 4K 10-bit HEVC movies were recompressed in Automatic · Standard mode. We compared 36 combinations of GPU and mode on clips from three UHD sources and 12 on an HD AVC clip. The results preserved resolution, frame rate, dynamic range, audio and subtitles. All seven passed integrity checks, including HDR10 and Dolby Vision 8.1 preservation where applicable. Six positions per movie gave 42 measurements.

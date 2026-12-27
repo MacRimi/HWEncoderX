@@ -5,6 +5,7 @@
 Instale o servidor, crie uma regra de conversão e compare uma cena antes de processar todo o vídeo.
 
 [Preparar o servidor](guia-hwencoderx.md#preparar-o-servidor){ .md-button .md-button--primary }
+[Atualizar para o HWEncoderX 4.0](guia-hwencoderx.md#atualizar-para-o-hwencoderx-40){ .md-button }
 [Processar o primeiro vídeo](guia-hwencoderx.md#primeiro-trabalho){ .md-button }
 
 </div>
@@ -40,4 +41,4 @@ Instale o servidor, crie uma regra de conversão e compare uma cena antes de pro
 
 ## Resultados dos ensaios
 
-O relatório de validação da GPU cobre qualidade, tamanho e velocidade em Intel, NVIDIA e AMD. Reveja resultados completos e testes de calibração em clipes curtos. [Relatório de validação da GPU](validacion-perfiles-gpu.md)
+O [relatório de validação](validacion-perfiles-gpu.md) apresenta os resultados de filmes completos e excertos testados em três GPU. Os testes utilizaram NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) e AMD Rembrandt Radeon 680M.

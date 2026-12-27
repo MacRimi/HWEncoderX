@@ -10,6 +10,7 @@
   <a href="https://macrimi.github.io/HWEncoderX/en/">English guide</a> ·
   <a href="https://hub.docker.com/r/macrimi/hwencoderx">Docker Hub</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#upgrade-to-hwencoderx-40">Upgrade from v3</a> ·
   <a href="TECHNICAL.md">Technical reference</a> ·
   <a href="docs/validacion-perfiles-gpu.md">GPU benchmarks</a>
 </p>
@@ -36,7 +37,7 @@ The interface supports English, Spanish, German, French, Italian, Portuguese, Sl
 
 ## Quick start
 
-Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenux OCI manager Apps](#proxmenux-oci-manager-apps). All three use the official Linux amd64 image `macrimi/hwencoderx:4.0`. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI on the available hardware. Each physical GPU can run one video job at a time.
+Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenux OCI manager Apps](#proxmenux-oci-manager-apps). The Docker Hub tags `macrimi/hwencoderx:latest` and `macrimi/hwencoderx:4.0` both point to HWEncoderX 4.0 for Linux amd64. The examples use `:4.0` to keep installations on this version. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI on the available hardware. Each physical GPU can run one video job at a time.
 
 For Docker, use a Linux host with a supported GPU and its driver. For `docker run`, start in a new directory. For Compose, first clone the project to get [compose.yaml](compose.yaml) and [compose.nvidia.yaml](compose.nvidia.yaml).
 
@@ -137,11 +138,24 @@ For NVIDIA, include the overlay.
 docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 ```
 
+## Upgrade to HWEncoderX 4.0
+
+**From 3.0** — If your old installation uses `:latest`, pause automatic updates until you have prepared the new configuration. To stay on v3, select `macrimi/hwencoderx:3.0` in the old deployment.
+
+1. Save your old Compose file or launch command and record the paths mounted at `/input` and `/output`. Let the current job finish, then stop v3 with `docker compose stop` in its project directory or `docker stop hwencoderx` for the original `docker run` example.
+2. Set up 4.0 in a new directory using [Quick start](#quick-start). Reuse the originals as read-only input. Choose a separate output folder outside the input tree. If v3 used a single folder for both, select a new output folder and exclude existing `_HEVC` copies from input. Create a persistent `/config` mount and generate `HWENCODERX_TOKEN`.
+3. Use the new Compose files with `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` and the correct GPU settings. For [docker run](#docker-run), choose a different name such as `hwencoderx-v4` if you keep the old container.
+4. Open port 8098, sign in and check the GPU. Recreate your conversion rules in **Conversion profile** and configure Telegram in **Settings**. Test a file before enabling automatic mode.
+
+To roll back, stop 4.0 and restart the original container with `docker compose start` in the old project or `docker start hwencoderx`. Keep the old image and settings until you have verified the new installation.
+
+**From an earlier 4.0 image** — Finish active jobs, stop the service and back up the entire `/config` volume. Preserve the existing token, paths and GPU settings. Repeat the [Compose pull and start commands](#docker-compose) with the same files, recreate the [docker run](#docker-run) container with the same mounts or use **Update** in OCI manager Apps.
+
+For details, see the [upgrade guide](https://macrimi.github.io/HWEncoderX/en/guia-hwencoderx/#upgrade-to-hwencoderx-40).
+
 ## TMDB access
 
 The official Docker Hub image `macrimi/hwencoderx:4.0` includes the shared HWEncoderX application key for TMDB. Everyone can look up films and episodes and download artwork without a personal TMDB account or API key. In **Settings → Catalogue and metadata**, use **Check connection** to verify access. The key field appears only when the server has no configured access.
-
-To update an earlier 4.0 installation, repeat the [Compose commands](#docker-compose), recreate the container with [docker run](#docker-run) or use the update option in OCI manager Apps. Keep your persistent configuration.
 
 For a local build from source, enter a TMDB application key in **Settings**. The [technical reference](TECHNICAL.md#catalogue-access) explains how to use a custom credential.
 
@@ -160,7 +174,9 @@ The three automatic presets use device-specific settings. For a particular video
 
 For standalone video conversions, HWEncoderX skips a result that grows or raises the video bitrate. ISO encoding follows the selected operation and reports missed size or quality targets alongside the verified result. **Keep video** is the explicit choice for copying the original bitstream.
 
-HDR preservation requires a compatible, verified path. Dolby Vision 8.1 and HDR10+ preservation use 10-bit HEVC in MKV. See the [technical reference](TECHNICAL.md#color-support-and-limits) and the [full-length results](docs/validacion-perfiles-gpu.md) for the tested hardware and limitations.
+HDR preservation requires a compatible, verified path. Dolby Vision 8.1 and HDR10+ preservation use 10-bit HEVC in MKV. See the [technical reference](TECHNICAL.md#color-support-and-limits) for supported formats.
+
+The [test bench](docs/validacion-perfiles-gpu.en.md) covered three GPUs across two systems. The main system used an NVIDIA Quadro P1000 and Intel Alder Lake-P GT1 (UHD Graphics). The second system used an AMD Rembrandt Radeon 680M.
 
 ## Documentation and development
 

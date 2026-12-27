@@ -5,6 +5,7 @@
 Installieren Sie den Server, erstellen Sie eine Konvertierungsregel und vergleichen Sie eine Szene, bevor Sie das gesamte Video verarbeiten.
 
 [Server einrichten](guia-hwencoderx.md#server-einrichten){ .md-button .md-button--primary }
+[Upgrade auf HWEncoderX 4.0](guia-hwencoderx.md#upgrade-auf-hwencoderx-40){ .md-button }
 [Erstes Video verarbeiten](guia-hwencoderx.md#erster-auftrag){ .md-button }
 
 </div>
@@ -40,4 +41,4 @@ Installieren Sie den Server, erstellen Sie eine Konvertierungsregel und vergleic
 
 ## Prüfergebnisse
 
-Der [GPU-Validierungsbericht](validacion-perfiles-gpu.md) deckt Qualität, Größe und Geschwindigkeit bei Intel, NVIDIA und AMD ab. Überprüfen Sie die Ergebnisse in voller Länge und Kalibrierungstests bei kurzen Clips.
+Der [Validierungsbericht](validacion-perfiles-gpu.md) enthält Ergebnisse für ganze Filme und Ausschnitte auf drei GPUs. Getestet wurden NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) und AMD Rembrandt Radeon 680M.

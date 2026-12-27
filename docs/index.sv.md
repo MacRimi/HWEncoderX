@@ -5,6 +5,7 @@
 Installera servern, skapa en omvandlingsregel och jämföra en scen innan du bearbetar hela videon.
 
 [Konfigurera servern](guia-hwencoderx.md#konfigurera-servern){ .md-button .md-button--primary }
+[Uppgradera till HWEncoderX 4.0](guia-hwencoderx.md#uppgradera-till-hwencoderx-40){ .md-button }
 [Bearbeta din första video](guia-hwencoderx.md#första-jobbet){ .md-button }
 
 </div>
@@ -40,4 +41,4 @@ Installera servern, skapa en omvandlingsregel och jämföra en scen innan du bea
 
 ## Testresultat
 
-[GPU valideringsrapport](validacion-perfiles-gpu.md)en täcker kvalitet, storlek och hastighet på Intel, NVIDIA och AMD. Granska fullängdsresultat och kalibreringstester på korta klipp.
+[Valideringsrapporten](validacion-perfiles-gpu.md) visar resultat för hela filmer och klipp som testades på tre GPU:er. Testerna använde NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) och AMD Rembrandt Radeon 680M.

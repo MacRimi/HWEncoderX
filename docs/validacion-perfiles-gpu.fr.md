@@ -2,6 +2,8 @@
 
 Essais les 22 et 23 décembre 2026. La section 9 porte sur le deuxième étalonnage HDR en vue de la révision 27.
 
+Le banc d’essai comprenait trois GPU répartis sur deux systèmes. Le système principal utilisait une NVIDIA Quadro P1000 avec NVENC et un Intel Alder Lake-P GT1 (UHD Graphics) avec Quick Sync. Le second utilisait une AMD Rembrandt Radeon 680M avec VAAPI.
+
 ## 1. Résumé
 
 Sept films HEVC complets de 10 bits en 4K ont été recomprimés en mode Automatique · Standard. Nous avons comparé 36 combinaisons de GPU et de mode sur des clips de trois sources UHD et 12 sur un clip AVC HD. Les résultats ont conservé la résolution, le taux d'images, la plage dynamique, l'audio et les sous-titres. Les sept vérifications d'intégrité, y compris HDR10 et la conservation Dolby Vision 8.1, le cas échéant. Six positions par film ont donné 42 mesures.

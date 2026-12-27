@@ -5,6 +5,7 @@
 Installare il server, creare una regola di conversione e confrontare una scena prima di elaborare l'intero video.
 
 [Configurare il server](guia-hwencoderx.md#configurare-il-server){ .md-button .md-button--primary }
+[Passare a HWEncoderX 4.0](guia-hwencoderx.md#passare-a-hwencoderx-40){ .md-button }
 [Elaborare il primo video](guia-hwencoderx.md#primo-lavoro){ .md-button }
 
 </div>
@@ -40,4 +41,4 @@ Installare il server, creare una regola di conversione e confrontare una scena p
 
 ## Risultati dei test
 
-Il rapporto di convalida GPU copre qualità, dimensione e velocità su Intel, NVIDIA e AMD. Esamina i risultati e i test di calibrazione a lunghezza intera su clip brevi. [Rapporto di convalida GPU](validacion-perfiles-gpu.md)
+Il [rapporto di convalida](validacion-perfiles-gpu.md) presenta i risultati di film completi e spezzoni provati su tre GPU. I test hanno utilizzato NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) e AMD Rembrandt Radeon 680M.

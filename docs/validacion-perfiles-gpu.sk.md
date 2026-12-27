@@ -2,6 +2,8 @@
 
 Testy 22. a 23. decembra 2026. Oddiel 9 sa vzťahuje na druhú kalibráciu HDR pre revíziu 27.
 
+Testovacia zostava obsahovala tri GPU v dvoch systémoch. Hlavný systém používal NVIDIA Quadro P1000 s NVENC a Intel Alder Lake-P GT1 (UHD Graphics) s Quick Sync. Druhý systém používal AMD Rembrandt Radeon 680M s VAAPI.
+
 ## 1. Zhrnutie
 
 Sedem plných 4K 10-bitových HEVC filmov bolo rekomprimovaných v režime Automatic · Standard. Porovnali sme 36 kombinácií GPU a režimu na klipoch z troch zdrojov UHD a 12 na HD AVC klipe. Výsledky zachované rozlíšenie, počet snímok, dynamický rozsah, audio a titulky. Všetkých sedem prešlo kontrolou integrity, vrátane HDR10 a Dolby Vision 8.1 zachovanie tam, kde je to vhodné. Šesť pozícií na filme dal 42 meraní.

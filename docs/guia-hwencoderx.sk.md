@@ -2,7 +2,7 @@
 
 HWEncoderX spracováva videá a obrázky Blu-ray alebo UHD ISO vo vstupnom priečinku. Udržuje originál, overuje výsledok a ukladá ho vo výstupnom priečinku. Použite prehliadač na správu fronty a kontrolu spracovaných videí.
 
-[Nastavenie servera](#nastavenie-servera) · [Jazyky](#jazyky) · [Pravidlá konverzie](#pravidlá-konverzie) · [Kvalita a veľkosť](#kvalita-a-veľkosť) · [Obrazy ISO](#obrazy-iso) · [Katalóg a metadáta](#katalóg-a-metadáta) · [Riešenie problémov](#riešenie-problémov)
+[Nastavenie servera](#nastavenie-servera) · [Prechod na HWEncoderX 4.0](#prechod-na-hwencoderx-40) · [Jazyky](#jazyky) · [Pravidlá konverzie](#pravidlá-konverzie) · [Kvalita a veľkosť](#kvalita-a-veľkosť) · [Obrazy ISO](#obrazy-iso) · [Katalóg a metadáta](#katalóg-a-metadáta) · [Riešenie problémov](#riešenie-problémov)
 
 ## Nastavenie servera
 
@@ -56,6 +56,23 @@ services:
 3. V časti [zariadenia](https://proxmenux.com/sk/docs/oci-manager/hardware/) pridajte vykresľovací uzol Intel alebo AMD (napríklad `/dev/dri/renderD128`) alebo vyberte prostredie NVIDIA s knižnicami ovládača hostiteľa. Pred vytvorením LXC skontrolujte oprávnenia.
 
 V prehliadači otvorte port `8098` na adrese `BIND_ADDRESS` pre Docker alebo na IP adrese LXC pre ProxMenux. Prihláste sa a skontrolujte GPU v časti akcelerácie GPU. Pri prístupe mimo lokálnej siete použite HTTPS cez reverzný proxy server.
+
+## Prechod na HWEncoderX 4.0
+
+Značky `macrimi/hwencoderx:latest` a `macrimi/hwencoderx:4.0` sťahujú rovnaký obraz. Ak chcete zostať pri verzii 3, nastavte v pôvodnej konfigurácii `macrimi/hwencoderx:3.0`.
+
+### Z verzie 3
+
+1. Ak používate `latest`, pozastavte automatické aktualizácie. Uložte pôvodný súbor Compose alebo príkaz na spustenie a poznačte si cesty pre `/input` a `/output`. Počkajte na dokončenie úlohy a zastavte verziu 3. `docker compose stop` (Compose) · `docker stop hwencoderx` (Docker).
+2. Nainštalujte 4.0 do nového adresára podľa časti [Nastavenie servera](#nastavenie-servera). Originály pripojte do `/input` iba na čítanie. Vyberte samostatný výstupný adresár mimo vstupného adresára. Ak boli cesty rovnaké, ponechajte kópie `_HEVC` mimo vstupu, aby sa znova nespracovali.
+3. Vytvorte trvalý zväzok pre `/config` a vygenerujte `HWENCODERX_TOKEN`. Pre Compose použite súbory verzie 4.0 a v `.env` nastavte `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pri [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run) zvoľte nový názov, napríklad `hwencoderx-v4`, aby ste zachovali pôvodný kontajner.
+4. Prihláste sa cez port `8098` a skontrolujte GPU. Znova vytvorte pravidlá v **profile konverzie** a nastavte Telegram v **nastaveniach**. Pred zapnutím automatického režimu vyskúšajte jedno video.
+
+Ak sa chcete vrátiť k verzii 3, zastavte 4.0 a spustite pôvodný kontajner príkazom `docker compose start` v pôvodnom projekte alebo `docker start hwencoderx`, ak ste použili tento názov.
+
+### Zo staršieho obrazu 4.0
+
+Počkajte na dokončenie úloh, zastavte službu a zálohujte `/config`. Zachovajte token, cesty a nastavenia GPU. Pre Compose zopakujte príkazy na stiahnutie a spustenie z časti [Nastavenie servera](#nastavenie-servera) s rovnakými súbormi. Pri `docker run` vytvorte kontajner znova s rovnakými pripojeniami. V ProxMenux vyberte aktualizáciu v OCI manager Apps.
 
 ## Jazyky
 

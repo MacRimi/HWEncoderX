@@ -5,6 +5,7 @@
 Install the server, create a conversion rule and compare a scene before processing the entire video.
 
 [Set up the server](guia-hwencoderx.md#set-up-the-server){ .md-button .md-button--primary }
+[Upgrade to HWEncoderX 4.0](guia-hwencoderx.md#upgrade-to-hwencoderx-40){ .md-button }
 [Process your first video](guia-hwencoderx.md#first-job){ .md-button }
 
 </div>
@@ -40,4 +41,4 @@ Install the server, create a conversion rule and compare a scene before processi
 
 ## Test results
 
-The [GPU validation report](validacion-perfiles-gpu.md) covers quality, size and speed on Intel, NVIDIA and AMD. Review full-length results and calibration tests on short clips.
+The [validation report](validacion-perfiles-gpu.md) includes full-length movies and clips tested on three GPUs. The test bench used an NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) and an AMD Rembrandt Radeon 680M.

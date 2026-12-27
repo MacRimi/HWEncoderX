@@ -2,6 +2,8 @@
 
 I test del 22 e 23 dicembre 2026. La sezione 9 copre la seconda calibrazione HDR per la revisione 27.
 
+Il banco di prova comprendeva tre GPU su due sistemi. Il sistema principale usava una NVIDIA Quadro P1000 con NVENC e una Intel Alder Lake-P GT1 (UHD Graphics) con Quick Sync. Il secondo usava una AMD Rembrandt Radeon 680M con VAAPI.
+
 ## 1. Sintesi
 
 Sette film completi HEVC a 10 bit in 4K sono stati ricompressi in modalità Automatico · Standard. Abbiamo confrontato 36 combinazioni di GPU e modalità su clip da tre sorgenti UHD e 12 su una clip AVC HD. I risultati hanno conservato risoluzione, frame rate, gamma dinamica, audio e sottotitoli. Tutti e sette i controlli di integrità passati, tra cui la conservazione HDR10 e Dolby Vision 8.1, ove applicabile. Sei posizioni per film hanno dato 42 misure.

@@ -2,7 +2,7 @@
 
 HWEncoderX verarbeitet Videos und Blu-ray oder UHD ISO-Images im Eingabeordner. Es behält das Original, überprüft das Ergebnis und speichert es im Ausgabeordner. Verwenden Sie den Browser, um die Warteschlange zu verwalten und verarbeitete Videos zu überprüfen.
 
-[Server einrichten](#server-einrichten) · [Sprachen](#sprachen) · [Konvertierungsregeln](#konvertierungsregeln) · [Qualität und Größe](#qualität-und-größe) · [ISO-Abbilder](#iso-abbilder) · [Katalog und Metadaten](#katalog-und-metadaten) · [Fehlerbehebung](#fehlerbehebung)
+[Server einrichten](#server-einrichten) · [Upgrade auf HWEncoderX 4.0](#upgrade-auf-hwencoderx-40) · [Sprachen](#sprachen) · [Konvertierungsregeln](#konvertierungsregeln) · [Qualität und Größe](#qualität-und-größe) · [ISO-Abbilder](#iso-abbilder) · [Katalog und Metadaten](#katalog-und-metadaten) · [Fehlerbehebung](#fehlerbehebung)
 
 ## Server einrichten
 
@@ -56,6 +56,23 @@ services:
 3. Fügen Sie unter [Geräte](https://proxmenux.com/de/docs/oci-manager/hardware/) den Intel- oder AMD-Renderknoten hinzu (z. B. `/dev/dri/renderD128`) oder wählen Sie die NVIDIA-Laufzeit mit den Treiberbibliotheken des Hosts. Prüfen Sie vor dem Erstellen des LXC die Berechtigungen.
 
 Öffnen Sie im Browser Port `8098` unter `BIND_ADDRESS` für Docker oder unter der IP-Adresse des LXC für ProxMenux. Melden Sie sich an und prüfen Sie die GPU im Bereich GPU-Beschleunigung. Verwenden Sie für den externen Zugriff HTTPS über einen Reverse-Proxy.
+
+## Upgrade auf HWEncoderX 4.0
+
+Die Tags `macrimi/hwencoderx:latest` und `macrimi/hwencoderx:4.0` laden dasselbe Image. Um bei Version 3 zu bleiben, legen Sie in der bisherigen Konfiguration `macrimi/hwencoderx:3.0` fest.
+
+### Von Version 3
+
+1. Pausieren Sie bei Verwendung von `latest` die automatischen Updates. Sichern Sie Ihre bisherige Compose-Datei oder den Startbefehl und notieren Sie die Pfade für `/input` und `/output`. Warten Sie auf das Ende des laufenden Auftrags und stoppen Sie Version 3. `docker compose stop` (Compose) · `docker stop hwencoderx` (Docker).
+2. Installieren Sie 4.0 in einem neuen Verzeichnis gemäß [Server einrichten](#server-einrichten). Binden Sie die Originale schreibgeschützt unter `/input` ein. Wählen Sie ein separates Ausgabeverzeichnis außerhalb des Eingabeverzeichnisses. Wenn beide Pfade identisch waren, halten Sie vorhandene `_HEVC`-Kopien außerhalb der Eingabe, um sie nicht erneut zu verarbeiten.
+3. Erstellen Sie ein dauerhaftes Volume für `/config` und erzeugen Sie `HWENCODERX_TOKEN`. Verwenden Sie für Compose die Dateien der Version 4.0 und setzen Sie `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`. Wählen Sie bei [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run) einen neuen Namen wie `hwencoderx-v4`, um den bisherigen Container zu behalten.
+4. Melden Sie sich über Port `8098` an und prüfen Sie die GPU. Erstellen Sie Ihre Regeln im **Konvertierungsprofil** neu und konfigurieren Sie Telegram in den **Einstellungen**. Testen Sie ein Video vor dem Aktivieren des Automatikmodus.
+
+Halten Sie für die Rückkehr zu Version 3 die Version 4.0 an. Starten Sie den alten Container mit `docker compose start` im ursprünglichen Projekt oder mit `docker start hwencoderx`, sofern Sie diesen Namen verwendet haben.
+
+### Von einem früheren 4.0-Image
+
+Warten Sie, bis die Aufträge abgeschlossen sind, stoppen Sie den Dienst und sichern Sie `/config`. Behalten Sie Token, Pfade und GPU-Einstellungen bei. Wiederholen Sie für Compose die Download- und Startbefehle aus [Server einrichten](#server-einrichten) mit denselben Dateien. Erstellen Sie bei `docker run` den Container mit denselben Einbindungen neu. Wählen Sie in ProxMenux die Aktualisierung in OCI manager Apps.
 
 ## Sprachen
 
