@@ -10,7 +10,7 @@ http=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiej
 def api(path,method='GET',value=None):
     r=urllib.request.Request(BASE+path,method=method,data=json.dumps(value).encode() if value is not None else None,headers={'Content-Type':'application/json'})
     return json.load(http.open(r,timeout=60))
-api('/login','POST',{'token':os.environ['HWENCODERX_TOKEN']})
+api('/login','POST',{'name':'admin','password':os.environ['HWENCODERX_ADMIN_PASSWORD']})
 state=api('/state')
 assert len([j for j in state['jobs'] if j['state']=='completed'])>=3
 assert api('/scan','POST')['added']==0

@@ -153,6 +153,10 @@ svg {
   margin-top: auto;
   padding: 28px 10px 0;
 }
+#logout {
+  font-size: 13px;
+  margin-bottom: 12px;
+}
 .version {
   font-size: 12px;
   display: flex;
@@ -1122,6 +1126,26 @@ summary span {
   gap: 20px;
 }
 .settings-stack .section-title { margin-bottom: 18px; }
+.admin-row, .admin-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.admin-row {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.admin-row strong { overflow-wrap: anywhere; }
+.admin-row small { color: var(--muted); }
+.admin-actions { margin-left: auto; }
+.admin-actions [data-remove] { color: #f7a79c; }
+#add-admin { margin-top: 14px; }
+#admin-dialog, #login-dialog { width: min(420px, calc(100% - 30px)); }
+#login-dialog img { display: block; margin: 0 auto; }
+#login-title { text-align: center; }
+#admin-target { overflow-wrap: anywhere; font-weight: 600; }
+#admin-notice:not(:empty) { margin-top: 14px; color: var(--muted); }
 .settings-stack .input-advanced { margin-top: 12px; }
 .settings-stack .input-advanced > summary { color: #cbd3da; }
 .settings-stack .input-advanced[open] > summary { color: var(--text); }
@@ -1422,6 +1446,7 @@ dialog form > .button {
   }
   .sidebar-bottom {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
@@ -1429,6 +1454,7 @@ dialog form > .button {
     border-top: 1px solid var(--border);
     padding: 10px 0 0;
   }
+  #logout { margin-bottom: 0; }
   .version {
     gap: 8px;
     padding: 0;

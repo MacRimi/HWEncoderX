@@ -10,9 +10,9 @@
     />
     <title>HWEncoderX · Control de vídeo</title>
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/style.css?v=catalog-73" />
-    <script src="/i18n.js?v=72" defer></script>
-    <script src="/app.js?v=catalog-73" defer></script>
+    <link rel="stylesheet" href="/style.css?v=accounts-74" />
+    <script src="/i18n.js?v=74" defer></script>
+    <script src="/app.js?v=accounts-74" defer></script>
   </head>
   <body>
     <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -98,6 +98,7 @@
           </button>
         </nav>
         <div class="sidebar-bottom">
+          <button type="button" class="text-button" id="logout">Cerrar sesión</button>
           <div class="version">HWEncoderX <span data-i18n-ignore>4.0</span></div>
           <a
             href="https://github.com/MacRimi/HWEncoderX"
@@ -1277,6 +1278,14 @@
                     </details>
                   </div>
                 </section>
+                <section class="panel form-panel">
+                  <div class="section-title">
+                    <svg><use href="#shield" /></svg>
+                    <h2>Administradores</h2>
+                  </div>
+                  <div id="admin-list"></div>
+                  <button type="button" class="button secondary" id="add-admin">Añadir administrador</button>
+                </section>
                 </div>
               </div>
               <div class="form-footer">
@@ -1295,20 +1304,43 @@
       </div>
     </div>
     <div id="toast" role="status" hidden></div>
-    <dialog id="login-dialog">
+    <dialog id="login-dialog" aria-labelledby="login-title">
       <form id="login-form">
         <img src="/logo.svg" width="50" height="50" alt="" />
-        <h2>Acceso a HWEncoderX</h2>
-        <p>Introduce la clave HWENCODERX_TOKEN de tu servidor.</p>
-        <label for="token">Clave de acceso</label
-        ><input
-          id="token"
-          type="password"
-          required
-          autocomplete="current-password"
-        />
-        <p id="login-error" class="error-text"></p>
+        <h2 id="login-title">Acceso a HWEncoderX</h2>
+        <label for="login-name">Usuario</label>
+        <input id="login-name" name="username" autocomplete="username" autocapitalize="none"
+          spellcheck="false" maxlength="32" required autofocus />
+        <label for="login-password">Contraseña</label>
+        <input id="login-password" name="password" type="password" required
+          maxlength="256" autocomplete="current-password" />
+        <p id="login-error" class="error-text" role="alert"></p>
         <button class="button primary" type="submit">Iniciar sesión</button>
+      </form>
+    </dialog>
+    <dialog id="admin-dialog" aria-labelledby="admin-title">
+      <div class="dialog-heading">
+        <h2 id="admin-title" tabindex="-1"></h2>
+        <button type="button" id="close-admin" class="icon-button" aria-label="Cerrar">×</button>
+      </div>
+      <form id="admin-form">
+        <div id="admin-name-field">
+          <label for="admin-name">Usuario</label>
+          <input id="admin-name" name="username" autocomplete="off" autocapitalize="none"
+            spellcheck="false" maxlength="32" pattern="[a-z][a-z0-9_\-]*" required />
+          <p class="field-help">Empieza con una letra minúscula. Usa minúsculas, números, guiones o guiones bajos.</p>
+        </div>
+        <p id="admin-target" data-i18n-ignore></p>
+        <div id="admin-password-fields">
+          <label for="admin-password">Nueva contraseña</label>
+          <input id="admin-password" type="password" minlength="8" maxlength="256" autocomplete="new-password" required />
+          <p class="field-help">Mínimo 8 caracteres.</p>
+          <label for="admin-confirm">Confirmar contraseña</label>
+          <input id="admin-confirm" type="password" minlength="8" maxlength="256" autocomplete="new-password" required />
+        </div>
+        <p id="admin-notice"></p>
+        <p id="admin-error" class="error-text" role="alert"></p>
+        <button type="submit" class="button primary" id="admin-submit">Guardar</button>
       </form>
     </dialog>
     <dialog

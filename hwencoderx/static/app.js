@@ -74,9 +74,10 @@ async function api(path, method = "GET", body, { raw = false, signal } = {}) {
     o.body = JSON.stringify(body);
   }
   const r = await fetch("/api" + path, o);
-  if (r.status === 401) {
+  if (r.status === 401 && path !== "/login") {
+    if (state) resetSession();
     if (!$("login-dialog").open) $("login-dialog").showModal();
-    throw Error("Introduce la clave del servidor");
+    throw Error("Inicia sesión para continuar.");
   }
   if (raw && r.ok) return r;
   const data = await r.json();
@@ -989,6 +990,7 @@ function renderState() {
   renderCalibration(state);
   renderPerformance(state);
   renderProviderStatus();
+  renderAdmins();
   $("footer-version").textContent = "v" + state.version;
   if (!formLoaded) {
     ["backend", "gpu", "max_parallel", "metadata_mode"].forEach(k => ($(k).value = s[k]));
@@ -2137,20 +2139,113 @@ async function openFileComparison() {
   } finally { fileDialogAction = ""; renderOpenFileDetail(); }
 }
 $("file-detail-preview").onclick = () => openFileComparison();
+function resetSession() {
+  state = null;
+  try { sessionStorage.removeItem(filesCacheKey); } catch {}
+  location.reload();
+}
+
+$("logout").onclick = () => busy($("logout"), async () => {
+  await api("/logout", "POST");
+  resetSession();
+});
+
 $("login-form").onsubmit = async (e) => {
   e.preventDefault();
+  const button = e.currentTarget.querySelector("button");
+  if (button.disabled) return;
+  button.disabled = true;
   try {
-    await api("/login", "POST", { token: $("token").value });
-    $("token").value = "";
+    await api("/login", "POST", {
+      name: $("login-name").value.trim(),
+      password: $("login-password").value,
+    });
+    $("login-password").value = "";
     $("login-error").textContent = "";
     $("login-dialog").close();
     await refresh();
     if (currentView === "files" && !filesLoading && (filesNeedRefresh() || filesError)) loadFiles();
   } catch (e) {
     $("login-error").textContent = e.message;
+  } finally {
+    button.disabled = false;
   }
 };
 $("login-dialog").addEventListener("cancel", (e) => e.preventDefault());
+
+function renderAdmins() {
+  const rows = (state.admins || []).map(name => {
+    const current = name === state.user;
+    return `<div class="admin-row">
+      <strong data-i18n-ignore>${esc(name)}</strong>
+      ${current ? '<small>Sesión actual</small>' : ""}
+      <div class="admin-actions">
+        <button type="button" class="text-button" data-password="${esc(name)}">Cambiar contraseña</button>
+        ${current ? "" : `<button type="button" class="text-button" data-remove="${esc(name)}">Eliminar</button>`}
+      </div>
+    </div>`;
+  });
+  updateMarkup($("admin-list"), rows.join(""));
+}
+
+function editAdmin(action, name = "") {
+  const adding = action === "add", removing = action === "remove";
+  const form = $("admin-form");
+  form.reset();
+  form.dataset.action = action;
+  form.dataset.name = name;
+  $("admin-title").textContent = adding ? "Añadir administrador" : removing ? "Eliminar administrador" : "Cambiar contraseña";
+  $("admin-target").textContent = name;
+  $("admin-name-field").hidden = !adding;
+  $("admin-name").disabled = !adding;
+  $("admin-password-fields").hidden = removing;
+  $("admin-password").disabled = $("admin-confirm").disabled = removing;
+  $("admin-notice").textContent = removing ? "Se eliminará esta cuenta y se cerrarán sus sesiones."
+    : adding ? "" : "El cambio de contraseña cerrará todas las sesiones de esta cuenta.";
+  $("admin-error").textContent = "";
+  $("admin-submit").textContent = removing ? "Eliminar" : "Guardar";
+  presentModal("admin-dialog", "admin-title");
+  if (!removing) $(adding ? "admin-name" : "admin-password").focus();
+}
+
+$("add-admin").onclick = () => editAdmin("add");
+$("admin-list").onclick = event => {
+  const {password, remove} = event.target.dataset;
+  if (password) editAdmin("password", password);
+  if (remove) editAdmin("remove", remove);
+};
+$("close-admin").onclick = () => $("admin-dialog").close();
+$("admin-dialog").addEventListener("close", () => $("admin-form").reset());
+$("admin-form").onsubmit = async event => {
+  event.preventDefault();
+  const {action, name} = event.currentTarget.dataset;
+  const button = $("admin-submit"), password = $("admin-password").value;
+  if (button.disabled) return;
+  if (action !== "remove" && password !== $("admin-confirm").value) {
+    $("admin-error").textContent = "Las contraseñas no coinciden.";
+    return;
+  }
+  button.disabled = true;
+  try {
+    let result;
+    if (action === "add") {
+      result = await api("/admins", "POST", {name: $("admin-name").value.trim(), password});
+    } else if (action === "remove") {
+      result = await api("/admins/" + encodeURIComponent(name), "DELETE");
+    } else {
+      result = await api("/admins/" + encodeURIComponent(name) + "/password", "POST", {password});
+    }
+    $("admin-dialog").close();
+    if (result.signed_out) return resetSession();
+    if (result.admins) state.admins = result.admins;
+    renderAdmins();
+    toast(action === "password" ? "Contraseña actualizada." : "Cambios guardados.");
+  } catch (e) {
+    $("admin-error").textContent = e.message;
+  } finally {
+    button.disabled = false;
+  }
+};
 const qualityLabels = {
   balanced: "Automático · Estándar",
   quality: "Automático · Calidad",
@@ -3943,5 +4038,5 @@ setInterval(() => {
   if (!document.hidden && !$("login-dialog").open) refresh();
 }, 2500);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) refresh();
+  if (!document.hidden && !$("login-dialog").open) refresh();
 });

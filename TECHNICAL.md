@@ -1,6 +1,6 @@
 # HWEncoderX 4 · Technical reference
 
-[Quick start](README.md#quick-start) · [Spanish user guide](https://macrimi.github.io/HWEncoderX/) · [Validation history](VALIDATION.md)
+[Quick start](README.md#quick-start) · [User guide](https://macrimi.github.io/HWEncoderX/en/) · [Validation history](VALIDATION.md)
 
 ## Docker on Linux
 
@@ -8,7 +8,7 @@ Requires Docker Compose, a working supported GPU and its host driver. The image 
 
 ```sh
 cp .env.example .env
-# Set HWENCODERX_TOKEN to a strong random value in .env:
+# Set HWENCODERX_ADMIN_PASSWORD to a strong random value in .env for the first start:
 openssl rand -hex 32
 # Check your device's numeric group and put it in RENDER_GID:
 stat -c '%g' /dev/dri/renderD128
@@ -18,7 +18,7 @@ sudo chown -R 10001:10001 data/config data/output
 docker compose up -d --build
 ```
 
-Open `http://127.0.0.1:8098` and enter `HWENCODERX_TOKEN`. To use a LAN interface, set `BIND_ADDRESS` to that interface's IP. Use HTTPS through a reverse proxy on untrusted networks to protect the access key and session.
+Open `http://127.0.0.1:8098` and sign in as `admin` with the initial password. To use a LAN interface, set `BIND_ADDRESS` to that interface's IP. Use HTTPS through a reverse proxy on untrusted networks to protect the password and session.
 
 Compose limits this app to 2 CPU cores and 2 GiB RAM. Tune these for large files. The application runs as UID/GID 10001 with the supplied device groups. Do not make a render device world-writable. The input volume is read-only and independent from the output volume. Configure different host bind mounts as needed; never point output into input.
 
@@ -41,7 +41,7 @@ The image includes EGL/GL libraries because the NVIDIA Vulkan ICD loads EGL dyna
 
 | Variable | Default / purpose |
 | --- | --- |
-| `HWENCODERX_TOKEN` | Required in Compose; stored only in the server environment and an HttpOnly SameSite session cookie. |
+| `HWENCODERX_ADMIN_PASSWORD` | Initial password for `admin`, 8–256 characters. Required only when `/config/admins.json` is absent. |
 | `BIND_ADDRESS` | `127.0.0.1`; explicit interface for the published port. |
 | `GPU_DEVICE` | `/dev/dri/renderD128` for QSV/VAAPI. |
 | `RENDER_GID`, `VIDEO_GID` | Numeric host device groups (defaults 993, 44; verify on your host). |
@@ -55,6 +55,16 @@ The image includes EGL/GL libraries because the NVIDIA Vulkan ICD loads EGL dyna
 
 Use one Uvicorn process per queue/database. Its internal scheduler runs independent FFmpeg processes concurrently on separate physical GPUs. The image fixes CUDA device enumeration to PCI bus order, matching physical GPU assignment; custom `CUDA_VISIBLE_DEVICES` reordering is not supported (select the card in HWEncoderX or its CDI visibility). The default total limit is two; a single compatible GPU still runs only one job at a time. Existing running jobs finish if you lower the limit. File upload from the browser is not implemented: manual selection operates on mounted server files.
 
+### Administrators and sessions
+
+The initial password creates the `admin` account. The server stores salted PBKDF2-HMAC-SHA256 hashes in `/config/admins.json` with mode 0600. Settings allows administrators to add accounts, change passwords and remove other accounts. Changing a password or removing an account ends its sessions. Existing accounts take precedence over the bootstrap password.
+
+`POST /api/login` takes JSON fields `name` and `password`. The browser receives a random HttpOnly, SameSite=Strict cookie. Sessions expire after 30 minutes without API requests, after 12 hours in total, on logout or on server restart. Five failed logins from one address in five minutes trigger a one-minute delay. Repeated lockouts increase the delay to at most 15 minutes.
+
+### Image publishing
+
+The [container workflow](.github/workflows/container.yml) builds the `distribution` target for Linux amd64 on changes to the application, dependencies, Dockerfile, build exclusions or workflow on `main`. It can also run manually on `main`. It verifies the local image and pushes the version label and `latest` to `ghcr.io/macrimi/hwencoderx` and `docker.io/macrimi/hwencoderx`. The workflow uses `GITHUB_TOKEN` for GHCR and the repository secrets `DOCKERHUB_TOKEN` and `TMDB_PROJECT_API_KEY` for Docker Hub and the application key. Documentation changes use a separate Pages workflow.
+
 ## Local development
 
 Python 3.9+ for local development (the image uses Python 3.12). Install an appropriate FFmpeg build and GPU drivers separately.
@@ -63,11 +73,13 @@ Python 3.9+ for local development (the image uses Python 3.12). Install an appro
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 mkdir -p .data/input .data/output
+export HWENCODERX_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+# Save the initial password before starting for the first time.
 INPUT_DIR="$PWD/.data/input" OUTPUT_DIR="$PWD/.data/output" \
   .venv/bin/python -m uvicorn hwencoderx.app:app --host 127.0.0.1 --port 8098
 ```
 
-Without a token only loopback clients may access the API. Without a working GPU the diagnostic UI remains available, but scan/encoding are blocked. This allows hardware problems to be fixed from the interface.
+All API requests except `POST /api/login` require a session, including loopback requests. Without a working GPU the diagnostic UI remains available, but scan/encoding are blocked. This allows hardware problems to be fixed from the interface.
 
 ## Validation
 
@@ -122,7 +134,7 @@ Saved calibration trials are reevaluated against these limits. When a reference 
 
 ### Optional perceptual optimization
 
-Enable perceptual mode within a conversion profile or individual rule and select Full HD, living-room 4K, close-viewed 4K, or a custom display. Each GPU has a starting profile for the search. Before encoding a complete file, the optimizer tests short scenes distributed over its duration. Coverage increases from two samples on short videos to six on features of at least 90 minutes. Each accepted candidate is evaluated across all sampled scenes, with shorter windows on longer files to constrain analysis time. For complete-file conversion, the optimizer prioritizes scenes with the largest measured quality deficit and stops testing a candidate as soon as one scene fails, reusing the failed quality bound to guide the next trial. The optimizer adjusts quality in either direction to reach the display's perceptual target while reducing storage. The objective is the loss from the actual aligned original reference, including its full score on the extended 4K@3H scale. The mean and 95th-percentile loss limits within each sampled scene are 3.5/7 for Full HD SDR and 5/9 for Full HD HDR, 6/9 for living-room 4K SDR and 7.5/11 for living-room 4K HDR, and 3/6 for close-viewed 4K SDR and 4/8 for close-viewed 4K HDR. These are operational quality targets for local libraries, not predictions of an individual viewer’s detection threshold. When perceptual mode is active, it chooses its own initial setting. The interface disables the separate quality and compression controls. For independent perceptual analysis on a 4K display, HWEncoderX simulates playback at 4K even for a 1080p source. This only changes the analysis raster. The original resolution setting keeps the video at its source dimensions. Recompression and HDR preservation retain original resolution.
+Enable perceptual mode within a conversion profile or individual rule and select Full HD, living-room 4K, close-viewed 4K, or a custom display. Each GPU has a starting profile for the search. Before encoding a complete file, the optimizer tests short scenes distributed over its duration. Coverage ranges from one sample for clips shorter than 12 seconds to six for videos of at least 90 minutes. Each accepted candidate is evaluated across all sampled scenes, with shorter windows on longer files to constrain analysis time. For complete-file conversion, the optimizer prioritizes scenes with the largest measured quality deficit and stops testing a candidate as soon as one scene fails, reusing the failed quality bound to guide the next trial. The optimizer adjusts quality in either direction to reach the display's perceptual target while reducing storage. The objective is the loss from the actual aligned original reference, including its full score on the extended 4K@3H scale. The mean and 95th-percentile loss limits within each sampled scene are 3.5/7 for Full HD SDR and 5/9 for Full HD HDR, 6/9 for living-room 4K SDR and 7.5/11 for living-room 4K HDR, and 3/6 for close-viewed 4K SDR and 4/8 for close-viewed 4K HDR. These are operational quality targets for local libraries, not predictions of an individual viewer’s detection threshold. When perceptual mode is active, it chooses its own initial setting. The interface disables the separate quality and compression controls. For independent perceptual analysis on a 4K display, HWEncoderX simulates playback at 4K even for a 1080p source. This only changes the analysis raster. The original resolution setting keeps the video at its source dimensions. Recompression and HDR preservation retain original resolution.
 
 Open a file and choose **Probar ajustes** to compare an original video-only fragment against one editable output profile. Both clips are downloadable. Optional analysis tests hardware-specific quality on short scenes within a 90-second budget. The score is measured against aligned reference frames and is an estimate. Candidate encodes are measured across the complete selected fragment. NVENC CQ trials without an explicit user compression limit use the reference video bitrate as a peak ceiling to prevent the driver from silently imposing a preset ceiling. The measured ceiling is reused when applying a preview. The optimizer first looks for candidates that save space and reach the quality target, then prefers the best measured saving candidate if the target cannot be reached. If none of the candidates saves space, or the final preview grows the source, the trial is omitted. The result reports the measured savings and quality separately. The user can apply the measured setting to the full conversion without repeating the analysis. For standalone videos, automatic perceptual conversions require both the quality target and a smaller output.
 
@@ -170,7 +182,7 @@ NVENC admission uses reported free VRAM and a conservative surface estimate to a
 
 ## Catalogue access
 
-The official Docker Hub image includes the HWEncoderX application key for catalogue searches, metadata and artwork lookup. The server queries TMDB in the selected language and caches images and translated records. The API reports whether TMDB is configured without returning the key. Administrators can override the default through the environment.
+Both official images include the HWEncoderX application key for catalogue searches, metadata and artwork lookup. The server queries TMDB in the selected language and caches images and translated records. The API reports whether TMDB is configured without returning the key. Administrators can override the default through the environment.
 
 The shared key is public to anyone who can download the image. It belongs to the project and is separate from individual credentials. The release build uses a BuildKit secret to provide the key without storing its value in Git. The default local build omits the key. Release maintainers can build the official image with the project key stored outside the source tree.
 

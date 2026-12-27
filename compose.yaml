@@ -11,7 +11,7 @@ services:
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:8098:8098"
     environment:
-      HWENCODERX_TOKEN: ${HWENCODERX_TOKEN:?Set an access token in .env}
+      HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD:-}
       GPU_DEVICE: ${GPU_DEVICE:-/dev/dri/renderD128}
       INPUT_LABEL: ${INPUT_PATH:-/input}
       OUTPUT_LABEL: ${OUTPUT_PATH:-/output}

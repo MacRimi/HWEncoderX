@@ -6,16 +6,19 @@ import json
 import os
 import time
 import urllib.request
+import http.cookiejar
 from pathlib import Path
 from hwencoderx import media
 
 REPORT = Path('/config/real-library-final.json')
 
+client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
 def api(path, method='GET', body=None):
     request = urllib.request.Request('http://localhost:8098/api'+path,
         data=json.dumps(body).encode() if body is not None else None,
-        method=method, headers={'Cookie':'hwencoderx='+os.environ['HWENCODERX_TOKEN'], 'Content-Type':'application/json'})
-    with urllib.request.urlopen(request, timeout=120) as response:
+        method=method, headers={'Content-Type':'application/json'})
+    with client.open(request, timeout=120) as response:
         return json.load(response)
 
 def checksum(path):
@@ -29,6 +32,7 @@ def audio_hash(path):
     return media.run([media.FFMPEG,'-v','error','-i',str(path),'-map','0:a','-c','copy','-f','streamhash','-hash','sha256','-'],timeout=180)
 
 def main():
+    api("/login", "POST", {"name": "admin", "password": os.environ["HWENCODERX_ADMIN_PASSWORD"]})
     result={'status':'preparing','jobs':[]}
     def save():
         REPORT.write_text(json.dumps(result,indent=2,ensure_ascii=False))

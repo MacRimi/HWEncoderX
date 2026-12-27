@@ -1,5 +1,4 @@
 import json
-import hmac
 import time
 import os
 from contextlib import asynccontextmanager
@@ -14,15 +13,20 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Literal, Optional
 from .engine import Engine, metadata_output_mode
+from .auth import AdminStore
+from .session import COOKIE, LIFETIME, LoginLimiter, SessionStore
 from . import media, metadata, hardware, policy, quality, library, catalog, tracks, perceptual, providers, telegram
 
 ROOT = Path(__file__).parent
-TOKEN = os.getenv('HWENCODERX_TOKEN', '')
 
 
 @asynccontextmanager
 async def lifespan(app):
-    app.state.engine = Engine(os.getenv('DATA_DIR', '.data'), os.getenv('INPUT_DIR', '/input'), os.getenv('OUTPUT_DIR', '/output'))
+    data = Path(os.getenv('DATA_DIR', '.data'))
+    app.state.admins = AdminStore(data / 'admins.json', os.getenv('HWENCODERX_ADMIN_PASSWORD', ''))
+    app.state.sessions = SessionStore()
+    app.state.limiter = LoginLimiter()
+    app.state.engine = Engine(data, os.getenv('INPUT_DIR', '/input'), os.getenv('OUTPUT_DIR', '/output'))
     saved = app.state.engine.providers
     if saved.get('tmdb_key'):
         os.environ.pop('TMDB_ACCESS_TOKEN', None)
@@ -37,6 +41,8 @@ app = FastAPI(title='HWEncoderX', version='4.0.0', lifespan=lifespan, docs_url=N
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request, exc):
+    if request.url.path == '/api/login' or request.url.path.startswith('/api/admins'):
+        return JSONResponse({'detail': 'Revisa el usuario y la contraseña.'}, status_code=422)
     if request.url.path.startswith('/api/providers/'):
         return JSONResponse({'detail': 'Revisa los datos del proveedor y el formato de la clave.'}, status_code=422)
     return await request_validation_exception_handler(request, exc)
@@ -49,12 +55,11 @@ async def access(request: Request, call_next):
             origin = request.headers.get('origin')
             if origin and urlsplit(origin).netloc != request.headers.get('host'):
                 return JSONResponse({'detail': 'Origen no autorizado'}, status_code=403)
-        if request.url.path != '/api/login' and TOKEN:
-            supplied = request.cookies.get('hwencoderx', '')
-            if not hmac.compare_digest(supplied, TOKEN):
-                return JSONResponse({'detail': 'Inicia sesión con la clave del servidor'}, status_code=401)
-        if not TOKEN and request.client and request.client.host not in ('127.0.0.1', '::1', 'testclient'):
-            return JSONResponse({'detail': 'Configura HWENCODERX_TOKEN para acceso por red'}, status_code=403)
+        if request.url.path != '/api/login':
+            request.state.user = request.app.state.sessions.user(request.cookies.get(COOKIE))
+            if not request.state.user:
+                return JSONResponse({'detail': 'Inicia sesión para continuar.'}, status_code=401,
+                                    headers={'Cache-Control': 'no-store'})
     response = await call_next(request)
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'same-origin'
@@ -70,18 +75,72 @@ def catalogue_language(request):
     return catalog.locale(getattr(request, 'headers', {}).get('X-HWEncoderX-Language'))
 
 
-class Login(BaseModel):
-    token: str = Field(max_length=512)
+class Password(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+
+
+class Login(Password):
+    name: str = Field(min_length=1, max_length=32)
 
 
 @app.post('/api/login')
 def login(value: Login, request: Request):
-    if TOKEN and not hmac.compare_digest(value.token, TOKEN):
-        raise HTTPException(401, 'Clave incorrecta')
-    response = JSONResponse({'ok': True})
-    if TOKEN:
-        response.set_cookie('hwencoderx', TOKEN, httponly=True, samesite='strict', secure=request.url.scheme == 'https')
+    server = request.app.state
+    address = request.client.host if request.client else 'unknown'
+    with server.admins.lock:
+        retry = server.limiter.retry_after(address)
+        if retry:
+            raise HTTPException(429, 'Demasiados intentos. Espera antes de volver a probar.',
+                                headers={'Retry-After': str(retry)})
+        if not server.admins.verify(value.name, value.password):
+            server.limiter.failed(address)
+            raise HTTPException(401, 'Usuario o contraseña incorrectos.')
+        server.limiter.succeeded(address)
+        server.sessions.end(request.cookies.get(COOKIE))
+        token = server.sessions.create(value.name)
+    response = JSONResponse({'user': value.name})
+    response.set_cookie(COOKIE, token, max_age=LIFETIME, httponly=True, samesite='strict',
+                        secure=request.url.scheme == 'https')
+    response.delete_cookie('hwencoderx')
     return response
+
+
+@app.post('/api/logout')
+def logout(request: Request):
+    request.app.state.sessions.end(request.cookies.get(COOKIE))
+    response = JSONResponse({'signed_out': True})
+    response.delete_cookie(COOKIE)
+    return response
+
+
+@app.post('/api/admins')
+def add_admin(value: Login, request: Request):
+    server = request.app.state
+    with server.admins.lock:
+        server.admins.add(value.name, value.password)
+        return {'admins': server.admins.names()}
+
+
+@app.post('/api/admins/{name}/password')
+def change_password(name: str, value: Password, request: Request):
+    server = request.app.state
+    with server.admins.lock:
+        server.admins.change_password(name, value.password)
+        server.sessions.end_user(name)
+    if name == request.state.user:
+        return logout(request)
+    return {'signed_out': False}
+
+
+@app.delete('/api/admins/{name}')
+def remove_admin(name: str, request: Request):
+    if name == request.state.user:
+        raise ValueError('No puedes eliminar tu propia cuenta.')
+    server = request.app.state
+    with server.admins.lock:
+        server.admins.delete(name)
+        server.sessions.end_user(name)
+        return {'admins': server.admins.names()}
 
 
 class Settings(BaseModel):
@@ -244,7 +303,8 @@ async def value_error(request, exc):
 @app.get('/api/state')
 def state(request: Request):
     e = request.app.state.engine
-    return {'settings': e.settings, 'routing': e.routing, 'perceptual_available': perceptual.available(), 'calibration':e.calibration_snapshot(), 'gpu': {**e.gpu, 'hardware': hardware.snapshot(), 'device': media.DEVICE, 'processes': hardware.sample_processes(e.process_snapshot())}, 'jobs': e.jobs(), 'job_counts': e.job_counts(), 'ai_configured': metadata.configured(e.providers),
+    return {'user': request.state.user, 'admins': request.app.state.admins.names(),
+            'settings': e.settings, 'routing': e.routing, 'perceptual_available': perceptual.available(), 'calibration':e.calibration_snapshot(), 'gpu': {**e.gpu, 'hardware': hardware.snapshot(), 'device': media.DEVICE, 'processes': hardware.sample_processes(e.process_snapshot())}, 'jobs': e.jobs(), 'job_counts': e.job_counts(), 'ai_configured': metadata.configured(e.providers),
             'scan': e.scan_status, 'performance': {'live': e.performance_snapshot(), 'system': hardware.system_snapshot(), 'sampled_at': time.time()},
             'ai': {key: metadata.configuration(e.providers)[key] for key in ('model', 'base')},
             'telegram': telegram.status(e), 'catalog_configured': catalog.configured(), 'library_summary': library.summary(library.entries(e)),

@@ -3,7 +3,7 @@ http=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiej
 def api(path,method='GET',value=None):
     request=urllib.request.Request('http://127.0.0.1:8098/api'+path,method=method,data=json.dumps(value).encode() if value is not None else None,headers={'Content-Type':'application/json'})
     return json.load(http.open(request,timeout=60))
-api('/login','POST',{'token':os.environ['HWENCODERX_TOKEN']})
+api('/login','POST',{'name':'admin','password':os.environ['HWENCODERX_ADMIN_PASSWORD']})
 state=api('/state')
 old=next(j for j in state['jobs'] if j['source']=='dolby-glass-profile5.mp4')
 api('/jobs/'+old['id']+'/retry','POST')

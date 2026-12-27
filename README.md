@@ -14,10 +14,11 @@
 <p align="center">
   <a href="https://macrimi.github.io/HWEncoderX/">Documentation</a> ·
   <a href="https://hub.docker.com/r/macrimi/hwencoderx">Docker Hub</a> ·
+  <a href="https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx">GHCR</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#upgrade-to-hwencoderx-40">Upgrade from v3</a> ·
   <a href="TECHNICAL.md">Technical reference</a> ·
-  <a href="docs/validacion-perfiles-gpu.md">GPU benchmarks</a>
+  <a href="docs/validacion-perfiles-gpu.en.md">GPU benchmarks</a>
 </p>
 
 HWEncoderX runs on Docker or as a native LXC with ProxMenux OCI manager Apps. Pick a video or an unencrypted Blu-ray or UHD ISO from a mounted input folder, compare a sample and start a job from your browser. The server verifies each result and writes it to a separate output folder. Your originals stay in place.
@@ -42,7 +43,14 @@ The interface supports English, Spanish, German, French, Italian, Portuguese, Sl
 
 ## Quick start
 
-Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenux OCI manager Apps](#proxmenux-oci-manager-apps). The Docker Hub tags `macrimi/hwencoderx:latest` and `macrimi/hwencoderx:4.0` both point to HWEncoderX 4.0 for Linux amd64. The examples use `:4.0` to keep installations on this version. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI on the available hardware. Each physical GPU can run one video job at a time.
+Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenux OCI manager Apps](#proxmenux-oci-manager-apps). Both registries publish the same Linux amd64 image with the tags `4.0` and `latest`. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI on the available hardware. Each physical GPU can run one video job at a time.
+
+| Registry | Image |
+| --- | --- |
+| Docker Hub | `macrimi/hwencoderx:4.0` |
+| GitHub Container Registry | `ghcr.io/macrimi/hwencoderx:4.0` |
+
+The commands below use Docker Hub. To use GHCR, substitute its image reference in `HWENCODERX_IMAGE`, the `docker run` command or the ProxMenux Compose definition.
 
 For Docker, use a Linux host with a supported GPU and its driver. For `docker run`, start in a new directory. For Compose, first clone the project to get [compose.yaml](compose.yaml) and [compose.nvidia.yaml](compose.nvidia.yaml).
 
@@ -51,15 +59,15 @@ git clone https://github.com/MacRimi/HWEncoderX.git
 cd HWEncoderX
 ```
 
-For either Docker method, prepare the folders and generate a token once.
+For either Docker method, prepare the folders and set the initial administrator password once.
 
 ```sh
 mkdir -p data/input data/output data/config
 sudo chown 10001:10001 data/output data/config
-(umask 077; set -C; printf 'HWENCODERX_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env)
+(umask 077; set -C; printf 'HWENCODERX_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env)
 ```
 
-The token in `.env` is your sign-in key. If you already have this file, skip the token generation line. The examples publish port 8098 on localhost. To connect from another computer, use the server’s LAN address in place of `127.0.0.1`. For access outside the LAN, use HTTPS through a reverse proxy.
+Sign in as `admin` with the password in `.env`. If the file already exists, add `HWENCODERX_ADMIN_PASSWORD` manually for the first start. Use 8–256 characters. The examples publish port 8098 on localhost. To connect from another computer, use the server’s LAN address in place of `127.0.0.1`. For access outside the LAN, use HTTPS through a reverse proxy.
 
 Mount your originals read-only at `/input`, keep `/output` separate and preserve `/config` across upgrades. UID 10001 needs write access to the last two directories. For NAS storage, check the mount before starting and use the actual paths in `INPUT_PATH` and `OUTPUT_PATH` for Compose or in the `--volume` arguments for `docker run`.
 
@@ -125,9 +133,15 @@ docker run -d --pull always --name hwencoderx --restart unless-stopped --init \
 
 ### ProxMenux OCI manager Apps
 
-On Proxmox VE 9.1 or later, [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/) can install the image as a native LXC. Follow the [ProxMenux installation steps](docs/guia-hwencoderx.en.md#proxmenux-oci-manager-apps) to import the custom Compose definition, set your token, mount the folders and assign the GPU.
+On Proxmox VE 9.1 or later, [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/) can install the image as a native LXC. Follow the [ProxMenux installation steps](docs/guia-hwencoderx.en.md#proxmenux-oci-manager-apps) to import the custom Compose definition, set the initial password, mount the folders and assign the GPU.
 
-Open [http://127.0.0.1:8098](http://127.0.0.1:8098) for local Docker access or use the LXC’s IP address on port 8098 for ProxMenux. Sign in with your token and select **GPU acceleration → Check GPU**.
+Open [http://127.0.0.1:8098](http://127.0.0.1:8098) for local Docker access or use the LXC’s IP address on port 8098 for ProxMenux. Sign in as `admin` and select **GPU acceleration → Check GPU**.
+
+### Administrator accounts
+
+In **Settings → Administrators**, select **Change password** next to your username. Enter the new password twice and save. This signs out every session for that account. You can also add other administrators and remove their accounts. Use **Sign out** in the sidebar to end your own session.
+
+The first start creates `/config/admins.json` with password hashes. Keep this file when upgrading. Once it exists, the application ignores the initial password in `.env`. You can remove that entry from the file after setup.
 
 ### Build from source
 
@@ -148,17 +162,17 @@ docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 **From 3.0** — If your old installation uses `:latest`, pause automatic updates until you have prepared the new configuration. To stay on v3, select `macrimi/hwencoderx:3.0` in the old deployment.
 
 1. Save your old Compose file or launch command and record the paths mounted at `/input` and `/output`. Let the current job finish, then stop v3 with `docker compose stop` in its project directory or `docker stop hwencoderx` for the original `docker run` example.
-2. Set up 4.0 in a new directory using [Quick start](#quick-start). Reuse the originals as read-only input. Choose a separate output folder outside the input tree. If v3 used a single folder for both, select a new output folder and exclude existing `_HEVC` copies from input. Create a persistent `/config` mount and generate `HWENCODERX_TOKEN`.
+2. Set up 4.0 in a new directory using [Quick start](#quick-start). Reuse the originals as read-only input. Choose a separate output folder outside the input tree. If v3 used a single folder for both, select a new output folder and exclude existing `_HEVC` copies from input. Create a persistent `/config` mount and set `HWENCODERX_ADMIN_PASSWORD` for the first start.
 3. Use the new Compose files with `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` and the correct GPU settings. For [docker run](#docker-run), choose a different name such as `hwencoderx-v4` if you keep the old container.
 4. Open port 8098, sign in and check the GPU. Recreate your conversion rules in **Conversion profile** and configure Telegram in **Settings**. Test a file before enabling automatic mode.
 
 To roll back, stop 4.0 and restart the original container with `docker compose start` in the old project or `docker start hwencoderx`. Keep the old image and settings until you have verified the new installation.
 
-**From an earlier 4.0 image** — Finish active jobs, stop the service and back up the entire `/config` volume. Preserve the existing token, paths and GPU settings. Repeat the [Compose pull and start commands](#docker-compose) with the same files, recreate the [docker run](#docker-run) container with the same mounts or use **Update** in OCI manager Apps.
+**From an earlier 4.0 image** — Finish active jobs, stop the service and back up the entire `/config` volume. Keep your paths and GPU settings. If you previously signed in with a shared key, replace `HWENCODERX_TOKEN` with `HWENCODERX_ADMIN_PASSWORD` in your deployment and set a new password before starting the new image. Use the updated [Compose files](#docker-compose), recreate the [docker run](#docker-run) container with the same mounts or edit the environment in OCI manager Apps before updating. Sign in as `admin`. If `/config/admins.json` already exists, keep your current accounts.
 
 ## TMDB access
 
-The official Docker Hub image `macrimi/hwencoderx:4.0` includes the shared HWEncoderX application key for TMDB. Everyone can look up films and episodes and download artwork without a personal TMDB account or API key. In **Settings → Catalogue and metadata**, use **Check connection** to verify access. The key field appears only when the server has no configured access.
+Both official images include the shared HWEncoderX application key for TMDB. Everyone can look up films and episodes and download artwork without a personal TMDB account or API key. In **Settings → Catalogue and metadata**, use **Check connection** to verify access. The key field appears only when the server has no configured access.
 
 For a local build from source, enter a TMDB application key in **Settings**. The [technical reference](TECHNICAL.md#catalogue-access) explains how to use a custom credential.
 
@@ -193,7 +207,7 @@ python3 -m venv .venv
 node tests/test_gpu_ui.cjs
 ```
 
-To preview the website, install `requirements-docs.txt` and run `python -m mkdocs serve`. The [Pages workflow](.github/workflows/pages.yml) builds and deploys documentation updates on `main`.
+To preview the website, install `requirements-docs.txt` and run `python -m mkdocs serve`. The [Pages workflow](.github/workflows/pages.yml) publishes the documentation. The [container workflow](.github/workflows/container.yml) builds once and pushes the same image to GHCR and Docker Hub on changes to the runtime on `main`.
 
 ## License and credits
 

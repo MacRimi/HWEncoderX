@@ -14,7 +14,7 @@ def wait_done(ident,timeout=180):
     raise AssertionError('Job timeout')
 def audio(path):
     return subprocess.check_output([os.environ['FFMPEG'],'-v','error','-i',path,'-map','0:a','-c','copy','-f','hash','-'],text=True)
-api('/login','POST',{'token':os.environ['HWENCODERX_TOKEN']})
+api('/login','POST',{'name':'admin','password':os.environ['HWENCODERX_ADMIN_PASSWORD']})
 state=api('/state');original=state['settings']
 assert not any(j['state'] in ('queued','running') for j in state['jobs'])
 print('Engines:',json.dumps(state['gpu']['backends'],ensure_ascii=False),flush=True)

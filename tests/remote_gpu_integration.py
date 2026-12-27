@@ -21,7 +21,7 @@ def audio_hash(path):
     return subprocess.check_output([os.environ['FFMPEG'], '-v', 'error', '-i', path, '-map', '0:a', '-c', 'copy', '-f', 'hash', '-'], text=True).strip()
 
 
-api('/login', 'POST', {'token': os.environ['HWENCODERX_TOKEN']})
+api('/login', 'POST', {'name': 'admin', 'password': os.environ['HWENCODERX_ADMIN_PASSWORD']})
 state = api('/state')
 assert state['gpu']['ready'], state['gpu']
 settings = {**state['settings'], 'automatic': False, 'backend': 'qsv', 'codec': 'hevc'}
