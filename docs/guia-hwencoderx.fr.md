@@ -6,9 +6,11 @@ HWEncoderX traite les vidéos et les images Blu-ray ou UHD ISO dans le dossier d
 
 ## Préparer le serveur
 
-HWEncoderX 4.0 est disponible sous forme d’[image Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) pour Linux amd64. Utilisez Docker Compose ou installez un conteneur LXC natif avec **OCI manager Apps de ProxMenux** sur Proxmox VE 9.1 ou ultérieur.
+HWEncoderX 4.0 est disponible pour Linux amd64 sur [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) et [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Utilisez Docker Compose ou installez un LXC natif avec **OCI manager Apps de ProxMenux** sur Proxmox VE 9.1 ou ultérieur.
 
-Dans les deux cas, il vous faut un GPU compatible et un jeton d’accès à HWEncoderX. Générez le jeton avec `openssl rand -hex 32` et conservez-le pour vous connecter. Si vous utilisez un NAS, vérifiez son montage avant le démarrage.
+Les deux registres publient la même image. Les exemples utilisent `macrimi/hwencoderx:4.0`. Pour GitHub, utilisez `ghcr.io/macrimi/hwencoderx:4.0`. Un GPU compatible est nécessaire. Si vous utilisez un NAS, vérifiez le montage avant le démarrage.
+
+Au premier démarrage, HWEncoderX crée le compte `admin` avec le mot de passe défini dans `HWENCODERX_ADMIN_PASSWORD`. Utilisez 8 à 256 caractères. Vous pouvez générer un mot de passe avec `openssl rand -hex 32`.
 
 | Fonction | Chemin dans le conteneur | Exemple sur l’hôte |
 | --- | --- | --- |
@@ -20,7 +22,7 @@ Le compte de l’application (UID 10001) doit avoir accès au GPU et disposer de
 
 ### Docker Compose
 
-Dans le répertoire du projet, copiez [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) vers `.env`. Définissez `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` et `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pour un accès depuis un autre appareil, attribuez à `BIND_ADDRESS` l’adresse IP locale du serveur.
+Dans le répertoire du projet, copiez [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) vers `.env`. Définissez `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` et `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pour un accès depuis un autre appareil, attribuez à `BIND_ADDRESS` l’adresse IP locale du serveur.
 
 Vérifiez les groupes vidéo et render de l’hôte et les droits sur les dossiers. Pour Intel ou AMD, lancez ces commandes dans le répertoire de [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
@@ -48,14 +50,20 @@ services:
     ports:
       - "8098:8098"
     environment:
-      HWENCODERX_TOKEN: ${HWENCODERX_TOKEN}
+      HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD}
 ```
 
-1. Laissez le chemin de `.env` vide et saisissez votre jeton à la demande de `HWENCODERX_TOKEN`. Choisissez l’**installation avancée**.
+1. Laissez le chemin de `.env` vide et saisissez le mot de passe initial à la demande de `HWENCODERX_ADMIN_PASSWORD`. Choisissez l’**installation avancée**.
 2. Dans les **chemins supplémentaires**, montez les dossiers du nœud dans `/input` et `/output`. Activez la lecture seule pour `/input`. Créez un volume persistant pour `/config`.
 3. Dans les [périphériques](https://proxmenux.com/fr/docs/oci-manager/hardware/), ajoutez le nœud de rendu Intel ou AMD (par exemple `/dev/dri/renderD128`) ou sélectionnez le moteur NVIDIA avec les bibliothèques du pilote de l’hôte. Vérifiez les droits avant de créer le LXC.
 
 Dans le navigateur, ouvrez le port `8098` à l’adresse `BIND_ADDRESS` pour Docker ou à l’adresse IP du LXC pour ProxMenux. Connectez-vous et vérifiez le GPU dans la section d’accélération GPU. Pour un accès extérieur au réseau local, utilisez HTTPS via un proxy inverse.
+
+### Administrateurs
+
+Connectez-vous avec `admin` et le mot de passe initial. Dans **Paramètres → Administrateurs**, choisissez **Modifier le mot de passe** à côté de votre nom, saisissez deux fois le nouveau mot de passe et enregistrez. Toutes les sessions du compte sont fermées. Reconnectez-vous avec le nouveau mot de passe.
+
+Vous pouvez ajouter des administrateurs et supprimer d’autres comptes. Utilisez **Se déconnecter** dans la barre latérale. Les empreintes des mots de passe sont stockées dans `/config/admins.json`. Une fois le fichier créé, vous pouvez retirer le mot de passe initial de `.env`.
 
 ## Passer à HWEncoderX 4.0
 
@@ -65,14 +73,16 @@ Les étiquettes `macrimi/hwencoderx:latest` et `macrimi/hwencoderx:4.0` téléch
 
 1. Si vous utilisez `latest`, suspendez les mises à jour automatiques. Conservez votre fichier Compose ou votre commande de lancement et notez les chemins de `/input` et `/output`. Attendez la fin de la tâche en cours et arrêtez la v3. `docker compose stop` (Compose) · `docker stop hwencoderx` (Docker).
 2. Installez la 4.0 dans un nouveau répertoire en suivant [Préparer le serveur](#préparer-le-serveur). Montez les originaux en lecture seule dans `/input`. Choisissez un dossier de sortie distinct, hors du dossier d’entrée. Si les deux chemins étaient identiques, gardez les copies `_HEVC` hors du dossier d’entrée pour éviter de les traiter à nouveau.
-3. Créez un volume persistant pour `/config` et générez `HWENCODERX_TOKEN`. Avec Compose, utilisez les fichiers de la version 4.0 et définissez `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` dans `.env`. Avec [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), choisissez un autre nom, par exemple `hwencoderx-v4`, pour conserver l’ancien conteneur.
+3. Créez un volume persistant pour `/config` et définissez le mot de passe initial dans `HWENCODERX_ADMIN_PASSWORD`. Avec Compose, utilisez les fichiers de la version 4.0 et définissez `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` dans `.env`. Avec [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), choisissez un autre nom, par exemple `hwencoderx-v4`, pour conserver l’ancien conteneur.
 4. Connectez-vous sur le port `8098` et vérifiez le GPU. Recréez vos règles dans le **profil de conversion** et configurez Telegram dans les **paramètres**. Testez une vidéo avant d’activer le mode automatique.
 
 Pour revenir à la v3, arrêtez la 4.0 et redémarrez l’ancien conteneur avec `docker compose start` dans le projet d’origine ou `docker start hwencoderx` si vous avez utilisé ce nom.
 
 ### Depuis une image 4.0 antérieure
 
-Attendez la fin des tâches, arrêtez le service et sauvegardez `/config`. Conservez le jeton, les chemins et les réglages GPU. Avec Compose, reprenez les commandes de téléchargement et de démarrage de [Préparer le serveur](#préparer-le-serveur) avec les mêmes fichiers. Avec `docker run`, recréez le conteneur avec les mêmes montages. Dans ProxMenux, choisissez la mise à jour dans OCI manager Apps.
+Attendez la fin des tâches, arrêtez le service et sauvegardez `/config`. Conservez les montages et les réglages GPU. Si `/config/admins.json` existe déjà, conservez vos comptes. Si vous utilisiez la clé commune, remplacez `HWENCODERX_TOKEN` par `HWENCODERX_ADMIN_PASSWORD` et choisissez un nouveau mot de passe avant le démarrage.
+
+Utilisez les fichiers Compose à jour et reprenez les commandes de téléchargement et de démarrage de [Préparer le serveur](#préparer-le-serveur). Avec `docker run`, recréez le conteneur avec les mêmes montages. Dans ProxMenux, modifiez l’environnement du LXC avant de mettre à jour l’image.
 
 ## Langues
 
@@ -132,7 +142,7 @@ Les règles actives s'appliquent de haut en bas. La première règle corresponda
 
 Définir la résolution de sortie sous Convert video. Conserver l'original préserve les dimensions de la vidéo. Les limites de résolution respectent le rapport d'aspect. Pour les matériaux entrelacés, vérifier la désentrelacement et tester un clip avant de traiter la série.
 
-### Voies et conteneurs
+### Pistes et conteneurs
 
 MKV prend en charge plus de types d'audio et de sous-titres. Une piste MP4 incompatible peut nécessiter MKV. HWEncoderX copie les pistes sélectionnées dans leurs codecs originaux. Si un filtre supprime chaque piste audio valide, l'application vous demande de revoir la sélection.
 
@@ -164,7 +174,7 @@ Chaque paire donne la perte moyenne et le 95e percentile de perte en points VMAF
 - **Débit moyen maximum.** Définissez une cible vidéo en Mbps.
 - **Taille totale maximale.** Comprend la vidéo, les pistes conservées et le conteneur.
 
-L'application mesure le résultat et enregistre si la cible a été atteinte. Pour les vidéos autonomes, elle peut sauter la conversion si la sortie augmente ou si le mode perceptuel ne peut pas atteindre les deux objectifs.
+Le moteur mesure le résultat et enregistre si l’objectif est atteint. Pour une vidéo indépendante, il écarte le résultat si la taille du fichier ou le débit vidéo augmente. Le mode perceptuel exige aussi un fichier plus petit et la qualité cible sur les échantillons. Les titres ISO suivent les règles de la section suivante.
 
 ### Comparateur
 
@@ -188,16 +198,16 @@ Le système interprète le nom du disque, interroge TMDB, lit les titres à l'é
 Une série identifiée est organisée par spectacle et par saison.
 
 ```text
-Documentales/Series/Los Misterios de Egipto (2008)/
-  Temporada 01/
-    Los Misterios de Egipto (2008) S01E06 - Los Secretos del Valle de los Reyes.mkv
+Series/Serie 01/
+  Saison 01/
+    Serie 01 S01E06.mkv
 ```
 
 Lorsqu'un match est incertain, le titre attend l'identification dans Processed. Ouvrez l'enregistrement et confirmez l'épisode. Les index d'édition sont stockés dans `/config/disc-index/`.
 
 ## Catalogue et métadonnées
 
-L’image officielle sur Docker Hub contient une clé d’application TMDB commune à toutes les installations de HWEncoderX. Vous pouvez rechercher des films et des épisodes et obtenir leurs fiches et affiches sans compte TMDB ni clé personnelle. La clé du projet est publique et peut être extraite de l’image. Si vous avez installé la première image 4.0, mettez-la à jour dans OCI manager Apps ou lancez `docker compose pull` et recréez le conteneur avec Docker Compose. Le serveur interroge TMDB dans la langue choisie et réutilise les images en cache. Dans **Paramètres → Catalogue et métadonnées**, vous voyez l’état de TMDB et **Vérifier la connexion**. Le champ de saisie de la clé apparaît uniquement si le serveur ne dispose pas d’un accès.
+Les images officielles des deux registres incluent la clé d’application TMDB de HWEncoderX. Vous pouvez rechercher des films et des épisodes et obtenir leurs fiches et affiches sans compte TMDB ni clé personnelle. La clé du projet est publique et peut être extraite de l’image. Le serveur interroge TMDB dans la langue choisie et réutilise les images en cache. Dans **Paramètres → Catalogue et métadonnées**, vous voyez l’état de TMDB et **Vérifier la connexion**. Le champ de saisie de la clé apparaît uniquement si le serveur ne dispose pas d’un accès.
 
 - **Automatique · Titre exact et année.** Les correspondances vérifiées permettent l'exportation de l'organisation et des métadonnées.
 - **Revue dans Processed.** Ouvrez le disque, recherchez le titre, vérifiez l'année et spécifiez la saison et l'épisode d'une série. Confirmez le match et choisissez quand exporter ou organiser.
@@ -210,7 +220,7 @@ Les données et les œuvres d'art proviennent de TMDB. HWEncoderX utilise l'API 
 
 ### Assistance par IA
 
-L'IA est optionnelle. Dans Paramètres, configurer un fournisseur HTTPS Chat Achievements, son modèle et sa clé API. Enregistrer les paramètres, vérifier la connexion et activer l'assistance AI.
+L'IA est optionnelle. Dans Paramètres, configurer un fournisseur HTTPS Chat Completions, son modèle et sa clé API. Enregistrer les paramètres, vérifier la connexion et activer l'assistance AI.
 
 AI suggère un titre et une année à partir du nom du fichier. Il aide les recherches manuelles et l'identification ISO lorsque la recherche régulière échoue. TMDB fournit l'enregistrement confirmé. La reconnaissance de texte à l'écran fonctionne localement. La requête AI envoie le nom du fichier.
 

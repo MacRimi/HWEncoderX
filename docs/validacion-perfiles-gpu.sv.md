@@ -1,16 +1,14 @@
 # Validering av GPU-profiler i HWEncoderX
 
-Tester den 22 december och 23, 2026. Avsnitt 9 omfattar den andra HDR-kalibreringen för revidering 27.
-
 Testmiljön omfattade tre GPU:er på två system. Huvudsystemet använde NVIDIA Quadro P1000 med NVENC och Intel Alder Lake-P GT1 (UHD Graphics) med Quick Sync. Det andra systemet använde AMD Rembrandt Radeon 680M med VAAPI.
 
 ## 1. Sammanfattning
 
-Sju fulla 4K 10-bitars HEVC-filmer komprimerades i automatisk · Standardläge. Vi jämförde 36 kombinationer av GPU och läge på klipp från tre UHD-källor och 12 på ett HD AVC-klipp. Resultaten bevarade upplösning, ramhastighet, dynamiskt intervall, ljud och undertexter. Alla sju godkända integritetskontroller, inklusive HDR10 och Dolby Vision 8.1 bevarande i förekommande fall. Sex positioner per film gav 42 mätningar.
+Vi komprimerade om tre 10-bitars 4K-videor i HEVC totalt sju gånger i läget Automatiskt · Standard. Vi jämförde 36 kombinationer av GPU och läge på klipp från tre UHD-källor och 12 på ett HD AVC-klipp. Resultaten bevarade upplösning, ramhastighet, dynamiskt intervall, ljud och undertexter. Alla sju godkända integritetskontroller, inklusive HDR10 och Dolby Vision 8.1 bevarande i förekommande fall. Sex positioner per film gav 42 mätningar.
 
-- SE7EN visade stora besparingar med låga förluster. NVIDIA sparade 65,19% av filstorleken och Intel sparade 69,47%. Båda versionerna såg identiska ut i den visuella översynen.
-- För La Odisea sparade NVIDIA 47,17% och Intel sparade 41,69%. Intel hade en lägre maximal medelförlust över de sex scenerna (6,11 jämfört med 7,76).
-- Identidad var den mest krävande källan. NVIDIA sparade 30,29%, Intel 20,01% och AMD 12,86%. Intel och AMD hade liknande maximala medelförluster på 7,39 och 7,42 poäng. NVIDIA nådde 8,49.
+- Testvideo 1 visade stora besparingar med låga förluster. NVIDIA sparade 65,19% av filstorleken och Intel sparade 69,47%. Båda versionerna såg identiska ut i den visuella översynen.
+- För Testvideo 2 sparade NVIDIA 47,17% och Intel sparade 41,69%. Intel hade en lägre maximal medelförlust över de sex scenerna (6,11 jämfört med 7,76).
+- Testvideo 3 var den mest krävande källan. NVIDIA sparade 30,29%, Intel 20,01% och AMD 12,86%. Intel och AMD hade liknande maximala medelförluster på 7,39 och 7,42 poäng. NVIDIA nådde 8,49.
 - Standard UHD SDR-profiler gav konsekventa resultat. HDR10 och Dolby Vision kräver en balans mellan besparingar och detaljer, särskilt på NVIDIA i krävande scener.
 - Validering identifierade och korrigerade ett precisionsfel i ljudsynkroniseringskontrollen. De kopierade källdata förblev intakta.
 
@@ -32,11 +30,13 @@ NVIDIA och Intel använde profil 24 för sex fullängdskoder. AMD använde diagn
 
 ### Källor och inställningar
 
-| Källa | Resolution | Dynamiskt sortiment | Container varaktighet | Ursprunglig video bitrate | Audio och subtitle tracks | Begärt klipp |
-| --- | --- | --- | ---: | ---: | ---: | --- |
-| SE7EN (1995) | 3840 × 2160 · 10 bits | SDR | 02:06:50 | 92,13 Mbps | 8 / 3 | 00:31:42, 15 s |
-| La Odisea (2026) | 3840 × 2160 · 10 bits | HDR10 | 02:56:47 | 64,20 Mbps | 5 / 7 | 00:44:11, 15 s |
-| Identidad (2003) | 3840 × 2160 · 10 bits | Dolby Vision 8.1 | 01:30:01 | 87,46 Mbps | 3 / 8 | 00:22:30, 15 s |
+| Källa | Format | Storlek (GiB) | Resolution | Dynamiskt sortiment | Container varaktighet | Ursprunglig video bitrate | Audio och subtitle tracks | Begärt klipp |
+| --- | --- | ---: | --- | --- | ---: | ---: | ---: | --- |
+| Testvideo 1 | MKV · HEVC | 91,57 | 3840 × 2160 · 10 bits | SDR | 02:06:50 | 92,13 Mbps | 8 / 3 | 00:31:42 · 15 s |
+| Testvideo 2 | MKV · HEVC | 91,46 | 3840 × 2160 · 10 bits | HDR10 | 02:56:47 | 64,20 Mbps | 5 / 7 | 00:44:11 · 15 s |
+| Testvideo 3 | MKV · HEVC | 58,43 | 3840 × 2160 · 10 bits | Dolby Vision 8.1 | 01:30:01 | 87,46 Mbps | 3 / 8 | 00:22:30 · 15 s |
+| Testvideo 4 | MKV · AVC | 3,59 | 1920 × 1080 · 8 bits | SDR | 01:04:03 | 7,82 Mbps | 2 / 3 | 00:22:31 · 15 s |
+| Testvideo 5 | MKV · AVC | 3,40 | 1920 × 960 · 8 bits | SDR | 00:47:50 | 8,89 Mbps | 2 / 3 | 00:11:57 · 15 s |
 
 Helängdskällorna är högbitrerade kandidater för UHD HEVC-rekomprimering. Alla tester behöll MKV, originalupplösning, 10-bitars djup och varje spår. Bildfilter, skalning, komprimeringsgränser och perceptuellt läge var inaktiverade. Varje kodare använde samma video-bara klipp. Keyframe-justering gav 372, 384 och 408 ramar, varaktigt 15.515, 16.058 och 17.141 sekunder.
 
@@ -54,37 +54,37 @@ HWEncoderX använder interna kvalitetsmål. Standard UHD SDR-referensen är 4,5 
 
 ### Storlek och bitrate
 
-| Filmfilmen | GPU | Standardinställning | Original (GiB) | Utgång (GiB) | Totala besparingar | Videobesparingar | Ursprunglig → utgångsvideo (Mbps) |
+| Video | GPU | Standardinställning | Original (GiB) | Utgång (GiB) | Totala besparingar | Videobesparingar | Ursprunglig → utgångsvideo (Mbps) |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| SE7EN | NVIDIA P1000 | CQ 23 | 91,57 | 31,88 | 65,19 % | 73,21 % | 92,13 → 24,68 |
-| SE7EN | Intel QSV | VBR 20,27 Mbps | 91,57 | 27,95 | 69,47 % | 78,02 % | 92,13 → 20,25 |
-| La Odisea | NVIDIA P1000 | CQ 22 | 91,46 | 48,31 | 47,17 % | 55,75 % | 64,20 → 28,41 |
-| La Odisea | Intel QSV | VBR 32,74 Mbps | 91,46 | 53,33 | 41,69 % | 49,26 % | 64,20 → 32,57 |
-| Identidad | NVIDIA P1000 | CQ 20 | 58,43 | 40,73 | 30,29 % | 32,18 % | 87,46 → 59,31 |
-| Identidad | Intel QSV | VBR 69,97 Mbps | 58,43 | 46,74 | 20,01 % | 21,27 % | 87,46 → 68,86 |
-| Identidad | AMD 680M | VBR 76,96 Mbps | 58,43 | 50,92 | 12,86 % | 13,67 % | 87,46 → 75,50 |
+| Testvideo 1 | NVIDIA P1000 | CQ 23 | 91,57 | 31,88 | 65,19 % | 73,21 % | 92,13 → 24,68 |
+| Testvideo 1 | Intel QSV | VBR 20,27 Mbps | 91,57 | 27,95 | 69,47 % | 78,02 % | 92,13 → 20,25 |
+| Testvideo 2 | NVIDIA P1000 | CQ 22 | 91,46 | 48,31 | 47,17 % | 55,75 % | 64,20 → 28,41 |
+| Testvideo 2 | Intel QSV | VBR 32,74 Mbps | 91,46 | 53,33 | 41,69 % | 49,26 % | 64,20 → 32,57 |
+| Testvideo 3 | NVIDIA P1000 | CQ 20 | 58,43 | 40,73 | 30,29 % | 32,18 % | 87,46 → 59,31 |
+| Testvideo 3 | Intel QSV | VBR 69,97 Mbps | 58,43 | 46,74 | 20,01 % | 21,27 % | 87,46 → 68,86 |
+| Testvideo 3 | AMD 680M | VBR 76,96 Mbps | 58,43 | 50,92 | 12,86 % | 13,67 % | 87,46 → 75,50 |
 
 One GiB equals 2³⁰ bytes and Mbps means 10⁶ bits per second. Totala besparingar inkluderar ljud, undertexter och container overhead.
 
 ### Kvalitet, integritet och prestanda
 
-| Filmfilmen | GPU | Medel över 6 scener | Värsta mening | Sämsta P95 | Scener | Spår (audio / undertexter) | HDR verifierad | Totaltid (min) | Kodningshastighet |
+| Video | GPU | Medel över 6 scener | Värsta mening | Sämsta P95 | Scener | Spår (audio / undertexter) | HDR verifierad | Totaltid (min) | Kodningshastighet |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: |
-| SE7EN | NVIDIA P1000 | 2,46 | 2,81 | 2,98 | 6/6 | 8 / 3 · intakt | SDR | 64,8 | 2,52× |
-| SE7EN | Intel QSV | 2,52 | 2,85 | 3,64 | 6/6 | 8 / 3 · intakt | SDR | 93,3 | 1,63× |
-| La Odisea | NVIDIA P1000 | 4,98 | 7,76 | 9,00 | 6/6 | 5 / 7 · intakt | Ja · HDR10 | 142,2 | 2,25× |
-| La Odisea | Intel QSV | 3,66 | 6,11 | 8,53 | 6/6 | 5 / 7 · intakt | Ja · HDR10 | 260,8 | 1,14× |
-| Identidad | NVIDIA P1000 | 6,50 | 8,49 | 8,76 | 6/6 | 3 / 8 · intakt | Dolby Vision | 200,8 | 2,08× |
-| Identidad | Intel QSV | 5,25 | 7,39 | 9,28 | 6/6 | 3 / 8 · intakt | Dolby Vision | 181,5 | 1,22× |
-| Identidad | AMD 680M | 5,73 | 7,42 | 7,73 | 6/6 | 3 / 8 · intakt | Dolby Vision | 67,2 | 2,29× |
+| Testvideo 1 | NVIDIA P1000 | 2,46 | 2,81 | 2,98 | 6/6 | 8 / 3 · intakt | SDR | 64,8 | 2,52× |
+| Testvideo 1 | Intel QSV | 2,52 | 2,85 | 3,64 | 6/6 | 8 / 3 · intakt | SDR | 93,3 | 1,63× |
+| Testvideo 2 | NVIDIA P1000 | 4,98 | 7,76 | 9,00 | 6/6 | 5 / 7 · intakt | Ja · HDR10 | 142,2 | 2,25× |
+| Testvideo 2 | Intel QSV | 3,66 | 6,11 | 8,53 | 6/6 | 5 / 7 · intakt | Ja · HDR10 | 260,8 | 1,14× |
+| Testvideo 3 | NVIDIA P1000 | 6,50 | 8,49 | 8,76 | 6/6 | 3 / 8 · intakt | Dolby Vision | 200,8 | 2,08× |
+| Testvideo 3 | Intel QSV | 5,25 | 7,39 | 9,28 | 6/6 | 3 / 8 · intakt | Dolby Vision | 181,5 | 1,22× |
+| Testvideo 3 | AMD 680M | 5,73 | 7,42 | 7,73 | 6/6 | 3 / 8 · intakt | Dolby Vision | 67,2 | 2,29× |
 
-Kötider inkluderar initial analys, kodning, HDR-restaurering och verifiering. Speed kommer från den slutliga kodningsstatusen. NVIDIA och Intel-tider inkluderar NAS I/O och samtidigt GPU-arbete. AMD använde lokal disk. Den första överföringen av Identidad till AMD tog 89 minuter över en 100 Mbps-länk. Överföringar och ytterligare återställningskontroller var tidsbestämda separat. Tabellen mäter arbetsflödet som helhet. Periodiska loggar använder olika klockor på varje system. Den totala kötiden och rapporterade kodningshastigheten är de mest tillförlitliga åtgärderna.
+Kötider inkluderar initial analys, kodning, HDR-restaurering och verifiering. Speed kommer från den slutliga kodningsstatusen. NVIDIA och Intel-tider inkluderar NAS I/O och samtidigt GPU-arbete. AMD använde lokal disk. Den första överföringen av Testvideo 3 till AMD tog 89 minuter över en 100 Mbps-länk. Överföringar och ytterligare återställningskontroller var tidsbestämda separat. Tabellen mäter arbetsflödet som helhet. Periodiska loggar använder olika klockor på varje system. Den totala kötiden och rapporterade kodningshastigheten är de mest tillförlitliga åtgärderna.
 
 ### Förlust av scenen för varje film
 
 Varje cell visar genomsnittlig förlust / P95 för samma videopositioner.
 
-#### SE7EN
+#### Testvideo 1
 
 | Position | Tid (s) | NVIDIA P1000 | Intel QSV |
 | --- | ---: | ---: | ---: |
@@ -95,7 +95,7 @@ Varje cell visar genomsnittlig förlust / P95 för samma videopositioner.
 | 70 % | 5326,905 | 2,38 / 2,49 | 2,33 / 2,96 |
 | 85 % | 6468,379 | 2,81 / 2,92 | 2,85 / 3,64 |
 
-#### La Odisea
+#### Testvideo 2
 
 | Position | Tid (s) | NVIDIA P1000 | Intel QSV |
 | --- | ---: | ---: | ---: |
@@ -106,7 +106,7 @@ Varje cell visar genomsnittlig förlust / P95 för samma videopositioner.
 | 70 % | 7424,876 | 7,76 / 9,00 | 6,11 / 6,75 |
 | 85 % | 9015,924 | 5,23 / 5,60 | 3,97 / 4,79 |
 
-#### Identidad
+#### Testvideo 3
 
 | Position | Tid (s) | NVIDIA P1000 | Intel QSV | AMD 680M |
 | --- | ---: | ---: | ---: | ---: |
@@ -121,7 +121,7 @@ Varje cell visar genomsnittlig förlust / P95 för samma videopositioner.
 
 CQ (NVIDIA), ICQ (Intel) och QP (AMD) är kodare-specifika skalor. VBR är målvariabeln bitrate i Mbps beräknad från full källkod video bitrate. Sparar här gäller för videoklipp. De senaste anpassade mätningarna för varje inställning inkluderar tester före den slutliga profilrevideringen. NVIDIA Dolby Vision resultat för CQ 18/20/22 grupperas av testade värde, motsvarande kvalitet, standard och komprimering i revidering 24.
 
-### SE7EN · 4K SDR
+### Testvideo 1 · 4K SDR
 
 | GPU | Mode | Testad inställning | Videobesparingar | Maximal medelförlust | P95 | Perceptuellt mål |
 | --- | --- | --- | ---: | ---: | ---: | --- |
@@ -138,7 +138,7 @@ CQ (NVIDIA), ICQ (Intel) och QP (AMD) är kodare-specifika skalor. VBR är målv
 | AMD VAAPI | Kompression | QP 22 | 90,57 % | 4,39 | 4,64 | — |
 | AMD VAAPI | Perceptuell | QP 25 | 94,01 % | 5,67 | 6,01 | Met |
 
-### La Odisea · 4K HDR10
+### Testvideo 2 · 4K HDR10
 
 | GPU | Mode | Testad inställning | Videobesparingar | Maximal medelförlust | P95 | Perceptuellt mål |
 | --- | --- | --- | ---: | ---: | ---: | --- |
@@ -155,7 +155,7 @@ CQ (NVIDIA), ICQ (Intel) och QP (AMD) är kodare-specifika skalor. VBR är målv
 | AMD VAAPI | Kompression | QP 18 | 72,19 % | 5,74 | 9,68 | — |
 | AMD VAAPI | Perceptuell | QP 19 | 74,81 % | 6,49 | 9,99 | Met |
 
-### Identidad · 4K DV 8.1
+### Testvideo 3 · 4K DV 8.1
 
 | GPU | Mode | Testad inställning | Videobesparingar | Maximal medelförlust | P95 | Perceptuellt mål |
 | --- | --- | --- | ---: | ---: | ---: | --- |
@@ -174,9 +174,9 @@ CQ (NVIDIA), ICQ (Intel) och QP (AMD) är kodare-specifika skalor. VBR är målv
 
 ### Tolka kalibreringen
 
-- SE7EN visar stort utrymme för besparingar. De tre lägena följer den förväntade ordern för sparande och förlust. För NVENC och QSV är fullängdsstandard videobesparingar nära klippresultaten. Alla tre kodare nådde det perceptuella målet på provet med besparingar över 93%. Provbesparingar kan skilja sig från fullängdsresultat.
-- För La Odisea uppfyller alla tre standardprofiler det perceptuella målet på klippet. Den mest krävande scenen i fullängdsanalysen förändrar resultatet på NVIDIA. De 36 försöken stöder separata profiler av GPU och signal för SDR och HDR.
-- I Identidad sparade NVENC CQ 18 endast 1,75% av videon i provet. CQ 20 sparade 29,19% med högre förlust. QSV med ICQ 3 producerade en fil 90,28% större i det första testet, medan ICQ 6 ökade den med 25,27%. Tidigare QSV perceptuellt läge valde ICQ 8 med besparingar på 0,21% och maximal förlust på 7,18. Revideringen 24 VBR-sökningen uppnådde 26,06% med 7,07 poäng och P95 av 9,69. Detta stöder adaptiv Quick Sync VBR för hög densitet UHD.
+- Testvideo 1 visar stort utrymme för besparingar. De tre lägena följer den förväntade ordern för sparande och förlust. För NVENC och QSV är fullängdsstandard videobesparingar nära klippresultaten. Alla tre kodare nådde det perceptuella målet på provet med besparingar över 93%. Provbesparingar kan skilja sig från fullängdsresultat.
+- För Testvideo 2 uppfyller alla tre standardprofiler det perceptuella målet på klippet. Den mest krävande scenen i fullängdsanalysen förändrar resultatet på NVIDIA. De 36 försöken stöder separata profiler av GPU och signal för SDR och HDR.
+- I Testvideo 3 sparade NVENC CQ 18 endast 1,75% av videon i provet. CQ 20 sparade 29,19% med högre förlust. QSV med ICQ 3 producerade en fil 90,28% större i det första testet, medan ICQ 6 ökade den med 25,27%. Tidigare QSV perceptuellt läge valde ICQ 8 med besparingar på 0,21% och maximal förlust på 7,18. Revideringen 24 VBR-sökningen uppnådde 26,06% med 7,07 poäng och P95 av 9,69. Detta stöder adaptiv Quick Sync VBR för hög densitet UHD.
 - På Radeon arbetade QP bättre än att använda Intel bitrates för SDR och HDR10. I Dolby Vision ökade QP 14 storlek med 17,75%. Kalibrerad VBR undvek att ökningen av provet. Perceptuellt läge sparade 10,04% med maximal förlust av 7,40. De nya AMD-inställningarna behåller QP för SDR och HDR10 och använder VBR för tät Dolby Vision när de är tillgängliga.
 
 ### Inställningar för de högbitra källor som testats
@@ -212,17 +212,17 @@ VBR-procenten uttrycker målvideobitratet som en bråkdel av källbitratet. Kode
 | AMD 680M | Kompression | QP 20 | 61,01 % | 9,84 | 10,34 | — |
 | AMD 680M | Perceptuell | QP 17 | 4,64 % | 7,22 | 7,82 | Missade |
 
-Referensen är Yellowstone S05E01, med ett 15-sekunders klipp som begärs kl. 00:22:31. Det faktiska blocket har 432 bilder, varar 18.018 sekunder och innehåller 12.133.049 video byte. Den fullständiga källkod video bitrate är 7,82 Mbps. Denna tidigare komprimerade HD-källa erbjuder olika besparingar från UHD-rekomprimering.
+Referensen är Testvideo 4, med ett 15-sekunders klipp som begärs kl. 00:22:31. Det faktiska blocket har 432 bilder, varar 18.018 sekunder och innehåller 12.133.049 video byte. Den fullständiga källkod video bitrate är 7,82 Mbps. Denna tidigare komprimerade HD-källa erbjuder olika besparingar från UHD-rekomprimering.
 
-Den slutliga isolerade kontrollen av de tre förinställningarna och perceptuella läget på P1000 och Intel använde revision 24 och samma referens som AMD. Standard CQ 26, ICQ 14 och QP 18 sparade 23,29%, 48,76% och 51,72%, med maximala förluster på 8,27, 9,27 och 8,97. I detta utmanande klipp mötte ingen både HD perceptuellt mål (3,5/7) och sparmålet. De perceptuella raderna visar den tillgängliga testkandidaten och det missade målet. I Yellowstone S05E12, ICQ 14 sparade 30,69% med en förlust av 3,21 och P95 av 4,30, uppfyller målet. Håll separata inställningar för AVC-omvandling och UHD-rekomprimering.
+Den slutliga isolerade kontrollen av de tre förinställningarna och perceptuella läget på P1000 och Intel använde revision 24 och samma referens som AMD. Standard CQ 26, ICQ 14 och QP 18 sparade 23,29%, 48,76% och 51,72%, med maximala förluster på 8,27, 9,27 och 8,97. I detta utmanande klipp mötte ingen både HD perceptuellt mål (3,5/7) och sparmålet. De perceptuella raderna visar den tillgängliga testkandidaten och det missade målet. I Testvideo 5, ICQ 14 sparade 30,69% med en förlust av 3,21 och P95 av 4,30, uppfyller målet. Håll separata inställningar för AVC-omvandling och UHD-rekomprimering.
 
 De ursprungliga Prioritize kvalitetstesterna med CQ 19 och ICQ 7 ökade storleken med 94,52% och 54,39%. De reviderade standarderna undviker dessa inställningar för denna klass. På Radeon flyttade Prioritize komprimering från QP 22 (68,14% besparingar, 11,00 förlust) till QP 20 (61,01% besparingar, 9,84 förlust) efter testning av mellanliggande värden.
 
 ## 6. HDR-ljudverifiering fixar
 
-Under kontroll av La Odisea och Identidad orsakade flytande punkt subtraktion några kompressioner att misslyckas. MKVToolNix kan flytta vissa DTS paket tidsstämplar med upp till 3 ms. Över en lång film kan en exakt 3 ms skillnad representeras som 3.000000000156 ms, felaktigt utlösande > 0,003 tillstånd.
+Under kontroll av Testvideo 2 och Testvideo 3 orsakade flytande punkt subtraktion några kompressioner att misslyckas. MKVToolNix kan flytta vissa DTS paket tidsstämplar med upp till 3 ms. Över en lång film kan en exakt 3 ms skillnad representeras som 3.000000000156 ms, felaktigt utlösande > 0,003 tillstånd.
 
-Den kompletta NVIDIA-kontrollen för La Odisea täckte fem ljud- och sju underavdelningsspår. Det identifierade 486 falska avslag i DTS-paket, med maximala skillnader på exakt 3 000 μs, identiska räkningar och matchande hascher på varje spår. Identidad på AMD visade åtta falska DTS-avslag med samma exakta skillnad. Intel-resultaten för La Odisea och Identidad återhämtades genom att upprepa full kontroll.
+Den kompletta NVIDIA-kontrollen för Testvideo 2 täckte fem ljud- och sju underavdelningsspår. Det identifierade 486 falska avslag i DTS-paket, med maximala skillnader på exakt 3 000 μs, identiska räkningar och matchande hascher på varje spår. Testvideo 3 på AMD visade åtta falska DTS-avslag med samma exakta skillnad. Intel-resultaten för Testvideo 2 och Testvideo 3 återhämtades genom att upprepa full kontroll.
 
 Den nya `hdr.timeline_matches` funktionen jämför integer mikrosekund tidsstämplar på ffprobe precision. Den behåller 3 ms tolerans för HDR-restaurering och 2 ms där den tidigare är tillämplig. Kopiera verifiering, HDR-rekomprimering och prover använder den. Ett regressionstest täcker den exakta gränsen och värdena bortom den. Hash, paketräkning och HDR metadatakontroller är fortfarande aktiva. Återställda filer publicerades först efter att ha verifierat alla spår, metadata och timing.
 
@@ -240,11 +240,11 @@ Den första fulla AMD-körningen upprepades eftersom den tillfälliga utgången 
 
 | Källa / GPU | Fullängdsobservation | Föreslagna test |
 | --- | --- | --- |
-| La Odisea · NVENC | 47,17% besparingar, sämst betyder 7,76 / P95 9,00. Medelvärdet överstiger Standard HDR-referensen på 6/9. | Jämför CQ 21 och 20 till CQ 22 på 7424.876 s (70%) och en annan utmanande scen. Håll inställningen som minskar förlusten samtidigt som du bibehåller tillräckliga besparingar. |
-| La Odisea · QSV | 41.69 h., 6.11/8.53. är mycket nära standardreferens HDR. | Börja med VBR 51% och testa 53-55% för att återställa 0,11 poängmarginalen i scenen på 70%. |
-| Identidad · NVENC | 30,29% besparingar, 8,49 / 8,76. Den största Dolby Vision-minskningen och den högsta genomsnittliga förlusten av de tre kodarna. | Test CQ 19 mot 20 på 540.165 s (10%). Den tidigare perceptuella rättegången valde CQ 19 och träffade 7.5/11 med lägre besparingar. |
-| Identidad · QSV | 20.01, 7.39 / 9.28. Det uppfyller de specifika objektiva 4K som används, med minskad marginal. | Jämför VBR 88% till 80% och, om det behövs, 91%. Behåll inställningsmötet det valda trohetsmålet. |
-| Identidad · Radeon | 12,86% besparingar, 7,42 / 7,73. Metadata och spår bevaras. höja bitratet från 88% till 96% förbättrar knappt provet. | Mantener 88 % como referencia de equilibrio y revisar el perceptual por escena. Probar la zona intermedia y verificar si el aumento de bitrate mejora realmente el detalle. |
+| Testvideo 2 · NVENC | 47,17% besparingar, sämst betyder 7,76 / P95 9,00. Medelvärdet överstiger Standard HDR-referensen på 6/9. | Jämför CQ 21 och 20 till CQ 22 på 7424.876 s (70%) och en annan utmanande scen. Håll inställningen som minskar förlusten samtidigt som du bibehåller tillräckliga besparingar. |
+| Testvideo 2 · QSV | 41.69 h., 6.11/8.53. är mycket nära standardreferens HDR. | Börja med VBR 51% och testa 53-55% för att återställa 0,11 poängmarginalen i scenen på 70%. |
+| Testvideo 3 · NVENC | 30,29% besparingar, 8,49 / 8,76. Den största Dolby Vision-minskningen och den högsta genomsnittliga förlusten av de tre kodarna. | Test CQ 19 mot 20 på 540.165 s (10%). Den tidigare perceptuella rättegången valde CQ 19 och träffade 7.5/11 med lägre besparingar. |
+| Testvideo 3 · QSV | 20.01, 7.39 / 9.28. Det uppfyller de specifika objektiva 4K som används, med minskad marginal. | Jämför VBR 88% till 80% och, om det behövs, 91%. Behåll inställningsmötet det valda trohetsmålet. |
+| Testvideo 3 · Radeon | 12,86% besparingar, 7,42 / 7,73. Metadata och spår bevaras. höja bitratet från 88% till 96% förbättrar knappt provet. | Mantener 88 % como referencia de equilibrio y revisar el perceptual por escena. Probar la zona intermedia y verificar si el aumento de bitrate mejora realmente el detalle. |
 
 Dessa inställningar är kandidater för nästa granskning. Testa dem på krävande scener för att balansera komprimering och kvalitet.
 
@@ -253,7 +253,7 @@ Dessa inställningar är kandidater för nästa granskning. Testa dem på kräva
 - Tre specifika GPU mättes. Ny hårdvara och revideringar kräver egna tester.
 - De tre automatiska lägena och perceptuella läget jämfördes i 36 UHD HEVC-klippstudier och 12 HD AVC-försök. De fullständiga längdtesterna täcker standardläge.
 - Radeon slutförde Dolby Vision källan. SDR och HDR10 resultat är för klipp. Bearbetningstider reflekterar skillnader i I / O och metadata restaurering.
-- HDR baslager mätningar och Dolby Vision metadata kontroller ger objektiva bevis. Subjektiv utvärdering beror på TV och displayläge. SE7EN granskades visuellt.
+- HDR baslager mätningar och Dolby Vision metadata kontroller ger objektiva bevis. Subjektiv utvärdering beror på TV och displayläge. Testvideo 1 granskades visuellt.
 - Spar beror på källbitrat, innehåll, spannmål, rörelse, dynamiskt intervall och behållna spår. Fullängdsresultat kan skilja sig från prover.
 
 ## 8. Resultatverifiering
@@ -264,7 +264,7 @@ Videor och råa loggar hör till testmiljön. Denna rapport publicerar mätninga
 
 ## 9. Andra HDR10 och Dolby Vision kalibrering · revidering 27
 
-Den 23 december använde 82 giltiga UHD HEVC-rekompressionsstudier två ytterligare klipp från La Odisea (HDR10, 64,20 Mbps) och två från Identidad (Dolby Vision 8.1, 87,46 Mbps). Scenerna var 10% och 70% av La Odisea och 10% och 85% av Identidad, som matchade fullängdstesterna. Varje klipp innehåller 377 till 387 ramar, cirka 16 sekunder. Vi jämförde två fönster med 24 bilder per klipp, vid verifierade ögonblick och fem sekunder senare. Alla 82 utgångar passerade ram, upplösning, djup och HDR metadata kontroller. Vi använde VMAF-metoden och 4K-modellen från avsnitt 2. Kombinerade besparingar använder totala video byte över båda klippen. Medelförlust och P95 visar det värsta av fyra fönster för varje inställning.
+Vid 82 godkända UHD HEVC-omkodningar användes två ytterligare klipp från Testvideo 2 (HDR10, 64,20 Mbps) och två från Testvideo 3 (Dolby Vision 8.1, 87,46 Mbps). Scenerna var 10% och 70% av Testvideo 2 och 10% och 85% av Testvideo 3, som matchade fullängdstesterna. Varje klipp innehåller 377 till 387 ramar, cirka 16 sekunder. Vi jämförde två fönster med 24 bilder per klipp, vid verifierade ögonblick och fem sekunder senare. Alla 82 utgångar passerade ram, upplösning, djup och HDR metadata kontroller. Vi använde VMAF-metoden och 4K-modellen från avsnitt 2. Kombinerade besparingar använder totala video byte över båda klippen. Medelförlust och P95 visar det värsta av fyra fönster för varje inställning.
 
 De sista ramarna för vissa klipp hade oregelbunden kadens vid GOP-gränsen. Fyra första QSV körs med ram omordnande misslyckades eftersom DTS-värden var icke-monotonic. De upprepades med `qsv_no_b_frames`. QSV resultat här använder den provvägen. De tidigare fullängdstesterna använde adaptiv ramreordering. Alla fyra prover använde samma QSV-metod. Nya fullängdstest behövs innan dessa besparingar jämförs med avsnitt 3.
 
@@ -292,7 +292,7 @@ De sista ramarna för vissa klipp hade oregelbunden kadens vid GOP-gränsen. Fyr
 | Dolby Vision | AMD 680M | Kompression | VBR 74 % → VBR 80 % | 27,72 → 21,46 % | 11,30 → 10,78 | 13,27 → 13,34 |
 
 - HDR10 Standard. NVIDIA CQ 19, Intel VBR 60% och AMD QP 10 uppfyller 6/9 referensen över alla fyra fönster, med besparingar på cirka 31%, 43% och 38%. Intel på 58% nådde också 5,98 poäng. Inställningen på 60% ger en liten trohetsmarginal. AMD behöver en större minskning av QP än vad som ursprungligen föreslås. Komprimering använder QP 11 eftersom QP 12 något överstiger den genomsnittliga förlustreferensen på 7,5.
-- Dolby Vision. De nya värdena minskar mätt förlust samtidigt som positiva besparingar på båda klippen hålls. I det andra fönstret på 85% av Identidad överstiger även de högsta trohetslägena standarden genomsnittlig förlustreferens på 6 poäng. Bitrater nära originalet ger minskande avkastning. Per-fil perceptuell analys behåller sina ursprungliga mål och startpunkter. NVIDIA CQ 20 är att föredra att CQ 21 för komprimering i detta fönster. Intel VBR 80% förbättrar P95 över 78%. AMD VBR 90% balanserar kvalitet och besparingar bättre än 92%.
+- Dolby Vision. De nya värdena minskar mätt förlust samtidigt som positiva besparingar på båda klippen hålls. I det andra fönstret på 85% av Testvideo 3 överstiger även de högsta trohetslägena standarden genomsnittlig förlustreferens på 6 poäng. Bitrater nära originalet ger minskande avkastning. Per-fil perceptuell analys behåller sina ursprungliga mål och startpunkter. NVIDIA CQ 20 är att föredra att CQ 21 för komprimering i detta fönster. Intel VBR 80% förbättrar P95 över 78%. AMD VBR 90% balanserar kvalitet och besparingar bättre än 92%.
 - Ändringarna gäller automatisk UHD HEVC HDR-rekomprimering av högdensitetskällor och deras interpoleringspunkter. SDR, AVC-omvandling och perceptuella inställningar behåller separata profiler.
 - Revision 27 är redo för granskning. Dessa mätningar täcker klipp. De fullständiga längdresultaten ovan använder tidigare profiler.
 
@@ -346,59 +346,59 @@ De sista ramarna för vissa klipp hade oregelbunden kadens vid GOP-gränsen. Fyr
 
 Oberoende perceptuell analys använder en 3840 × 2160 uppspelningsduk och VMAF-modellen för det valda avståndet när målet är 4K. Båda signalerna är monterade på samma duk med Lanczos, med barer där aspektkvoten kräver dem. Ursprunglig resolution bevarar de kodade dimensionerna. Full HD och automatiska profilmätningar håller sin tidigare kalibrering.
 
-Tester använde Yellowstone säsong 5 episoder 1 (1920 × 1080) och 12 (1920 × 960), AVC SDR. Vi jämförde 18 GPU HEVC-koder med två anpassade 24-ramfönster per fil, var och en under tre visningsförhållanden. Medelförlust/P95-kriterierna är 3,5/7 för Full HD, 6/9 för 4K på normalt avstånd och 3/6 för nära 4K-visning.
+Testerna använde testvideo 4 och 5 i AVC SDR. Vi jämförde 18 GPU HEVC-koder med två anpassade 24-ramfönster per fil, var och en under tre visningsförhållanden. Medelförlust/P95-kriterierna är 3,5/7 för Full HD, 6/9 för 4K på normalt avstånd och 3/6 för nära 4K-visning.
 
-| Episode | GPU | Fast inställning | Provbesparingar | Full HD-medel/P95 | 4K normalt avståndsmedel/P95 | 4K close mean/P95 |
+| Video | GPU | Fast inställning | Provbesparingar | Full HD-medel/P95 | 4K normalt avståndsmedel/P95 | 4K close mean/P95 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| E01 | NVIDIA P1000 | 24 | -1,61 % | 7,26/7,73 | 9,43/9,76 | 12,49/12,77 |
-| E01 | NVIDIA P1000 | 25 | 12,42 % | 7,81/8,04 | 10,19/10,37 | 13,74/14,19 |
-| E01 | NVIDIA P1000 | 26 | 23,29 % | 8,27/8,91 | 10,80/11,50 | 14,43/15,20 |
-| E01 | Intel QSV | 11 | 8,55 % | 7,53/9,52 | 9,64/12,49 | 12,22/14,89 |
-| E01 | Intel QSV | 13 | 36,95 % | 8,68/10,12 | 11,16/13,60 | 14,33/16,63 |
-| E01 | Intel QSV | 14 | 48,76 % | 9,27/10,43 | 12,07/14,13 | 15,58/17,72 |
-| E01 | AMD 680M | 16 | -7,55 % | 6,26/6,58 | 7,76/7,98 | 10,36/10,92 |
-| E01 | AMD 680M | 17 | 4,64 % | 7,22/7,82 | 8,83/9,20 | 11,64/11,84 |
-| E01 | AMD 680M | 18 | 51,72 % | 8,97/9,41 | 11,53/12,35 | 14,98/15,26 |
-| E12 | NVIDIA P1000 | 23 | 7,83 % | 3,84/4,31 | 7,28/7,57 | 7,16/7,56 |
-| E12 | NVIDIA P1000 | 24 | 21,74 % | 4,22/4,48 | 7,81/8,54 | 7,85/8,14 |
-| E12 | NVIDIA P1000 | 26 | 44,82 % | 5,00/5,23 | 8,84/9,44 | 9,33/9,98 |
-| E12 | Intel QSV | 12 | -5,52 % | 2,72/3,57 | 5,61/7,03 | 4,58/6,04 |
-| E12 | Intel QSV | 14 | 30,69 % | 3,40/4,30 | 6,52/7,63 | 5,89/7,16 |
-| E12 | Intel QSV | 16 | 56,56 % | 4,24/5,15 | 7,53/8,78 | 7,26/8,46 |
-| E12 | AMD 680M | 16 | -25,06 % | 2,77/3,07 | 5,70/6,21 | 4,79/5,08 |
-| E12 | AMD 680M | 17 | -6,59 % | 3,21/3,51 | 6,26/6,73 | 5,67/5,99 |
-| E12 | AMD 680M | 18 | 46,18 % | 4,02/4,42 | 7,32/7,54 | 7,06/7,38 |
+| Testvideo 4 | NVIDIA P1000 | 24 | -1,61 % | 7,26/7,73 | 9,43/9,76 | 12,49/12,77 |
+| Testvideo 4 | NVIDIA P1000 | 25 | 12,42 % | 7,81/8,04 | 10,19/10,37 | 13,74/14,19 |
+| Testvideo 4 | NVIDIA P1000 | 26 | 23,29 % | 8,27/8,91 | 10,80/11,50 | 14,43/15,20 |
+| Testvideo 4 | Intel QSV | 11 | 8,55 % | 7,53/9,52 | 9,64/12,49 | 12,22/14,89 |
+| Testvideo 4 | Intel QSV | 13 | 36,95 % | 8,68/10,12 | 11,16/13,60 | 14,33/16,63 |
+| Testvideo 4 | Intel QSV | 14 | 48,76 % | 9,27/10,43 | 12,07/14,13 | 15,58/17,72 |
+| Testvideo 4 | AMD 680M | 16 | -7,55 % | 6,26/6,58 | 7,76/7,98 | 10,36/10,92 |
+| Testvideo 4 | AMD 680M | 17 | 4,64 % | 7,22/7,82 | 8,83/9,20 | 11,64/11,84 |
+| Testvideo 4 | AMD 680M | 18 | 51,72 % | 8,97/9,41 | 11,53/12,35 | 14,98/15,26 |
+| Testvideo 5 | NVIDIA P1000 | 23 | 7,83 % | 3,84/4,31 | 7,28/7,57 | 7,16/7,56 |
+| Testvideo 5 | NVIDIA P1000 | 24 | 21,74 % | 4,22/4,48 | 7,81/8,54 | 7,85/8,14 |
+| Testvideo 5 | NVIDIA P1000 | 26 | 44,82 % | 5,00/5,23 | 8,84/9,44 | 9,33/9,98 |
+| Testvideo 5 | Intel QSV | 12 | -5,52 % | 2,72/3,57 | 5,61/7,03 | 4,58/6,04 |
+| Testvideo 5 | Intel QSV | 14 | 30,69 % | 3,40/4,30 | 6,52/7,63 | 5,89/7,16 |
+| Testvideo 5 | Intel QSV | 16 | 56,56 % | 4,24/5,15 | 7,53/8,78 | 7,26/8,46 |
+| Testvideo 5 | AMD 680M | 16 | -25,06 % | 2,77/3,07 | 5,70/6,21 | 4,79/5,08 |
+| Testvideo 5 | AMD 680M | 17 | -6,59 % | 3,21/3,51 | 6,26/6,73 | 5,67/5,99 |
+| Testvideo 5 | AMD 680M | 18 | 46,18 % | 4,02/4,42 | 7,32/7,54 | 7,06/7,38 |
 
-I avsnitt 12, Intel ICQ 14 minskad storlek med 30,69%. Full HD-minskning på 3,40 uppfyller 3,5-målet. Att simulera en 4K-skärm på normal avstånd ökar den genomsnittliga förlusten till 6,52 poäng, över målet av 6. Detta visar varför visningsduken är viktigt för HD-källor.
+I testvideo 5, Intel ICQ 14 minskad storlek med 30,69%. Full HD-minskning på 3,40 uppfyller 3,5-målet. Att simulera en 4K-skärm på normal avstånd ökar den genomsnittliga förlusten till 6,52 poäng, över målet av 6. Detta visar varför visningsduken är viktigt för HD-källor.
 
 ### Validering av den perceptuella sökningen
 
 Optimizern sprang på båda klippen med tre GPU och tre visningsförhållanden. Resultaten beskriver faktiska provbesparingar och det uppmätta målet.
 
-| Episode | GPU | Display | Resultat | Analysera tid |
+| Video | GPU | Display | Resultat | Analysera tid |
 | --- | --- | --- | --- | ---: |
-| E12 | NVIDIA P1000 | Full HD | Håll original | 18,5 s |
-| E12 | NVIDIA P1000 | 4K vid normalt avstånd | Håll original | 26,9 s |
-| E12 | NVIDIA P1000 | 4K nära | Håll original | 31,1 s |
-| E12 | Intel QSV | Full HD |  30,69 % | 12,5 s |
-| E12 | Intel QSV | 4K vid normalt avstånd | Håll original | 24,3 s |
-| E12 | Intel QSV | 4K nära | Håll original | 32,5 s |
-| E01 | NVIDIA P1000 | Full HD | Håll original | 18,7 s |
-| E01 | NVIDIA P1000 | 4K vid normalt avstånd | Håll original | 29,0 s |
-| E01 | NVIDIA P1000 | 4K nära | Håll original | 34,7 s |
-| E01 | Intel QSV | Full HD | Håll original | 30,9 s |
-| E01 | Intel QSV | 4K vid normalt avstånd | Håll original | 40,1 s |
-| E01 | Intel QSV | 4K nära | Håll original | 48,9 s |
-| E12 | AMD 680M | Full HD | Håll original | 11,4 s |
-| E12 | AMD 680M | 4K vid normalt avstånd | Håll original | 23,3 s |
-| E12 | AMD 680M | 4K nära | Håll original | 35,7 s |
-| E01 | AMD 680M | Full HD | Håll original | 15,5 s |
-| E01 | AMD 680M | 4K vid normalt avstånd | Håll original | 28,6 s |
-| E01 | AMD 680M | 4K nära | Håll original | 35,4 s |
+| Testvideo 5 | NVIDIA P1000 | Full HD | Håll original | 18,5 s |
+| Testvideo 5 | NVIDIA P1000 | 4K vid normalt avstånd | Håll original | 26,9 s |
+| Testvideo 5 | NVIDIA P1000 | 4K nära | Håll original | 31,1 s |
+| Testvideo 5 | Intel QSV | Full HD |  30,69 % | 12,5 s |
+| Testvideo 5 | Intel QSV | 4K vid normalt avstånd | Håll original | 24,3 s |
+| Testvideo 5 | Intel QSV | 4K nära | Håll original | 32,5 s |
+| Testvideo 4 | NVIDIA P1000 | Full HD | Håll original | 18,7 s |
+| Testvideo 4 | NVIDIA P1000 | 4K vid normalt avstånd | Håll original | 29,0 s |
+| Testvideo 4 | NVIDIA P1000 | 4K nära | Håll original | 34,7 s |
+| Testvideo 4 | Intel QSV | Full HD | Håll original | 30,9 s |
+| Testvideo 4 | Intel QSV | 4K vid normalt avstånd | Håll original | 40,1 s |
+| Testvideo 4 | Intel QSV | 4K nära | Håll original | 48,9 s |
+| Testvideo 5 | AMD 680M | Full HD | Håll original | 11,4 s |
+| Testvideo 5 | AMD 680M | 4K vid normalt avstånd | Håll original | 23,3 s |
+| Testvideo 5 | AMD 680M | 4K nära | Håll original | 35,7 s |
+| Testvideo 4 | AMD 680M | Full HD | Håll original | 15,5 s |
+| Testvideo 4 | AMD 680M | 4K vid normalt avstånd | Håll original | 28,6 s |
+| Testvideo 4 | AMD 680M | 4K nära | Håll original | 35,4 s |
 
-I avsnitt 12 träffade Intel ICQ 14 Full HD-målet med 30,69% besparingar. At normal 4K distance, ICQ 13 saved 13.67% but lost 6.21 points in the most demanding window (target 6). ICQ 12 förlorade 5,72 poäng men klippet växte 5,52%. Optimizer hoppade över konvertering.
+I testvideo 5, Intel ICQ 14 Full HD-målet med 30,69% besparingar. At normal 4K distance, ICQ 13 saved 13.67% but lost 6.21 points in the most demanding window (target 6). ICQ 12 förlorade 5,72 poäng men klippet växte 5,52%. Optimizer hoppade över konvertering.
 
-Vi testade också hela episodvägen på Intel QSV, med hjälp av fem fönster över 47:50 runtime av episod 12. Analys slutade i 17.3 sekunder inom 90-sekunders budget. Ingen inställning uppfyllde både kvalitets- och sparmål. ICQ 3 uppnådde en förlust av 3.97/6.55 med uppskattad tillväxt av 262.2% i fönstren. Originalet behölls och hela episoden lämnades okodad.
+Vi testade också hela episodvägen på Intel QSV, med hjälp av fem fönster över 47:50 runtime för testvideo 5. Analys slutade i 17.3 sekunder inom 90-sekunders budget. Ingen inställning uppfyllde både kvalitets- och sparmål. ICQ 3 uppnådde en förlust av 3.97/6.55 med uppskattad tillväxt av 262.2% i fönstren. Originalet behölls och hela episoden lämnades okodad.
 
 Den nya perceptuella duken passerade 223 Python-tester och UI-sviten. NVIDIA och Intel-rutter verifierades med revidering 24-profiler.
 
@@ -406,38 +406,38 @@ Den nya perceptuella duken passerade 223 Python-tester och UI-sviten. NVIDIA och
 
 Nio filmer och GPU-par jämfördes i isolerade miljöer. Testet inkluderade 30 optimizer körs över fem klipp, tre GPU och två mål, med två retries för oregelbunden kadens. Varje sökning hade en 90 sekunders gräns. SDR jämförde det nuvarande 6/9-målet med 4,5/7. HDR10 och Dolby Vision jämförde 7,5/11 till 6/9. Värden är maximal medelförlust och P95 i VMAF-poäng.
 
-Vi använde det ursprungliga SE7EN-klippet och de andra kalibreringsklippen från La Odisea på 10% och 70% och Identidad på 10% och 85%. SHA-256 verifierade alla fem filer över systemen. Varje klipp optimerades självständigt. Efterföljande bedömning använde två anpassade fönster med 24 bilder per klipp. HDR-test mätte den valda scenen och ett annat fönster fem sekunder senare. Resolution, djup, räckvidd, tidslinje och metadata kontrollerades.
+Vi använde det ursprungliga Testvideo 1-klippet och de andra kalibreringsklippen från Testvideo 2 på 10% och 70% och Testvideo 3 på 10% och 85%. SHA-256 verifierade alla fem filer över systemen. Varje klipp optimerades självständigt. Efterföljande bedömning använde två anpassade fönster med 24 bilder per klipp. HDR-test mätte den valda scenen och ett annat fönster fem sekunder senare. Resolution, djup, räckvidd, tidslinje och metadata kontrollerades.
 
-| Filmfilmen | GPU | Nuvarande · besparingar och medelförlust/P95 | Föreslagna besparingar och medelförlust/P95 |
+| Video | GPU | Nuvarande · besparingar och medelförlust/P95 | Föreslagna besparingar och medelförlust/P95 |
 | --- | --- | --- | --- |
-| SE7EN | NVIDIA P1000 | 94,67 % · 5,95/6,33 | 91,04 % · 4,34/4,41 |
-| SE7EN | Intel QSV | 93,30 % · 5,47/6,69 | 88,69 % · 4,22/5,27 |
-| SE7EN | AMD 680M | 94,01 % · 5,67/6,01 | 90,57 % · 4,39/4,64 |
-| La Odisea | NVIDIA P1000 | 59,61 % · 7,20/9,77 | 37,16 % · 5,34/7,54 |
-| La Odisea | Intel QSV | 61,33 % · 7,96/11,90 (avvisat) | Håll original |
-| La Odisea | AMD 680M | 64,03 % · 8,83/11,91 (avvisat) | 48,37 % · 6,64/9,39 (avvisat) |
-| Identidad | NVIDIA P1000 | Håll original | Håll original |
-| Identidad | Intel QSV | Håll original | Håll original |
-| Identidad | AMD 680M | Håll original | Håll original |
+| Testvideo 1 | NVIDIA P1000 | 94,67 % · 5,95/6,33 | 91,04 % · 4,34/4,41 |
+| Testvideo 1 | Intel QSV | 93,30 % · 5,47/6,69 | 88,69 % · 4,22/5,27 |
+| Testvideo 1 | AMD 680M | 94,01 % · 5,67/6,01 | 90,57 % · 4,39/4,64 |
+| Testvideo 2 | NVIDIA P1000 | 59,61 % · 7,20/9,77 | 37,16 % · 5,34/7,54 |
+| Testvideo 2 | Intel QSV | 61,33 % · 7,96/11,90 (avvisat) | Håll original |
+| Testvideo 2 | AMD 680M | 64,03 % · 8,83/11,91 (avvisat) | 48,37 % · 6,64/9,39 (avvisat) |
+| Testvideo 3 | NVIDIA P1000 | Håll original | Håll original |
+| Testvideo 3 | Intel QSV | Håll original | Håll original |
+| Testvideo 3 | AMD 680M | Håll original | Håll original |
 
-Samtliga tre GPU:er uppfyllde båda målen för SE7EN. Förslaget gav 91,04% besparingar på NVIDIA, 90,57% på AMD och 88,69% på Intel. För La Odisea uppfyllde endast NVIDIA kriterierna i båda scenerna. Maximal genomsnittlig förlust föll från 7,20 till 5,34 och P95 från 9,77 till 7,54, med besparingar på 22,45 procentenheter. Scenerna använde olika inställningar. Helängdstestet använde en inställning hela tiden.
+Samtliga tre GPU:er uppfyllde båda målen för Testvideo 1. Förslaget gav 91,04% besparingar på NVIDIA, 90,57% på AMD och 88,69% på Intel. För Testvideo 2 uppfyllde endast NVIDIA kriterierna i båda scenerna. Maximal genomsnittlig förlust föll från 7,20 till 5,34 och P95 från 9,77 till 7,54, med besparingar på 22,45 procentenheter. Scenerna använde olika inställningar. Helängdstestet använde en inställning hela tiden.
 
 Oberoende kontroller fann missade mål som den automatiska sökningen hade förbisett. HDR10-klippet på 10% på AMD nådde 6,64/9,39 mot ett mål på 6/9. Intel upprepade 70%-scenen med B-ram omordnad funktionshindrad i ICQ eftersom DTS-värden var icke-monotonic i slutet av klippet. Testbehållaren tillämpade detta skydd. Vissa Intel- och NVIDIA-sökningar nådde 90 sekunders gräns. Skippade fall indikerar att ingen giltig utgång hittades inom den budgeten.
 
 ### Fullängdsresultat med det föreslagna målet
 
-**SE7EN · NVIDIA P1000 Kodad och verifierad**. Totala besparingar 68,81%, CQ 24, maximal genomsnittlig förlust 3,11 och maximal P95 3,37 över 6 scener. Båda gränserna uppfylldes.
+**Testvideo 1 · NVIDIA P1000 Kodad och verifierad**. Totala besparingar 68,81%, CQ 24, maximal genomsnittlig förlust 3,11 och maximal P95 3,37 över 6 scener. Båda gränserna uppfylldes.
 
-La Odisea NVIDIA P1000. Kodad och verifierad. Totala besparingar 35,93%, CQ 20, maximal medelförlust 6,36 och maximal P95 7,31 över 6 scener. Scenen vid 70% översteg den genomsnittliga förlustgränsen på 6 poäng. Optimeraren mätte sex olika positioner och valde CQ 20 med maximal förlust på 5,52 poäng. Oberoende bedömning vid 70% hittade 6,36 poäng. Tidigare kalibrering med CQ 19 uppnådde 5,79/6,68 på båda krävande scener. Det är en kandidat för en annan fullängdsstudie.
+Testvideo 2 NVIDIA P1000. Kodad och verifierad. Totala besparingar 35,93%, CQ 20, maximal medelförlust 6,36 och maximal P95 7,31 över 6 scener. Scenen vid 70% översteg den genomsnittliga förlustgränsen på 6 poäng. Optimeraren mätte sex olika positioner och valde CQ 20 med maximal förlust på 5,52 poäng. Oberoende bedömning vid 70% hittade 6,36 poäng. Tidigare kalibrering med CQ 19 uppnådde 5,79/6,68 på båda krävande scener. Det är en kandidat för en annan fullängdsstudie.
 
-För Identidad översteg AMD-köens rymdreserv tillgänglig kapacitet. Optimizern sprang direkt på det lätta originalet på sex positioner. Alla tre kandidaterna misslyckades med båda gränserna vid den tredje positionen, som optimeraren testade först. Den lägsta genomsnittliga förlusten var 7,05 och P95 var 11,83. Analysen tog 27,6 sekunder och originalet behölls.
+För Testvideo 3 översteg AMD-köens rymdreserv tillgänglig kapacitet. Optimizern sprang direkt på det lätta originalet på sex positioner. Alla tre kandidaterna misslyckades med båda gränserna vid den tredje positionen, som optimeraren testade först. Den lägsta genomsnittliga förlusten var 7,05 och P95 var 11,83. Analysen tog 27,6 sekunder och originalet behölls.
 
 ### Audio och subtitle verification
 
-För SE7EN, kontrollerar täckta åtta ljudspår och tre undertextspår med hjälp av hash, paketräkningar och timing jämförelser. Den maximala skillnaden var 0 μs. En oberoende diagnostik upprepade kontrollen med hjälp av heltalsmikrosekunder.
+För Testvideo 1, kontrollerar täckta åtta ljudspår och tre undertextspår med hjälp av hash, paketräkningar och timing jämförelser. Den maximala skillnaden var 0 μs. En oberoende diagnostik upprepade kontrollen med hjälp av heltalsmikrosekunder.
 
-HDR10-utgången av La Odisea misslyckades med flytande punkt timing kontroller. Oberoende verifiering hittade 546 falska avslag på tre DTS-spår. Packet hashes och räknas verifierades över fem ljud- och sju undertextspår. Den maximala skillnaden i video var exakt 3 000 μs, inom 3 ms-gränsen. Resultatet återhämtades i en isolerad kö och HDR10 metadata validerades. Avsnitt 6 beskriver den heltäckande mikrosekundsfixen.
+HDR10-utgången av Testvideo 2 misslyckades med flytande punkt timing kontroller. Oberoende verifiering hittade 546 falska avslag på tre DTS-spår. Packet hashes och räknas verifierades över fem ljud- och sju undertextspår. Den maximala skillnaden i video var exakt 3 000 μs, inom 3 ms-gränsen. Resultatet återhämtades i en isolerad kö och HDR10 metadata validerades. Avsnitt 6 beskriver den heltäckande mikrosekundsfixen.
 
-Jämfört med tidigare NVIDIA Standard-test sparade SE7EN 3,62 procentenheter mer med en ökning med 0,30 i maximal medelförlust. La Odisea sparade 11,24 procentenheter mindre och minskade högsta medelförlust med 1,40. Dessa tester exkluderade fullängdskoder med det tidigare perceptuella målet.
+Jämfört med tidigare NVIDIA Standard-test sparade Testvideo 1 3,62 procentenheter mer med en ökning med 0,30 i maximal medelförlust. Testvideo 2 sparade 11,24 procentenheter mindre och minskade högsta medelförlust med 1,40. Dessa tester exkluderade fullängdskoder med det tidigare perceptuella målet.
 
 De normala 4K-målen förblir 6/9 för SDR och 7.5/11 för HDR.

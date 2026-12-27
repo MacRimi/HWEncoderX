@@ -1,8 +1,6 @@
 # HWEncoderX 4 · Validation history
 
-These are dated lab notes. Each section describes the build tested at the time. For the current workflow, see the [user guide](docs/guia-hwencoderx.md) and [technical reference](TECHNICAL.md).
-
-Date: 23 November 2026 (Europe/Madrid).
+Each section describes the build tested and the settings used. For the current workflow, see the [user guide](docs/guia-hwencoderx.en.md) and [technical reference](TECHNICAL.md).
 
 ## Deployment
 
@@ -58,7 +56,7 @@ No personal videos were used or modified. Synthetic fixtures were generated in t
 - AI proposal parsing/NFO safeguards have unit coverage; an external AI provider was not configured or contacted in these tests. NFO is for Jellyfin/Emby; Plex-specific catalogue matching and naming are not implemented.
 - The original baseline had a single serial worker. The multi-GPU scheduler is now implemented and tested below; Internet-facing authentication hardening, log/history retention and stable migration policy still remain.
 
-## GPU prominence and advanced-filter revision — 23 November 2026
+## GPU prominence and advanced-filter revision
 
 - Replaced the decorative hero with a primary GPU dashboard: actual device model, driver, PCI identity, tested codecs, selected profile compatibility, frequency, temperature and memory when exposed, last encode probe, FFmpeg version and a list of detected GPUs.
 - Real Intel readout: Alder Lake-P GT1 / UHD Graphics, i915, PCI 0000:00:02.0, 850 MHz during inspection, configured maximum 1200 MHz, shared system memory. Temperature and utilization are not exposed in this LXC and are displayed as unavailable. Frequency is a changing reading, not a promised operating speed.
@@ -70,7 +68,7 @@ No personal videos were used or modified. Synthetic fixtures were generated in t
 - Fixed duplicate scan SVG/button IDs that could prevent the scan button's click handler from attaching correctly. Checked unique HTML IDs and literal JS element references.
 - AI scope is unchanged: optional provider proposals with review and NFO output. No external provider was configured or contacted. Verified catalogue matching, automatic enrichment, episode-specific metadata and Plex naming remain unfinished.
 
-## Multi-GPU and GPU telemetry revision — 23 November 2026
+## Multi-GPU and GPU telemetry revision
 
 - The host had NVIDIA driver 580.173.02 and toolkit 1.20.1. The LXC also needed NVIDIA userspace, device nodes and a Docker NVIDIA runtime.
 - The LXC received persistent device mappings for NVIDIA with video-group access.
@@ -96,7 +94,7 @@ NVENC HDR is therefore disabled by default rather than advertised as working. Wh
 - Final-image parallel regression check passed again: four consecutive samples showed simultaneous CUDA/NVENC and Intel QSV child processes, with Intel Video 17.1% and resident DRM memory 46.4 MiB in a sample. NVIDIA-only cancellation/retry left Intel unaffected; both audio SHA256 comparisons matched.
 - CUDA enumeration is fixed to PCI bus order in the image and NVIDIA readings are sorted by PCI before assigning CUDA indices. This avoids assigning a fast-first CUDA ordinal to the wrong physical card on future multi-NVIDIA hosts. The local suite now has **37 passing tests**, including out-of-order utility enumeration. Multi-NVIDIA hardware itself was not available for a physical test.
 
-## Queue-first interface revision — 23 November 2026
+## Queue-first interface revision
 
 - Activity now opens with the job counters and transcoding queue. Hardware is a compact secondary panel below the queue; full sensor/engine/process information is in a native disclosure, closed by default.
 - Outside the disclosure, only one encoding/video utilization meter can appear while an HWEncoderX FFmpeg child is active on the selected GPU. Both Intel and NVIDIA hide all idle engine bars, even if NVIDIA reports unrelated global activity. Polling preserves a disclosure the user has opened.
@@ -105,7 +103,7 @@ NVENC HDR is therefore disabled by default rather than advertised as working. Wh
 - All three job tabs now show their displayed record counts, including completed jobs. A running job has an emphasized orange progress bar and large percentage labeled “Progreso del archivo”; hardware meters use a smaller muted color and explicit utilization labels.
 - Existing Node UI checks extended: NVIDIA idle/global counters remain hidden, one active hardware meter, polling preserves open/closed disclosure, completion/active/error counts, and a file at 42.5% displays a 42.5-valued progress element and Spanish 42,5% text. Checks passed alongside JavaScript syntax and the unchanged 37-test Python suite.
 
-## Real input library, automatic quality and processed workspace — 23 November 2026
+## Real input library, automatic quality and processed workspace
 
 - The NFS input mount rejected writes (EROFS). The output write check passed as UID 10001 with the media group.
 - Source media is never removed, moved or overwritten. Outputs use exclusive publication; repeated full conversions create new version filenames. Samples live under `HWEncoderX-Pruebas` and do not count toward size reduction.
@@ -126,7 +124,7 @@ NVENC HDR is therefore disabled by default rather than advertised as working. Wh
 - Final served-application check passed authenticated ranged downloads, local JPEG artwork, real codec/range exclusion without queue insertion, all five visible samples, retained full versions, exact net statistics, two physical GPUs, no active jobs and AI/automatic mode off. Docker reported healthy with the restored 2-CPU / 2-GiB limits. Direct library-result lookup is independent of the recent 300-job activity window.
 
 
-## Container and HDR output revision — 23 November 2026
+## Container and HDR output revision
 
 - Added MKV/MP4 output with copied-track compatibility checks, MP4 HEVC hvc1/faststart, correct filename/partial extension and range labels, container verification and MP4 download MIME type. No audio/subtitle conversion or omission is introduced.
 - Color is independent from codec/container, with SDR, preserve HDR10/HLG, and explicit HDR10-base conversion from compatible DV8.1/HDR10+ inputs. Per the user's later instruction, any selected resolution cap forces SDR in the UI; API and engine reject preservation plus resizing. Original resolution restores valid preservation choices.
@@ -159,7 +157,7 @@ NVENC HDR is therefore disabled by default rather than advertised as working. Wh
 - VRAM admission now includes a conservative estimate for Vulkan intermediate textures at source resolution, in addition to encoder surfaces at output resolution. Reducing output to 1080p does not eliminate the source 4K tone-mapping allocation. Low-memory NVIDIA routes can be skipped for another compatible GPU without classifying the hardware as permanently incompatible.
 - 85 Python tests pass, including probe-based NVIDIA enablement and source-resolution HDR memory admission. Existing Node UI capability tests also pass.
 
-## Optimization profile and HDR metadata restoration (2026-12-20)
+## Optimization profile and HDR metadata restoration
 
 - Added convert, recompress and copy operations. Recompression uses the input codec, dimensions, bit depth, frame rate and original range. Copy preserves compressed video packets and selected original tracks, including enhancement layers, and has an independent I/O slot. All operations require an operative GPU.
 - VBR is separately probed for each codec/depth. Relative bitrate, average target bitrate and approximate total size are implemented on NVENC, QSV and VAAPI. Minimum bitrate and minimum measured savings are optional. The result records actual packet bytes for video, audio and subtitles.
@@ -169,7 +167,7 @@ NVENC HDR is therefore disabled by default rather than advertised as working. Wh
 - A real 57,047,607-byte Dolby Vision 7 FEL 4K excerpt was verified with dovi_tool info. Copy removed unwanted tracks, resulting in 54,370,173 bytes, preserving identical compressed video packets and RPU/EL signaling. P7 FEL recompression with full EL preservation remains unavailable. DV 5 and 8.4 exact dynamic-preserving recompression are not enabled without representative validation.
 - A/B samples in HDR metadata-preservation mode align to an earlier keyframe to retain the exact source packet span. File size and bitrate targets are estimates, and all results remain separately published versions. Sources are preserved.
 
-## Perceptual quality optimization (2026-12-20)
+## Perceptual quality optimization
 
 - VMAF was built from the pinned upstream HDR-capable revision `159f2da61118d3b9f20f0ae39cf6bfa7a6057a82` with zimg, SDR/HDR v1 models and 10-bit planar comparison rasters. Reference and candidate frames use hardware decoding; comparison rasters and VMAF scoring are auxiliary analysis. The GPU encodes each candidate and the final result.
 - Real tests used isolated 22–25 second stream-copy excerpts (SDR, HDR10 compatible base, DV 8.1 and DV 8.1 + HDR10+) on the Quadro P1000 and Alder Lake-P Intel UHD in LXC, plus Radeon 680M in LXC. The test queues, intermediate rasters and results were separate from the user's library. The source timeline check compares decoded presentation timestamps; an HDR10 remux had two packets at PTS zero, while both decoded 30-frame sequences matched exactly.
@@ -192,7 +190,7 @@ A fourth short trial was added only when a rejected third candidate is close to 
 
 Python suite: 162 tests passed. Node UI suite passed, including display selection, opt-in mode, automatic geometry, and independent perceptual-analysis progress.
 
-## Automatic preservation targets (2026-12-22)
+## Automatic preservation targets
 
 Reevaluated 14 stored real-video calibration references across Quadro P1000 NVENC and Alder Lake-P QSV/VAAPI. The revised policy selects candidates against separate mean and 95th-percentile loss limits for the three modes and allows a higher-fidelity candidate even where it costs additional storage. Of 42 previously selected values, 33 were replaced with a finer quantizer and nine remained unchanged. For 33 mode/reference pairs a tested candidate meets the revised thresholds. Nine require conservative estimates pending additional measurement. All 33 selected trial results were checked directly against both limits. No calibration records or media were deleted.
 
@@ -204,43 +202,43 @@ Reevaluated 14 stored real-video calibration references across Quadro P1000 NVEN
 
 The limits are project policy based on the actual aligned-reference measurements; [ITU-R BT.500](https://www.itu.int/rec/R-REC-BT.500-15-202305-I/en) and [ITU-T P.910](https://www.itu.int/rec/T-REC-P.910/en) provide evaluation methodology. Calibration uses short samples, with individual-video scene analysis available through the perceptual mode. The Python suite passes 204 tests and the Node UI suite passes.
 
-## Radeon 680M native HEVC profile validation (2026-12-22)
+## Radeon 680M native HEVC profile validation
 
 Real Rembrandt VAAPI tests used the same aligned UHD remux fragments as the NVIDIA and Intel comparison. These are video-only sample savings, with relative VMAF losses measured against identical decoded original frames. The values in each cell are savings and maximum mean loss, in quality / standard / compression order.
 
 | Source | Prioritize quality | Standard | Prioritize compression | Perceptual |
 | --- | --- | --- | --- | --- |
-| SE7EN, UHD SDR 10-bit | QP 15, 71.52%, 2.51 | QP 18, 85.72%, 3.38 | QP 22, 90.57%, 4.39 | QP 25, 94.01%, 5.67, passed |
-| La Odisea, UHD HDR10 | QP 14, 51.67%, 2.29 | QP 16, 60.33%, 3.67 | QP 18, 72.19%, 5.74 | QP 19, 74.81%, 6.49, passed |
-| Identidad, UHD Dolby Vision 8.1 | VBR 83.96 Mbps, 6.96%, 7.35 | VBR 76.96 Mbps, 12.04%, 7.46 | VBR 64.72 Mbps, 24.41%, 8.60 | VBR 79.22 Mbps, 10.04%, 7.40, passed |
-| Yellowstone S05E01, AVC HD SDR to HEVC | QP 17, 4.64%, 7.22 | QP 18, 51.72%, 8.97 | QP 20, 61.01%, 9.84 | QP 17, 4.64%, 7.22, target missed |
+| Test video 1, UHD SDR 10-bit | QP 15, 71.52%, 2.51 | QP 18, 85.72%, 3.38 | QP 22, 90.57%, 4.39 | QP 25, 94.01%, 5.67, passed |
+| Test video 2, UHD HDR10 | QP 14, 51.67%, 2.29 | QP 16, 60.33%, 3.67 | QP 18, 72.19%, 5.74 | QP 19, 74.81%, 6.49, passed |
+| Test video 3, UHD Dolby Vision 8.1 | VBR 83.96 Mbps, 6.96%, 7.35 | VBR 76.96 Mbps, 12.04%, 7.46 | VBR 64.72 Mbps, 24.41%, 8.60 | VBR 79.22 Mbps, 10.04%, 7.40, passed |
+| Test video 4, AVC HD SDR to HEVC | QP 17, 4.64%, 7.22 | QP 18, 51.72%, 8.97 | QP 20, 61.01%, 9.84 | QP 17, 4.64%, 7.22, target missed |
 
 Profile version 26 keeps the validated QP route for SDR and HDR10. Dense UHD 10-bit native Dolby Vision uses device-specific VBR when supported, with source bitrate fractions .96/.88/.74 at the tested density and a finer adaptive perceptual search. The earlier DV quality QP 14 increased this sample by 17.75% with a 5.57-point loss. The VBR route yields a modest reduction at a larger measured loss. HDR10 and Dolby Vision metadata restoration passed in the tested samples. AVC compression was adjusted from QP 22 to QP 20 after the measured loss improved from 11.00 to 9.84 points. All three AVC automatic modes were subsequently verified on the actual device using the version 26 image. Radeon 680M results do not establish equivalent behavior on untested GPU families.
 
-The full-length validation runs separately from the production queue, preserving all audio and subtitle tracks. Three films are queued on both P1000 and Alder Lake-P, plus Identidad on Radeon 680M. Six evenly distributed positions per result are independently measured, and the original track payload and HDR metadata are checked. The full-length results are recorded in the following section.
+The full-length validation runs separately from the production queue, preserving all audio and subtitle tracks. Three UHD sources were tested on both P1000 and Alder Lake-P, plus Test video 3 on Radeon 680M. Six evenly distributed positions per result are independently measured, and the original track payload and HDR metadata are checked. The full-length results are recorded in the following section.
 
 Python suite: 219 tests passed. Node UI suite passed.
 
 
-## Completed full-length HEVC GPU validation (2026-12-22–23)
+## Completed full-length HEVC GPU validation
 
-All seven full-movie Standard runs completed and passed the track-payload and HDR metadata checks. Each result was measured at six identical chronological positions. The detailed Spanish technical report includes the 36 UHD fragment-mode trials, 12 AVC fragment-mode trials, full-file metrics, per-scene losses, profile settings, and recommendations for joint review. See [GPU profile validation](docs/validacion-perfiles-gpu.md).
+All seven full-length Standard runs completed and passed the track-payload and HDR metadata checks. Each result was measured at six identical chronological positions. The detailed Spanish technical report includes the 36 UHD fragment-mode trials, 12 AVC fragment-mode trials, full-file metrics, per-scene losses, profile settings, and recommendations for joint review. See [GPU profile validation](docs/validacion-perfiles-gpu.en.md).
 
 | Source | GPU | Input → output (GiB) | Total saving | Video saving | Max mean loss / P95 | Job minutes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| SE7EN (SDR) | P1000 | 91.57 → 31.88 | 65.19% | 73.21% | 2.81 / 2.98 | 64.8 |
-| SE7EN (SDR) | Alder Lake QSV | 91.57 → 27.95 | 69.47% | 78.02% | 2.85 / 3.64 | 93.3 |
-| La Odisea (HDR10) | P1000 | 91.46 → 48.31 | 47.17% | 55.75% | 7.76 / 9.00 | 142.2 |
-| La Odisea (HDR10) | Alder Lake QSV | 91.46 → 53.33 | 41.69% | 49.26% | 6.11 / 8.53 | 260.8 |
-| Identidad (DV 8.1) | P1000 | 58.43 → 40.73 | 30.29% | 32.18% | 8.49 / 8.76 | 200.8 |
-| Identidad (DV 8.1) | Alder Lake QSV | 58.43 → 46.74 | 20.01% | 21.27% | 7.39 / 9.28 | 181.5 |
-| Identidad (DV 8.1) | Radeon 680M | 58.43 → 50.92 | 12.86% | 13.67% | 7.42 / 7.73 | 67.2 |
+| Test video 1 (SDR) | P1000 | 91.57 → 31.88 | 65.19% | 73.21% | 2.81 / 2.98 | 64.8 |
+| Test video 1 (SDR) | Alder Lake QSV | 91.57 → 27.95 | 69.47% | 78.02% | 2.85 / 3.64 | 93.3 |
+| Test video 2 (HDR10) | P1000 | 91.46 → 48.31 | 47.17% | 55.75% | 7.76 / 9.00 | 142.2 |
+| Test video 2 (HDR10) | Alder Lake QSV | 91.46 → 53.33 | 41.69% | 49.26% | 6.11 / 8.53 | 260.8 |
+| Test video 3 (DV 8.1) | P1000 | 58.43 → 40.73 | 30.29% | 32.18% | 8.49 / 8.76 | 200.8 |
+| Test video 3 (DV 8.1) | Alder Lake QSV | 58.43 → 46.74 | 20.01% | 21.27% | 7.39 / 9.28 | 181.5 |
+| Test video 3 (DV 8.1) | Radeon 680M | 58.43 → 50.92 | 12.86% | 13.67% | 7.42 / 7.73 | 67.2 |
 
 Long HDR remuxes exposed floating-point comparisons that incorrectly rejected exact 3 ms DTS timestamp deviations. Detailed packet scans confirmed identical track hashes and counts with a maximum of 3,000 microseconds (486 false comparisons in the NVIDIA HDR10 run). The corrected verifier uses integral microseconds at ffprobe precision, preserving the existing tolerances. Retained HDR outputs were recovered only after a fresh complete verification. The AMD output passed a SHA-256 check after transfer.
 
-Keep the measured UHD SDR defaults for P1000 and Alder Lake. Review the more demanding HDR10 and Dolby Vision scenes before making the HDR quality defaults final. Radeon full-length verification covers Identidad, with SDR/HDR10 evidence limited to fragments. Intel/NVIDIA used profile 24 and Radeon profile 26. The revision 26 profile and timestamp fixes are prepared for joint review before production deployment. Python suite: 220 tests passed. Node UI suite passed.
+Keep the measured UHD SDR defaults for P1000 and Alder Lake. Review the more demanding HDR10 and Dolby Vision scenes before making the HDR quality defaults final. Radeon full-length verification covers Test video 3, with SDR/HDR10 evidence limited to fragments. Intel/NVIDIA used profile 24 and Radeon profile 26. The revision 26 profile and timestamp fixes are prepared for joint review before production deployment. Python suite: 220 tests passed. Node UI suite passed.
 
 
 ### HDR10 and Dolby Vision retuning (profile 27)
 
-82 successful verified fragment encodes on four demanding UHD HDR scenes. Review the selected parameters, prior values, weighted video savings and worst VMAF mean/P95 loss in [the GPU validation report](docs/validacion-perfiles-gpu.md#9-segunda-calibración-hdr10-y-dolby-vision--revisión-27). HDR10 Standard meets the internal 6/9 reference on all three GPUs. Dolby Vision retains a positive compression margin on the tested fragments, with losses above the Standard reference in the most demanding window. Independent perceptual seeds and SDR profiles are retained. The candidate is prepared locally for joint review. Full-length results in the earlier sections refer to the prior profile.
+82 successful verified fragment encodes on four demanding UHD HDR scenes. Review the selected parameters, prior values, weighted video savings and worst VMAF mean/P95 loss in [the GPU validation report](docs/validacion-perfiles-gpu.en.md#9-segunda-calibración-hdr10-y-dolby-vision--revisión-27). HDR10 Standard meets the internal 6/9 reference on all three GPUs. Dolby Vision retains a positive compression margin on the tested fragments, with losses above the Standard reference in the most demanding window. Independent perceptual seeds and SDR profiles are retained. The candidate is prepared locally for joint review. Full-length results in the earlier sections refer to the prior profile.

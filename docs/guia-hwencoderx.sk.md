@@ -6,9 +6,11 @@ HWEncoderX spracováva videá a obrázky Blu-ray alebo UHD ISO vo vstupnom prie�
 
 ## Nastavenie servera
 
-HWEncoderX 4.0 je dostupný ako [obraz na Docker Hube](https://hub.docker.com/r/macrimi/hwencoderx) pre Linux amd64. Môžete použiť Docker Compose alebo ho nainštalovať ako natívny kontajner LXC cez **OCI manager Apps v ProxMenux** na Proxmox VE 9.1 alebo novšom.
+HWEncoderX 4.0 je dostupný pre Linux amd64 v registroch [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) a [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Použite Docker Compose alebo nainštalujte natívny kontajner LXC cez **OCI manager Apps v ProxMenux** na Proxmox VE 9.1 alebo novšom.
 
-V oboch prípadoch potrebujete kompatibilnú GPU a prístupový token pre HWEncoderX. Vygenerujte ho príkazom `openssl rand -hex 32` a uschovajte si ho na prihlásenie. Ak používate NAS, pred spustením skontrolujte jeho pripojenie.
+Oba registre ponúkajú rovnaký obraz. Príklady používajú `macrimi/hwencoderx:4.0`. Pre GitHub použite `ghcr.io/macrimi/hwencoderx:4.0`. Potrebujete kompatibilnú GPU. Ak používate NAS, pred spustením skontrolujte jeho pripojenie.
+
+Pri prvom spustení HWEncoderX vytvorí účet `admin` s heslom nastaveným v `HWENCODERX_ADMIN_PASSWORD`. Použite 8 až 256 znakov. Heslo môžete vygenerovať príkazom `openssl rand -hex 32`.
 
 | Funkcia | Cesta vnútri kontajnera | Príklad na hostiteľovi |
 | --- | --- | --- |
@@ -20,7 +22,7 @@ Používateľ aplikácie (UID 10001) potrebuje prístup ku GPU a oprávnenia uve
 
 ### Docker Compose
 
-V adresári projektu skopírujte [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) do `.env`. Nastavte `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` a `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pre prístup z iného zariadenia nastavte `BIND_ADDRESS` na lokálnu IP adresu servera.
+V adresári projektu skopírujte [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) do `.env`. Nastavte `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` a `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pre prístup z iného zariadenia nastavte `BIND_ADDRESS` na lokálnu IP adresu servera.
 
 Skontrolujte skupiny video a render na hostiteľovi a oprávnenia k adresárom. Pre Intel alebo AMD spustite tieto príkazy v adresári so súborom [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
@@ -48,14 +50,20 @@ services:
     ports:
       - "8098:8098"
     environment:
-      HWENCODERX_TOKEN: ${HWENCODERX_TOKEN}
+      HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD}
 ```
 
-1. Cestu k `.env` nechajte prázdnu a na výzvu `HWENCODERX_TOKEN` zadajte svoj token. Vyberte **rozšírenú inštaláciu**.
+1. Cestu k `.env` nechajte prázdnu a na výzvu `HWENCODERX_ADMIN_PASSWORD` zadajte úvodné heslo. Vyberte **rozšírenú inštaláciu**.
 2. V časti **ďalšie cesty** pripojte adresáre uzla do `/input` a `/output`. Pre `/input` povoľte iba čítanie. Pre `/config` vytvorte trvalý zväzok.
 3. V časti [zariadenia](https://proxmenux.com/sk/docs/oci-manager/hardware/) pridajte vykresľovací uzol Intel alebo AMD (napríklad `/dev/dri/renderD128`) alebo vyberte prostredie NVIDIA s knižnicami ovládača hostiteľa. Pred vytvorením LXC skontrolujte oprávnenia.
 
 V prehliadači otvorte port `8098` na adrese `BIND_ADDRESS` pre Docker alebo na IP adrese LXC pre ProxMenux. Prihláste sa a skontrolujte GPU v časti akcelerácie GPU. Pri prístupe mimo lokálnej siete použite HTTPS cez reverzný proxy server.
+
+### Správcovia
+
+Prihláste sa ako `admin` s úvodným heslom. V časti **Nastavenia → Správcovia** vyberte pri svojom mene možnosť **Zmeniť heslo**, dvakrát zadajte nové heslo a uložte ho. Všetky relácie účtu sa ukončia. Znova sa prihláste s novým heslom.
+
+Môžete pridať správcov a odstrániť iné účty. V bočnom paneli použite **Odhlásiť sa**. Odtlačky hesiel sa ukladajú do `/config/admins.json`. Po vytvorení súboru môžete úvodné heslo odstrániť z `.env`.
 
 ## Prechod na HWEncoderX 4.0
 
@@ -65,14 +73,16 @@ Značky `macrimi/hwencoderx:latest` a `macrimi/hwencoderx:4.0` sťahujú rovnak�
 
 1. Ak používate `latest`, pozastavte automatické aktualizácie. Uložte pôvodný súbor Compose alebo príkaz na spustenie a poznačte si cesty pre `/input` a `/output`. Počkajte na dokončenie úlohy a zastavte verziu 3. `docker compose stop` (Compose) · `docker stop hwencoderx` (Docker).
 2. Nainštalujte 4.0 do nového adresára podľa časti [Nastavenie servera](#nastavenie-servera). Originály pripojte do `/input` iba na čítanie. Vyberte samostatný výstupný adresár mimo vstupného adresára. Ak boli cesty rovnaké, ponechajte kópie `_HEVC` mimo vstupu, aby sa znova nespracovali.
-3. Vytvorte trvalý zväzok pre `/config` a vygenerujte `HWENCODERX_TOKEN`. Pre Compose použite súbory verzie 4.0 a v `.env` nastavte `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pri [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run) zvoľte nový názov, napríklad `hwencoderx-v4`, aby ste zachovali pôvodný kontajner.
+3. Vytvorte trvalý zväzok pre `/config` a nastavte úvodné heslo v `HWENCODERX_ADMIN_PASSWORD`. Pre Compose použite súbory verzie 4.0 a v `.env` nastavte `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pri [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run) zvoľte nový názov, napríklad `hwencoderx-v4`, aby ste zachovali pôvodný kontajner.
 4. Prihláste sa cez port `8098` a skontrolujte GPU. Znova vytvorte pravidlá v **profile konverzie** a nastavte Telegram v **nastaveniach**. Pred zapnutím automatického režimu vyskúšajte jedno video.
 
 Ak sa chcete vrátiť k verzii 3, zastavte 4.0 a spustite pôvodný kontajner príkazom `docker compose start` v pôvodnom projekte alebo `docker start hwencoderx`, ak ste použili tento názov.
 
 ### Zo staršieho obrazu 4.0
 
-Počkajte na dokončenie úloh, zastavte službu a zálohujte `/config`. Zachovajte token, cesty a nastavenia GPU. Pre Compose zopakujte príkazy na stiahnutie a spustenie z časti [Nastavenie servera](#nastavenie-servera) s rovnakými súbormi. Pri `docker run` vytvorte kontajner znova s rovnakými pripojeniami. V ProxMenux vyberte aktualizáciu v OCI manager Apps.
+Počkajte na dokončenie úloh, zastavte službu a zálohujte `/config`. Zachovajte pripojenia a nastavenia GPU. Ak už existuje `/config/admins.json`, zachovajte účty. Ak ste používali spoločný kľúč, nahraďte `HWENCODERX_TOKEN` premennou `HWENCODERX_ADMIN_PASSWORD` a pred spustením nastavte nové heslo.
+
+Použite aktualizované súbory Compose a zopakujte príkazy z časti [Nastavenie servera](#nastavenie-servera). Pri `docker run` vytvorte kontajner znova s rovnakými pripojeniami. V ProxMenux upravte prostredie LXC pred aktualizáciou obrazu.
 
 ## Jazyky
 
@@ -132,7 +142,7 @@ Aktívne pravidlá bežia zhora nadol. Uplatňuje sa prvé pravidlo zodpovedajú
 
 Nastavte výstupné rozlíšenie pod Konvertovať video. Udržujte pôvodné zachováva rozmery videa. Rozlíšenie rešpektuje pomer strán. Pre prepletený materiál skontrolujte deinterlacing a otestujte klip pred spracovaním série.
 
-### Trate a kontajnery
+### Stopy a kontajnery
 
 MKV podporuje viac typov zvuku a titulkov. Nekompatibilná trať MP4 môže vyžadovať MKV. HWEncoderX skopíruje vybrané skladby v pôvodných kodekoch. Ak filter odstráni každú platnú audio skladbu, aplikácia vás požiada o preskúmanie výberu.
 
@@ -164,7 +174,7 @@ Každý pár dáva priemernú stratu a 95. percentil straty v bodoch VMAF. Výsl
 - **Maximálny priemerný dátový tok.** Nastavte cieľ video v Mbps.
 - **Maximálna celková veľkosť.** Zahŕňa video, zadržané stopy a kontajner.
 
-Aplikácia meria výsledok a zaznamenáva, či bol cieľ splnený. Pre samostatné videá môže preskočiť konverziu, ak výstup rastie, alebo ak perceptual režim nemôže splniť oba ciele. ISO dodržiavať politiku v ďalšej časti.
+Aplikácia zmeria výsledok a zaznamená splnenie cieľa. Pri samostatnom videu vynechá výstup, ak sa zvýši veľkosť súboru alebo dátový tok videa. Percepčný režim vyžaduje aj menší súbor a cieľovú kvalitu vzoriek. Pre tituly ISO platia pravidlá v nasledujúcej časti.
 
 ### Porovnanie
 
@@ -188,16 +198,16 @@ Systém interpretuje názov disku, dotazy TMDB, číta tituly na obrazovke a mô
 Identifikovaná séria je organizovaná show a sezóna.
 
 ```text
-Documentales/Series/Los Misterios de Egipto (2008)/
-  Temporada 01/
-    Los Misterios de Egipto (2008) S01E06 - Los Secretos del Valle de los Reyes.mkv
+Series/Serie 01/
+  Séria 01/
+    Serie 01 S01E06.mkv
 ```
 
 Ak je zhoda neistá, názov čaká na identifikáciu v Spracované. Otvorte záznam a potvrdiť epizódu. Indexy vydania sú uložené v `/config/disc-index/`.
 
 ## Katalóg a metadáta
 
-Oficiálny obraz na Docker Hube obsahuje spoločný aplikačný kľúč TMDB pre HWEncoderX. Filmy a epizódy môžete vyhľadávať a získavať ich údaje a obaly bez účtu TMDB alebo vlastného kľúča. Kľúč projektu je verejný a možno ho získať z obrazu. Ak ste nainštalovali starší obraz 4.0, aktualizujte ho v OCI manager Apps alebo spustite `docker compose pull` a znova vytvorte kontajner cez Docker Compose. Server vyhľadáva v TMDB vo vybranom jazyku a opakovane používa uložené obrázky. V časti **Nastavenia → Katalóg a metadáta** nájdete stav TMDB a možnosť **Skontrolovať pripojenie**. Pole na zadanie kľúča sa zobrazí len vtedy, keď server nemá prístup.
+Oficiálne obrazy oboch registrov obsahujú aplikačný kľúč TMDB pre HWEncoderX. Filmy a epizódy môžete vyhľadávať a získavať ich údaje a obaly bez účtu TMDB alebo vlastného kľúča. Kľúč projektu je verejný a možno ho získať z obrazu. Server vyhľadáva v TMDB vo vybranom jazyku a opakovane používa uložené obrázky. V časti **Nastavenia → Katalóg a metadáta** nájdete stav TMDB a možnosť **Skontrolovať pripojenie**. Pole na zadanie kľúča sa zobrazí len vtedy, keď server nemá prístup.
 
 - **Automatický · Presný názov a rok.** Overené zápasy umožňujú export výstupných organizácií a metaúdajov. Ambiciózne výsledky vyžadujú preskúmanie.
 - **Recenzia v Spracované.** Otvorte záznam, hľadať názov, skontrolujte rok a zadajte sezónu a epizódu pre sériu. Potvrdiť zápas a vybrať, kedy exportovať alebo organizovať.

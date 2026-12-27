@@ -91,7 +91,7 @@ node tests/test_gpu_ui.cjs
 
 The unit tests cover no-GPU enforcement, unsafe paths/symlinks, queue deduplication, changing sources, profile snapshots, restart recovery, existing outputs, audio/subtitle preservation checks, unsupported DV profiles and safe NFO creation.
 
-`tests/generate_gpu_fixtures.sh` and `tests/remote_*` are lab scripts for the isolated LXC deployment, not a general installer. Most use synthetic fixtures; `remote_real_library.py` is an explicit opt-in real-media regression requiring the authorized dataset and earlier validation report. It is not a general-purpose scan script. See [VALIDATION.md](VALIDATION.md) for the dated results.
+`tests/generate_gpu_fixtures.sh` and `tests/remote_*` are lab scripts for the isolated LXC deployment, not a general installer. Most use synthetic fixtures; `remote_real_library.py` is an explicit opt-in real-media regression requiring the authorized dataset and earlier validation report. It is not a general-purpose scan script. See [VALIDATION.md](VALIDATION.md) for the validation results.
 
 ## Color support and limits
 

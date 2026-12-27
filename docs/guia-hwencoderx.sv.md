@@ -6,9 +6,11 @@ HWEncoderX bearbetar videor och Blu-ray eller UHD ISO-bilder i inmatningsmappen.
 
 ## Konfigurera servern
 
-HWEncoderX 4.0 finns som [avbildning på Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) för Linux amd64. Använd Docker Compose eller installera avbildningen som en LXC-container med **OCI manager Apps i ProxMenux** på Proxmox VE 9.1 eller senare.
+HWEncoderX 4.0 finns för Linux amd64 på [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) och [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Använd Docker Compose eller installera en LXC-container med **OCI manager Apps i ProxMenux** på Proxmox VE 9.1 eller senare.
 
-Båda alternativen kräver en kompatibel GPU och en åtkomstnyckel för HWEncoderX. Skapa nyckeln med `openssl rand -hex 32` och spara den för inloggning. Kontrollera att din NAS är monterad före start om du använder en sådan.
+Båda registren publicerar samma avbildning. Exemplen använder `macrimi/hwencoderx:4.0`. För GitHub använder du `ghcr.io/macrimi/hwencoderx:4.0`. Du behöver en kompatibel GPU. Kontrollera att din NAS är monterad före start om du använder en sådan.
+
+Vid första starten skapar HWEncoderX kontot `admin` med lösenordet i `HWENCODERX_ADMIN_PASSWORD`. Använd 8–256 tecken. Du kan skapa ett lösenord med `openssl rand -hex 32`.
 
 | Funktion | Sökväg i containern | Exempel på värden |
 | --- | --- | --- |
@@ -20,7 +22,7 @@ Programanvändaren (UID 10001) behöver åtkomst till GPU:n och behörigheterna 
 
 ### Docker Compose
 
-Kopiera [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) till `.env` i projektmappen. Ange `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` och `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. För åtkomst från en annan dator anger du serverns lokala IP-adress i `BIND_ADDRESS`.
+Kopiera [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) till `.env` i projektmappen. Ange `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` och `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. För åtkomst från en annan dator anger du serverns lokala IP-adress i `BIND_ADDRESS`.
 
 Kontrollera värdens grupper video och render samt mapparnas behörigheter. För Intel eller AMD kör du följande kommandon i mappen med [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
@@ -48,14 +50,20 @@ services:
     ports:
       - "8098:8098"
     environment:
-      HWENCODERX_TOKEN: ${HWENCODERX_TOKEN}
+      HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD}
 ```
 
-1. Lämna sökvägen till `.env` tom och ange nyckeln när guiden frågar efter `HWENCODERX_TOKEN`. Välj **avancerad installation**.
+1. Lämna sökvägen till `.env` tom och ange det första lösenordet när guiden frågar efter `HWENCODERX_ADMIN_PASSWORD`. Välj **avancerad installation**.
 2. Under **ytterligare sökvägar** monterar du nodens mappar på `/input` och `/output`. Gör `/input` skrivskyddad. Skapa en beständig volym för `/config`.
 3. Under [enheter](https://proxmenux.com/sv/docs/oci-manager/hardware/) lägger du till renderingsnoden för Intel eller AMD (till exempel `/dev/dri/renderD128`) eller väljer NVIDIA:s körmiljö med värdens drivrutinsbibliotek. Kontrollera behörigheterna innan du skapar LXC-containern.
 
 Öppna port `8098` i webbläsaren med adressen `BIND_ADDRESS` för Docker eller LXC-containerns IP-adress för ProxMenux. Logga in och kontrollera GPU:n under GPU-acceleration. Använd HTTPS via en omvänd proxy för åtkomst utanför det lokala nätverket.
+
+### Administratörer
+
+Logga in som `admin` med det första lösenordet. Under **Inställningar → Administratörer** väljer du **Ändra lösenord** bredvid ditt namn. Ange det nya lösenordet två gånger och spara. Alla sessioner för kontot avslutas. Logga in igen med det nya lösenordet.
+
+Du kan lägga till administratörer och ta bort andra konton. Välj **Logga ut** i sidomenyn. Lösenordens hashvärden lagras i `/config/admins.json`. När filen finns kan du ta bort det första lösenordet från `.env`.
 
 ## Uppgradera till HWEncoderX 4.0
 
@@ -65,14 +73,16 @@ Taggarna `macrimi/hwencoderx:latest` och `macrimi/hwencoderx:4.0` hämtar samma 
 
 1. Pausa automatiska uppdateringar om du använder `latest`. Spara den gamla Compose-filen eller startkommandot och anteckna sökvägarna för `/input` och `/output`. Vänta tills det aktiva jobbet är klart och stoppa version 3. `docker compose stop` (Compose) · `docker stop hwencoderx` (Docker).
 2. Installera 4.0 i en ny mapp enligt [Konfigurera servern](#konfigurera-servern). Montera originalen skrivskyddade på `/input`. Välj en separat utdatamapp utanför indatamappen. Om båda sökvägarna var identiska, håll befintliga `_HEVC`-kopior utanför indatamappen så att de inte bearbetas igen.
-3. Skapa en beständig volym för `/config` och generera `HWENCODERX_TOKEN`. För Compose använder du filerna för 4.0 och anger `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` i `.env`. Med [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run) väljer du ett annat namn, till exempel `hwencoderx-v4`, för att behålla den gamla containern.
+3. Skapa en beständig volym för `/config` och ange det första lösenordet i `HWENCODERX_ADMIN_PASSWORD`. För Compose använder du filerna för 4.0 och anger `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` i `.env`. Med [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run) väljer du ett annat namn, till exempel `hwencoderx-v4`, för att behålla den gamla containern.
 4. Logga in via port `8098` och kontrollera GPU:n. Skapa reglerna på nytt i **konverteringsprofilen** och konfigurera Telegram under **inställningar**. Testa en video innan du aktiverar automatiskt läge.
 
 För att återgå till version 3 stoppar du 4.0 och startar den gamla containern med `docker compose start` i det ursprungliga projektet eller `docker start hwencoderx` om du använde det namnet.
 
 ### Från en tidigare 4.0-avbildning
 
-Vänta tills jobben är klara, stoppa tjänsten och säkerhetskopiera `/config`. Behåll nyckeln, sökvägarna och GPU-inställningarna. För Compose upprepar du kommandona för hämtning och start i [Konfigurera servern](#konfigurera-servern) med samma filer. För `docker run` återskapar du containern med samma monteringar. I ProxMenux väljer du uppdatering i OCI manager Apps.
+Vänta tills jobben är klara, stoppa tjänsten och säkerhetskopiera `/config`. Behåll monteringar och GPU-inställningar. Behåll kontona om `/config/admins.json` redan finns. Om du använde den gemensamma nyckeln ersätter du `HWENCODERX_TOKEN` med `HWENCODERX_ADMIN_PASSWORD` och anger ett nytt lösenord före start.
+
+Använd de uppdaterade Compose-filerna och upprepa kommandona för hämtning och start i [Konfigurera servern](#konfigurera-servern). Med `docker run` återskapar du containern med samma monteringar. I ProxMenux ändrar du LXC-miljön innan du uppdaterar avbildningen.
 
 ## Språk
 
@@ -101,7 +111,7 @@ Om TMDB saknar en översättning kan posten visa den ursprungliga titeln, en tom
 
 ## Första jobbet
 
-1. Öppen GPU-acceleration och kontrollera att kortet är klart. Använd Kontrollera GPU för att upprepa testerna efter uppdatering av föraren eller bilden.
+1. Öppna GPU-acceleration och kontrollera att kortet är klart. Använd Kontrollera GPU för att upprepa testerna efter uppdatering av drivrutinen eller bilden.
 2. I konverteringsprofil, skapa en regel och välj inmatningsformat och codecs. Ställ in operation, kvalitet och spår.
 3. Gå till filer och välj Skicka. Öppna en video för att granska dess detaljer. Använd testinställningar för att jämföra ett klipp eller Process för att köa filen.
 4. Följ jobbet i Aktivitet. När det slutar öppnar du raden under Slutförd för att se rekord- och bearbetningsdetaljerna.
@@ -164,7 +174,7 @@ Varje par ger den genomsnittliga förlusten och den 95: e percentilen av förlus
 - **Maximal genomsnittlig bitrate.** Ställ in ett videomål i Mbps.
 - **Maximal total storlek.** Inkluderar video, behållna spår och behållaren.
 
-Appen mäter resultatet och registrerar om målet var uppfyllt. För fristående videor kan det hoppa över omvandlingen växer eller om perceptuellt läge inte kan uppfylla båda målen. ISO följer policyn i nästa avsnitt.
+Programmet mäter resultatet och registrerar om målet nåddes. För enskilda videor utelämnas resultatet om filstorleken eller videons bithastighet ökar. Perceptuellt läge kräver också en mindre fil och att proverna uppnår kvalitetsmålet. ISO-titlar följer reglerna i nästa avsnitt.
 
 ### Jämförelse
 
@@ -188,16 +198,16 @@ Systemet tolkar skivnamnet, frågorna TMDB, läser på skärmen titlar och kan a
 En identifierad serie är organiserad av show och säsong.
 
 ```text
-Documentales/Series/Los Misterios de Egipto (2008)/
-  Temporada 01/
-    Los Misterios de Egipto (2008) S01E06 - Los Secretos del Valle de los Reyes.mkv
+Series/Serie 01/
+  Säsong 01/
+    Serie 01 S01E06.mkv
 ```
 
 När en match är osäker väntar titeln på identifiering i bearbetad. Öppna rekordet och bekräfta avsnittet. Editionsindex lagras i `/config/disc-index/`.
 
 ## Katalog och metadata
 
-Den officiella avbildningen på Docker Hub innehåller en gemensam TMDB-appnyckel för HWEncoderX. Du kan söka efter filmer och avsnitt och hämta metadata och omslag utan ett TMDB-konto eller en egen nyckel. Projektets nyckel är offentlig och kan hämtas ur avbildningen. Om du installerade den tidigare 4.0-avbildningen uppdaterar du den i OCI manager Apps eller kör `docker compose pull` och återskapar containern med Docker Compose. Servern söker i TMDB på det valda språket och återanvänder sparade bilder. Under **Inställningar → Katalog och metadata** visas TMDB-status och **Kontrollera anslutningen**. Fältet för nyckeln visas bara om servern saknar åtkomst.
+De officiella avbildningarna i båda registren innehåller HWEncoderX-programmets TMDB-nyckel. Du kan söka efter filmer och avsnitt och hämta metadata och omslag utan ett TMDB-konto eller en egen nyckel. Projektets nyckel är offentlig och kan hämtas ur avbildningen. Servern söker i TMDB på det valda språket och återanvänder sparade bilder. Under **Inställningar → Katalog och metadata** visas TMDB-status och **Kontrollera anslutningen**. Fältet för nyckeln visas bara om servern saknar åtkomst.
 
 - **Automatisk · Exakt titel och år.** Verifierade matcher tillåter utgångsorganisation och metadataexport. tvetydiga resultat kräver granskning.
 - **Öppna rekordet, sök efter titeln, kontrollera året och ange säsongen och avsnittet för en serie.** Bekräfta matchen och välj när du ska exportera eller organisera.

@@ -1,16 +1,14 @@
 # Validação dos perfis de GPU do HWEncoderX
 
-Testes nos dias 22 e 23 de dezembro de 2026. A seção 9 abrange a segunda calibração HDR para revisão 27.
-
 O banco de testes utilizou três GPU em dois sistemas. O sistema principal usou uma NVIDIA Quadro P1000 com NVENC e uma Intel Alder Lake-P GT1 (UHD Graphics) com Quick Sync. O segundo usou uma AMD Rembrandt Radeon 680M com VAAPI.
 
 ## 1. Resumo
 
-Sete filmes HEVC completos de 10 bits em 4K foram recomprimidos no modo Automático · Padrão. Comparamos 36 combinações de GPU e modo em clipes de três fontes UHD e 12 em um clipe AVC HD. Os resultados preservaram resolução, taxa de quadros, faixa dinâmica, áudio e legendas. Todos os sete controlos de integridade aprovados, incluindo HDR10 e Dolby Vision 8.1, sempre que aplicável. Seis posições por filme deram 42 medidas.
+Foram realizadas sete recompressões completas de três vídeos 4K HEVC de 10 bits no modo Automático · Padrão. Comparamos 36 combinações de GPU e modo em clipes de três fontes UHD e 12 em um clipe AVC HD. Os resultados preservaram resolução, taxa de quadros, faixa dinâmica, áudio e legendas. Todos os sete controlos de integridade aprovados, incluindo HDR10 e Dolby Vision 8.1, sempre que aplicável. Seis posições por filme deram 42 medidas.
 
-- O SE7EN apresentou economias substanciais com baixas perdas. A NVIDIA poupou 65,19% do tamanho do arquivo e a Intel poupou 69,47%. Ambas as versões pareciam idênticas na revisão visual.
-- Para La Odisea, A NVIDIA poupou 47,17% e a Intel poupou 41,69%. A Intel teve uma perda média máxima mais baixa nas seis cenas (6,11 versus 7,76).
-- Identidad era a fonte mais exigente. A NVIDIA poupou 30,29%, Intel 20,01% e AMD 12,86%. Intel e AMD tiveram perdas médias máximas semelhantes de 7,39 e 7,42 pontos. NVIDIA alcançou 8.49.
+- O Vídeo de teste 1 apresentou economias substanciais com baixas perdas. A NVIDIA poupou 65,19% do tamanho do arquivo e a Intel poupou 69,47%. Ambas as versões pareciam idênticas na revisão visual.
+- Para Vídeo de teste 2, A NVIDIA poupou 47,17% e a Intel poupou 41,69%. A Intel teve uma perda média máxima mais baixa nas seis cenas (6,11 versus 7,76).
+- Vídeo de teste 3 era a fonte mais exigente. A NVIDIA poupou 30,29%, Intel 20,01% e AMD 12,86%. Intel e AMD tiveram perdas médias máximas semelhantes de 7,39 e 7,42 pontos. NVIDIA alcançou 8.49.
 - Os perfis Standard UHD SDR deram resultados consistentes. HDR10 e Dolby Vision exigem um equilíbrio entre economia e detalhes, particularmente em NVIDIA em cenas exigentes.
 - A validação identificou e corrigiu um erro de precisão na verificação de sincronização de áudio. Os dados de origem copiados permaneceram intactos.
 
@@ -32,11 +30,13 @@ NVIDIA e Intel usaram o perfil 24 para seis codificações de comprimento comple
 
 ### Fontes e configurações
 
-| Origem | Resolução | Intervalo dinâmico | Duração do recipiente | Taxa de bits de vídeo original | Faixas de áudio e legendas | Clip solicitado |
-| --- | --- | --- | ---: | ---: | ---: | --- |
-| SE7EN (1995) | 3840 × 2160 · 10 bits | SDR | 02:06:50 | 92,13 Mbps | 8 / 3 | 00:31:42, 15 s |
-| La Odisea (2026) | 3840 × 2160 · 10 bits | HDR10 | 02:56:47 | 64,20 Mbps | 5 / 7 | 00:44:11, 15 s |
-| Identidad (2003) | 3840 × 2160 · 10 bits | Dolby Vision 8.1 | 01:30:01 | 87,46 Mbps | 3 / 8 | 00:22:30, 15 s |
+| Origem | Formato | Tamanho (GiB) | Resolução | Intervalo dinâmico | Duração do recipiente | Taxa de bits de vídeo original | Faixas de áudio e legendas | Clip solicitado |
+| --- | --- | ---: | --- | --- | ---: | ---: | ---: | --- |
+| Vídeo de teste 1 | MKV · HEVC | 91,57 | 3840 × 2160 · 10 bits | SDR | 02:06:50 | 92,13 Mbps | 8 / 3 | 00:31:42 · 15 s |
+| Vídeo de teste 2 | MKV · HEVC | 91,46 | 3840 × 2160 · 10 bits | HDR10 | 02:56:47 | 64,20 Mbps | 5 / 7 | 00:44:11 · 15 s |
+| Vídeo de teste 3 | MKV · HEVC | 58,43 | 3840 × 2160 · 10 bits | Dolby Vision 8.1 | 01:30:01 | 87,46 Mbps | 3 / 8 | 00:22:30 · 15 s |
+| Vídeo de teste 4 | MKV · AVC | 3,59 | 1920 × 1080 · 8 bits | SDR | 01:04:03 | 7,82 Mbps | 2 / 3 | 00:22:31 · 15 s |
+| Vídeo de teste 5 | MKV · AVC | 3,40 | 1920 × 960 · 8 bits | SDR | 00:47:50 | 8,89 Mbps | 2 / 3 | 00:11:57 · 15 s |
 
 As fontes de comprimento total são candidatos de alta taxa de bits para a recompressão UHD HEVC. Todos os testes retiveram MKV, resolução original, profundidade de 10 bits e cada faixa. Os filtros de imagem, escala, limites de compressão e modo perceptivo foram desativados. Cada codificador usou o mesmo clipe de vídeo-somente. O alinhamento de teclado deu 372, 384 e 408 quadros, com duração de 15,515, 16,058 e 17,141 segundos.
 
@@ -54,37 +54,37 @@ O HWEncoderX utiliza metas internas de qualidade. A referência Standard UHD SDR
 
 ### Tamanho e taxa de bits
 
-| Filme | GPU | Configuração padrão | Original (GiB) | Saída (GiB) | Total das poupanças | Poupança de vídeo | Original → vídeo de saída (Mbps) |
+| Vídeo | GPU | Configuração padrão | Original (GiB) | Saída (GiB) | Total das poupanças | Poupança de vídeo | Original → vídeo de saída (Mbps) |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| SE7EN | NVIDIA P1000 | CQ 23 | 91,57 | 31,88 | 65,19 % | 73,21 % | 92,13 → 24,68 |
-| SE7EN | Intel QSV | VBR 20,27 Mbps | 91,57 | 27,95 | 69,47 % | 78,02 % | 92,13 → 20,25 |
-| La Odisea | NVIDIA P1000 | CQ 22 | 91,46 | 48,31 | 47,17 % | 55,75 % | 64,20 → 28,41 |
-| La Odisea | Intel QSV | VBR 32,74 Mbps | 91,46 | 53,33 | 41,69 % | 49,26 % | 64,20 → 32,57 |
-| Identidad | NVIDIA P1000 | CQ 20 | 58,43 | 40,73 | 30,29 % | 32,18 % | 87,46 → 59,31 |
-| Identidad | Intel QSV | VBR 69,97 Mbps | 58,43 | 46,74 | 20,01 % | 21,27 % | 87,46 → 68,86 |
-| Identidad | AMD 680M | VBR 76,96 Mbps | 58,43 | 50,92 | 12,86 % | 13,67 % | 87,46 → 75,50 |
+| Vídeo de teste 1 | NVIDIA P1000 | CQ 23 | 91,57 | 31,88 | 65,19 % | 73,21 % | 92,13 → 24,68 |
+| Vídeo de teste 1 | Intel QSV | VBR 20,27 Mbps | 91,57 | 27,95 | 69,47 % | 78,02 % | 92,13 → 20,25 |
+| Vídeo de teste 2 | NVIDIA P1000 | CQ 22 | 91,46 | 48,31 | 47,17 % | 55,75 % | 64,20 → 28,41 |
+| Vídeo de teste 2 | Intel QSV | VBR 32,74 Mbps | 91,46 | 53,33 | 41,69 % | 49,26 % | 64,20 → 32,57 |
+| Vídeo de teste 3 | NVIDIA P1000 | CQ 20 | 58,43 | 40,73 | 30,29 % | 32,18 % | 87,46 → 59,31 |
+| Vídeo de teste 3 | Intel QSV | VBR 69,97 Mbps | 58,43 | 46,74 | 20,01 % | 21,27 % | 87,46 → 68,86 |
+| Vídeo de teste 3 | AMD 680M | VBR 76,96 Mbps | 58,43 | 50,92 | 12,86 % | 13,67 % | 87,46 → 75,50 |
 
 One GiB equals 2³⁰ bytes and Mbps means 10⁶ bits per second. As economias totais incluem áudio, legendas e sobrecarga de contêiner.
 
 ### Qualidade, integridade e desempenho
 
-| Filme | GPU | Média em 6 cenas | Pior média | Pior P95 | Cenas | Faixas (áudio / legendas) | HDR verificado | Tempo total (min) | Velocidade de codificação |
+| Vídeo | GPU | Média em 6 cenas | Pior média | Pior P95 | Cenas | Faixas (áudio / legendas) | HDR verificado | Tempo total (min) | Velocidade de codificação |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: |
-| SE7EN | NVIDIA P1000 | 2,46 | 2,81 | 2,98 | 6/6 | 8 / 3 · intacto | SDR | 64,8 | 2,52× |
-| SE7EN | Intel QSV | 2,52 | 2,85 | 3,64 | 6/6 | 8 / 3 · intacto | SDR | 93,3 | 1,63× |
-| La Odisea | NVIDIA P1000 | 4,98 | 7,76 | 9,00 | 6/6 | 5 / 7 · intacto | Sim · HDR10 | 142,2 | 2,25× |
-| La Odisea | Intel QSV | 3,66 | 6,11 | 8,53 | 6/6 | 5 / 7 · intacto | Sim · HDR10 | 260,8 | 1,14× |
-| Identidad | NVIDIA P1000 | 6,50 | 8,49 | 8,76 | 6/6 | 3 / 8 · intactos | Sim · Visão Dolby | 200,8 | 2,08× |
-| Identidad | Intel QSV | 5,25 | 7,39 | 9,28 | 6/6 | 3 / 8 · intactos | Sim · Visão Dolby | 181,5 | 1,22× |
-| Identidad | AMD 680M | 5,73 | 7,42 | 7,73 | 6/6 | 3 / 8 · intactos | Sim · Visão Dolby | 67,2 | 2,29× |
+| Vídeo de teste 1 | NVIDIA P1000 | 2,46 | 2,81 | 2,98 | 6/6 | 8 / 3 · intacto | SDR | 64,8 | 2,52× |
+| Vídeo de teste 1 | Intel QSV | 2,52 | 2,85 | 3,64 | 6/6 | 8 / 3 · intacto | SDR | 93,3 | 1,63× |
+| Vídeo de teste 2 | NVIDIA P1000 | 4,98 | 7,76 | 9,00 | 6/6 | 5 / 7 · intacto | Sim · HDR10 | 142,2 | 2,25× |
+| Vídeo de teste 2 | Intel QSV | 3,66 | 6,11 | 8,53 | 6/6 | 5 / 7 · intacto | Sim · HDR10 | 260,8 | 1,14× |
+| Vídeo de teste 3 | NVIDIA P1000 | 6,50 | 8,49 | 8,76 | 6/6 | 3 / 8 · intactos | Sim · Visão Dolby | 200,8 | 2,08× |
+| Vídeo de teste 3 | Intel QSV | 5,25 | 7,39 | 9,28 | 6/6 | 3 / 8 · intactos | Sim · Visão Dolby | 181,5 | 1,22× |
+| Vídeo de teste 3 | AMD 680M | 5,73 | 7,42 | 7,73 | 6/6 | 3 / 8 · intactos | Sim · Visão Dolby | 67,2 | 2,29× |
 
-Os tempos de fila incluem análise inicial, codificação, restauração HDR e verificação. A velocidade vem do estado final da codificação. Os tempos NVIDIA e Intel incluem o trabalho de E/S do NAS e GPU concorrente. O AMD usou o disco local. A transferência inicial de Identidad para AMD levou 89 minutos sobre uma ligação de 100 Mbps. As transferências e os controlos de recuperação adicionais foram cronometrados separadamente. A tabela mede o fluxo de trabalho como um todo. Registros periódicos usam relógios diferentes em cada sistema. O tempo total de fila e a velocidade de codificação relatada são as medidas mais confiáveis.
+Os tempos de fila incluem análise inicial, codificação, restauração HDR e verificação. A velocidade vem do estado final da codificação. Os tempos NVIDIA e Intel incluem o trabalho de E/S do NAS e GPU concorrente. O AMD usou o disco local. A transferência inicial de Vídeo de teste 3 para AMD levou 89 minutos sobre uma ligação de 100 Mbps. As transferências e os controlos de recuperação adicionais foram cronometrados separadamente. A tabela mede o fluxo de trabalho como um todo. Registros periódicos usam relógios diferentes em cada sistema. O tempo total de fila e a velocidade de codificação relatada são as medidas mais confiáveis.
 
 ### Perda por cena para cada filme
 
 Cada célula mostra perda média / P95 para as mesmas posições de vídeo.
 
-#### SE7EN
+#### Vídeo de teste 1
 
 | Posição | Tempo (s) | NVIDIA P1000 | Intel QSV |
 | --- | ---: | ---: | ---: |
@@ -95,7 +95,7 @@ Cada célula mostra perda média / P95 para as mesmas posições de vídeo.
 | 70 % | 5326,905 | 2,38 / 2,49 | 2,33 / 2,96 |
 | 85 % | 6468,379 | 2,81 / 2,92 | 2,85 / 3,64 |
 
-#### La Odisea
+#### Vídeo de teste 2
 
 | Posição | Tempo (s) | NVIDIA P1000 | Intel QSV |
 | --- | ---: | ---: | ---: |
@@ -106,7 +106,7 @@ Cada célula mostra perda média / P95 para as mesmas posições de vídeo.
 | 70 % | 7424,876 | 7,76 / 9,00 | 6,11 / 6,75 |
 | 85 % | 9015,924 | 5,23 / 5,60 | 3,97 / 4,79 |
 
-#### Identidad
+#### Vídeo de teste 3
 
 | Posição | Tempo (s) | NVIDIA P1000 | Intel QSV | AMD 680M |
 | --- | ---: | ---: | ---: | ---: |
@@ -121,7 +121,7 @@ Cada célula mostra perda média / P95 para as mesmas posições de vídeo.
 
 CQ (NVIDIA), ICQ (Intel) e QP (AMD) são escalas específicas do codificador. VBR é a variável alvo bitrate em Mbps calculado a partir da fonte completa bitrate de vídeo. As economias aqui se aplicam aos clipes de vídeo. As últimas medições alinhadas para cada configuração incluem testes antes da revisão final do perfil. Os resultados da NVIDIA Dolby Vision para CQ 18/20/22 são agrupados pelo valor testado, correspondendo à qualidade, padrão e compressão na revisão 24.
 
-### SE7EN · 4K SDR
+### Vídeo de teste 1 · 4K SDR
 
 | GPU | Modo | Configuração testada | Poupança de vídeo | Perda média máxima | P95 | Objectivo perceptivo |
 | --- | --- | --- | ---: | ---: | ---: | --- |
@@ -138,7 +138,7 @@ CQ (NVIDIA), ICQ (Intel) e QP (AMD) são escalas específicas do codificador. VB
 | AMD VAAPI | Compressão | QP 22 | 90,57 % | 4,39 | 4,64 | — |
 | AMD VAAPI | Perceptivo | QP 25 | 94,01 % | 5,67 | 6,01 | Met |
 
-### La Odisea · 4K HDR10
+### Vídeo de teste 2 · 4K HDR10
 
 | GPU | Modo | Configuração testada | Poupança de vídeo | Perda média máxima | P95 | Objectivo perceptivo |
 | --- | --- | --- | ---: | ---: | ---: | --- |
@@ -155,7 +155,7 @@ CQ (NVIDIA), ICQ (Intel) e QP (AMD) são escalas específicas do codificador. VB
 | AMD VAAPI | Compressão | QP 18 | 72,19 % | 5,74 | 9,68 | — |
 | AMD VAAPI | Perceptivo | QP 19 | 74,81 % | 6,49 | 9,99 | Met |
 
-### Identidad · 4K DV 8.1
+### Vídeo de teste 3 · 4K DV 8.1
 
 | GPU | Modo | Configuração testada | Poupança de vídeo | Perda média máxima | P95 | Objectivo perceptivo |
 | --- | --- | --- | ---: | ---: | ---: | --- |
@@ -174,9 +174,9 @@ CQ (NVIDIA), ICQ (Intel) e QP (AMD) são escalas específicas do codificador. VB
 
 ### Interpretar a calibração
 
-- O SE7EN apresenta uma margem de poupança substancial. Os três modos seguem a ordem esperada de poupança e perda. Para NVENC e QSV, a economia de vídeo padrão de comprimento completo está perto dos resultados do clipe. Todos os três codificadores alcançaram o alvo perceptivo na amostra com economia acima de 93%. As economias de amostra podem diferir dos resultados de duração completa.
-- Para La Odisea, todos os três perfis padrão atendem ao alvo perceptivo no clipe. A cena mais exigente na análise completa altera o resultado na NVIDIA. Os 36 testes suportam perfis separados por GPU e sinal para SDR e HDR.
-- Em Identidad, o NVENC CQ 18 salvou apenas 1,75% do vídeo na amostra. O CQ 20 economizou 29,19% com maior perda. O QSV com ICQ 3 produziu um arquivo 90,28% maior no primeiro teste, enquanto o ICQ 6 aumentou em 25,27%. O modo perceptivo QSV anterior selecionou o ICQ 8 com economia de 0,21% e perda máxima de 7,18. A revisão 24 VBR obteve 26,06% com 7,07 pontos e P95 de 9,69. Isso suporta o Quick Sync VBR adaptativo para UHD de alta densidade.
+- O Vídeo de teste 1 apresenta uma margem de poupança substancial. Os três modos seguem a ordem esperada de poupança e perda. Para NVENC e QSV, a economia de vídeo padrão de comprimento completo está perto dos resultados do clipe. Todos os três codificadores alcançaram o alvo perceptivo na amostra com economia acima de 93%. As economias de amostra podem diferir dos resultados de duração completa.
+- Para Vídeo de teste 2, todos os três perfis padrão atendem ao alvo perceptivo no clipe. A cena mais exigente na análise completa altera o resultado na NVIDIA. Os 36 testes suportam perfis separados por GPU e sinal para SDR e HDR.
+- Em Vídeo de teste 3, o NVENC CQ 18 salvou apenas 1,75% do vídeo na amostra. O CQ 20 economizou 29,19% com maior perda. O QSV com ICQ 3 produziu um arquivo 90,28% maior no primeiro teste, enquanto o ICQ 6 aumentou em 25,27%. O modo perceptivo QSV anterior selecionou o ICQ 8 com economia de 0,21% e perda máxima de 7,18. A revisão 24 VBR obteve 26,06% com 7,07 pontos e P95 de 9,69. Isso suporta o Quick Sync VBR adaptativo para UHD de alta densidade.
 - No Radeon, o QP funcionou melhor do que o uso de bitrates Intel para SDR e HDR10. No Dolby Vision, o QP 14 aumentou o tamanho em 17,75%. Calibrado VBR evitou esse aumento na amostra. Modo perceptivo salvou 10,04% com perda máxima de 7,40. As novas configurações de AMD retêm QP para SDR e HDR10 e usam VBR para Dolby Vision denso quando disponível.
 
 ### Configurações para as fontes de alta taxa testadas
@@ -212,17 +212,17 @@ As percentagens de VBR expressam a taxa de bits de vídeo- alvo como uma fraçã
 | AMD 680M | Compressão | QP 20 | 61,01 % | 9,84 | 10,34 | — |
 | AMD 680M | Perceptivo | QP 17 | 4,64 % | 7,22 | 7,82 | Errou. |
 
-A referência é Yellowstone S05E01, com um clipe de 15 segundos solicitado às 00:22:31. O bloco atual tem 432 quadros, dura 18.018 segundos e contém 12.133.049 bytes de vídeo. A taxa de bits de vídeo fonte completa é de 7.82 Mbps. Esta fonte HD previamente compactada oferece economias diferentes da recompressão UHD.
+A referência é Vídeo de teste 4, com um clipe de 15 segundos solicitado às 00:22:31. O bloco atual tem 432 quadros, dura 18.018 segundos e contém 12.133.049 bytes de vídeo. A taxa de bits de vídeo fonte completa é de 7.82 Mbps. Esta fonte HD previamente compactada oferece economias diferentes da recompressão UHD.
 
-A verificação final isolada das três predefinições e modo perceptivo em P1000 e Intel usou revisão 24 e a mesma referência que AMD. O padrão CQ 26, ICQ 14 e QP 18 economizaram 23,29%, 48,76% e 51,72%, com perdas máximas de 8,27, 9,27 e 8,97. Neste clipe desafiador, nenhum atingiu tanto o alvo perceptivo HD (3.5/7) quanto o objetivo de economia. As linhas perceptuais mostram o candidato de teste disponível e o alvo perdido. Em Yellowstone S05E12, o ICQ 14 salvou 30,69% com uma perda de 3,21 e P95 de 4,30, atingindo o alvo. Mantenha configurações separadas para conversão AVC e recompressão UHD.
+A verificação final isolada das três predefinições e modo perceptivo em P1000 e Intel usou revisão 24 e a mesma referência que AMD. O padrão CQ 26, ICQ 14 e QP 18 economizaram 23,29%, 48,76% e 51,72%, com perdas máximas de 8,27, 9,27 e 8,97. Neste clipe desafiador, nenhum atingiu tanto o alvo perceptivo HD (3.5/7) quanto o objetivo de economia. As linhas perceptuais mostram o candidato de teste disponível e o alvo perdido. Em Vídeo de teste 5, o ICQ 14 salvou 30,69% com uma perda de 3,21 e P95 de 4,30, atingindo o alvo. Mantenha configurações separadas para conversão AVC e recompressão UHD.
 
 Os testes de qualidade iniciais Priorizar com CQ 19 e ICQ 7 aumentou o tamanho em 94,52% e 54,39%. Os padrões revisados evitar essas configurações para esta classe. Em Radeon, Priorizar a compressão mudou de QP 22 (68,14% de economia, 11,00 de perda) para QP 20 (61,01% de economia, 9,84 de perda) após testar valores intermediários.
 
 ## 6. Verificação de áudio HDR
 
-Durante a verificação de La Odisea e Identidad, a subtração de pontos flutuantes fez com que algumas recompressões falhassem. MKVToolNix pode mudar certas datas de pacotes DTS em até 3 ms. Através de um longo filme, uma diferença exata de 3 ms pode ser representada como 3,000000000156 ms, desencadeando incorretamente a condição > 0,003.
+Durante a verificação de Vídeo de teste 2 e Vídeo de teste 3, a subtração de pontos flutuantes fez com que algumas recompressões falhassem. MKVToolNix pode mudar certas datas de pacotes DTS em até 3 ms. Através de um longo filme, uma diferença exata de 3 ms pode ser representada como 3,000000000156 ms, desencadeando incorretamente a condição > 0,003.
 
-A verificação completa da NVIDIA para La Odisea cobriu cinco faixas de áudio e sete legendas. Ele identificou 486 falsas rejeições em pacotes DTS, com diferenças máximas de exatamente 3.000 μs, contagens idênticas e hashes correspondentes em cada faixa. Identidad em AMD mostrou oito falsas rejeições de DTS com a mesma diferença exata. Os resultados da Intel para La Odisea e Identidad foram recuperados repetindo a verificação completa.
+A verificação completa da NVIDIA para Vídeo de teste 2 cobriu cinco faixas de áudio e sete legendas. Ele identificou 486 falsas rejeições em pacotes DTS, com diferenças máximas de exatamente 3.000 μs, contagens idênticas e hashes correspondentes em cada faixa. Vídeo de teste 3 em AMD mostrou oito falsas rejeições de DTS com a mesma diferença exata. Os resultados da Intel para Vídeo de teste 2 e Vídeo de teste 3 foram recuperados repetindo a verificação completa.
 
 A nova função `hdr.timeline_matches` compara timestamps inteiros de microsegundo na precisão ffsprobe. Ele mantém a tolerância de 3 ms para restauração HDR e 2 ms, quando anteriormente aplicável. Cópia verificação, recompressão HDR e amostras usá-lo. Um teste de regressão cobre o limite exato e os valores para além dele. Hash, contagem de pacotes e verificação de metadados HDR permanecem ativos. Os arquivos recuperados só foram publicados após verificação de todas as faixas, metadados e timing.
 
@@ -240,11 +240,11 @@ A primeira execução completa do AMD foi repetida porque a saída temporária t
 
 | Fonte / GPU | Observação de comprimento total | Ensaio proposto |
 | --- | --- | --- |
-| La Odisea · NVENC | 47,17% poupanças, pior média 7,76 / P95 9.00. A média excede a referência padrão de HDR de 6/9. | Compare o CQ 21 e 20 ao CQ 22 com 7424.876 s (70%) e outra cena desafiadora. Mantenha o ajuste que reduz a perda mantendo as economias adequadas. |
-| La Odisea · QSV | 41.69 h., 6.11 / 8.53. está muito perto do HDR de referência padrão. | Comece com VBR 51% e teste 53-55% para recuperar a margem de 0,11 ponto na cena em 70%. |
-| Identidad · NVENC | 30.29% de poupança, 8.49 / 8.76. A maior redução do Dolby Vision e a maior perda média dos três codificadores. | Teste CQ 19 contra 20 a 540.165 s (10%). O estudo perceptivo anterior selecionou CQ 19 e atingiu 7,5/11 com menor economia. |
-| Identidad · QSV | 20.01, 7.39 / 9.28. Atende ao objetivo específico 4K utilizado, com margem reduzida. | Compare a VBR 88% a 80% e, se necessário, 91%. Mantenha o ajuste atendendo ao alvo de fidelidade escolhido. |
-| Identidad · Radeon | 12.86% de poupança, 7.42 / 7.73. Metadados e faixas são preservados. Aumentando a taxa de bits de 88% para 96% mal melhora a amostra. | Mantener 88 % como referencia de equilibrio y revisar el perceptual por escena. Probar la zona intermedia y verificar si el aumento de bitrate mejora realmente el detalle. |
+| Vídeo de teste 2 · NVENC | 47,17% poupanças, pior média 7,76 / P95 9.00. A média excede a referência padrão de HDR de 6/9. | Compare o CQ 21 e 20 ao CQ 22 com 7424.876 s (70%) e outra cena desafiadora. Mantenha o ajuste que reduz a perda mantendo as economias adequadas. |
+| Vídeo de teste 2 · QSV | 41.69 h., 6.11 / 8.53. está muito perto do HDR de referência padrão. | Comece com VBR 51% e teste 53-55% para recuperar a margem de 0,11 ponto na cena em 70%. |
+| Vídeo de teste 3 · NVENC | 30.29% de poupança, 8.49 / 8.76. A maior redução do Dolby Vision e a maior perda média dos três codificadores. | Teste CQ 19 contra 20 a 540.165 s (10%). O estudo perceptivo anterior selecionou CQ 19 e atingiu 7,5/11 com menor economia. |
+| Vídeo de teste 3 · QSV | 20.01, 7.39 / 9.28. Atende ao objetivo específico 4K utilizado, com margem reduzida. | Compare a VBR 88% a 80% e, se necessário, 91%. Mantenha o ajuste atendendo ao alvo de fidelidade escolhido. |
+| Vídeo de teste 3 · Radeon | 12.86% de poupança, 7.42 / 7.73. Metadados e faixas são preservados. Aumentando a taxa de bits de 88% para 96% mal melhora a amostra. | Mantener 88 % como referencia de equilibrio y revisar el perceptual por escena. Probar la zona intermedia y verificar si el aumento de bitrate mejora realmente el detalle. |
 
 Estas configurações são candidatos para a próxima revisão. Teste-os em cenas exigentes para equilibrar a compressão e a qualidade.
 
@@ -253,7 +253,7 @@ Estas configurações são candidatos para a próxima revisão. Teste-os em cena
 - Três GPUs específicas foram medidas. Novas revisões de hardware e driver exigem seus próprios testes.
 - Os três modos automáticos e o modo perceptivo foram comparados em 36 ensaios de Clip HEVC UHD e 12 ensaios de CVA HD.
 - O Radeon completou a fonte Dolby Vision. Os resultados SDR e HDR10 são para clipes. Os tempos de processamento refletem diferenças na restauração de E/S e metadados.
-- Medições de camada de base HDR e verificações de metadados do Dolby Vision fornecem evidências objetivas. A avaliação subjetiva depende do modo de TV e de exibição. SE7EN foi revisado visualmente.
+- Medições de camada de base HDR e verificações de metadados do Dolby Vision fornecem evidências objetivas. A avaliação subjetiva depende do modo de TV e de exibição. Vídeo de teste 1 foi revisado visualmente.
 - As economias dependem da taxa de bits fonte, conteúdo, grão, movimento, faixa dinâmica e faixas retidas. Os resultados de comprimento total podem diferir das amostras.
 
 ## 8. Verificação dos resultados
@@ -264,7 +264,7 @@ Os vídeos e registros brutos pertencem ao ambiente de teste. Este relatório pu
 
 ## 9. Segunda calibração HDR10 e Dolby Vision · revisão 27
 
-Em 23 de dezembro, 82 ensaios de recompressão válidos de UHD HEVC usaram dois clipes adicionais de La Odisea (HDR10, 64,20 Mbps) e dois de Identidad (Dolby Vision 8.1, 87,46 Mbps). As cenas foram de 10% e 70% de La Odisea e 10% e 85% de Identidad, correspondendo aos testes de comprimento total. Cada clipe contém 377 a 387 quadros, aproximadamente 16 segundos. Foram comparadas duas janelas de 24 quadros por clipe, no instante verificado e cinco segundos depois. Todas as 82 saídas passaram no quadro, resolução, profundidade e verificação de metadados HDR. Utilizamos o método VMAF e o modelo 4K da seção 2. As economias combinadas usam bytes de vídeo totais em ambos os clipes. Perda média e P95 mostram o pior de quatro janelas para cada configuração.
+82 ensaios de recompressão válidos de UHD HEVC usaram dois clipes adicionais de Vídeo de teste 2 (HDR10, 64,20 Mbps) e dois de Vídeo de teste 3 (Dolby Vision 8.1, 87,46 Mbps). As cenas foram de 10% e 70% de Vídeo de teste 2 e 10% e 85% de Vídeo de teste 3, correspondendo aos testes de comprimento total. Cada clipe contém 377 a 387 quadros, aproximadamente 16 segundos. Foram comparadas duas janelas de 24 quadros por clipe, no instante verificado e cinco segundos depois. Todas as 82 saídas passaram no quadro, resolução, profundidade e verificação de metadados HDR. Utilizamos o método VMAF e o modelo 4K da seção 2. As economias combinadas usam bytes de vídeo totais em ambos os clipes. Perda média e P95 mostram o pior de quatro janelas para cada configuração.
 
 Os quadros finais de alguns clipes tinham cadência irregular na fronteira do GOP. Quatro execuções iniciais do QSV com reordenamento de quadros falharam porque os valores do DTS não eram monotônicos. Eles foram repetidos com `qsv_no_b_frames`. Os resultados do QSV aqui usam esse caminho de exemplo. Os testes de comprimento total anteriores usaram reordenamento de quadros adaptativos. Todas as quatro amostras utilizaram o mesmo método QSV. São necessários novos testes completos antes de comparar essas economias com a seção 3.
 
@@ -292,7 +292,7 @@ Os quadros finais de alguns clipes tinham cadência irregular na fronteira do GO
 | Dolby Vision | AMD 680M | Compressão | VBR 74 % → VBR 80 % | 27,72 → 21,46 % | 11,30 → 10,78 | 13,27 → 13,34 |
 
 - Padrão HDR10. NVIDIA CQ 19, Intel VBR 60% e AMD QP 10 atendem a referência 6/9 em todas as quatro janelas, com economia de cerca de 31%, 43% e 38%. A inteligência em 58% também atingiu 5,98 pontos. A configuração de 60% dá uma pequena margem de fidelidade. AMD precisa de uma redução maior na QP do que a proposta inicialmente. A compressão utiliza QP 11 porque QP 12 excede ligeiramente a média de perda de referência de 7,5.
-- Dolby Vision. Os novos valores reduzem a perda medida mantendo uma economia positiva em ambos os clipes. Na segunda janela a 85% da Identidad, mesmo os modos de fidelidade mais elevados excedem a média padrão de perda de referência de 6 pontos. Taxas de bits próximas ao original dão retornos decrescentes. A análise perceptual por arquivo mantém seus alvos originais e pontos de partida. NVIDIA CQ 20 é preferível ao CQ 21 para compressão nesta janela. Intel VBR 80% melhora P95 mais de 78%. AMD VBR 90% equilibra qualidade e economia melhores que 92%.
+- Dolby Vision. Os novos valores reduzem a perda medida mantendo uma economia positiva em ambos os clipes. Na segunda janela a 85% da Vídeo de teste 3, mesmo os modos de fidelidade mais elevados excedem a média padrão de perda de referência de 6 pontos. Taxas de bits próximas ao original dão retornos decrescentes. A análise perceptual por arquivo mantém seus alvos originais e pontos de partida. NVIDIA CQ 20 é preferível ao CQ 21 para compressão nesta janela. Intel VBR 80% melhora P95 mais de 78%. AMD VBR 90% equilibra qualidade e economia melhores que 92%.
 - As alterações aplicam-se à recompressão automática UHD HEVC HDR de fontes de alta densidade e seus pontos de interpolação. SDR, conversão AVC e configurações perceptuais mantêm perfis separados.
 - A revisão 27 está pronta para revisão. Estas medidas cobrem clipes. Os resultados de comprimento acima usam perfis anteriores.
 
@@ -346,59 +346,59 @@ Os quadros finais de alguns clipes tinham cadência irregular na fronteira do GO
 
 A análise perceptual independente utiliza uma tela de reprodução 3840 × 2160 e o modelo VMAF para a distância de visualização selecionada quando o alvo é 4K. Ambos os sinais são instalados na mesma tela usando Lanczos, com barras onde a proporção de aspecto requer. A resolução original preserva as dimensões codificadas. Medições completas de perfil HD e automáticas mantêm sua calibração anterior.
 
-Os testes utilizaram Yellowstone 5a temporada de episódios 1 (1920 × 1080) e 12 (1920 × 960), AVC SDR. Comparamos 18 codificadores HEVC da GPU com duas janelas alinhadas de 24 quadros por arquivo, cada uma sob três condições de exibição. Os critérios de perda média/P95 são 3,5/7 para Full HD, 6/9 para 4K à distância normal e 3/6 para close 4K.
+Os testes utilizaram os vídeos de teste 4 e 5 em AVC SDR. Comparamos 18 codificadores HEVC da GPU com duas janelas alinhadas de 24 quadros por arquivo, cada uma sob três condições de exibição. Os critérios de perda média/P95 são 3,5/7 para Full HD, 6/9 para 4K à distância normal e 3/6 para close 4K.
 
-| Episódio | GPU | Configuração fixa | Poupança de amostras | Média HD completa/P95 | 4K média de distância normal/P95 | Média de fechamento de 4K/P95 |
+| Vídeo | GPU | Configuração fixa | Poupança de amostras | Média HD completa/P95 | 4K média de distância normal/P95 | Média de fechamento de 4K/P95 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| E01 | NVIDIA P1000 | 24 | -1,61 % | 7,26/7,73 | 9,43/9,76 | 12,49/12,77 |
-| E01 | NVIDIA P1000 | 25 | 12,42 % | 7,81/8,04 | 10,19/10,37 | 13,74/14,19 |
-| E01 | NVIDIA P1000 | 26 | 23,29 % | 8,27/8,91 | 10,80/11,50 | 14,43/15,20 |
-| E01 | Intel QSV | 11 | 8,55 % | 7,53/9,52 | 9,64/12,49 | 12,22/14,89 |
-| E01 | Intel QSV | 13 | 36,95 % | 8,68/10,12 | 11,16/13,60 | 14,33/16,63 |
-| E01 | Intel QSV | 14 | 48,76 % | 9,27/10,43 | 12,07/14,13 | 15,58/17,72 |
-| E01 | AMD 680M | 16 | -7,55 % | 6,26/6,58 | 7,76/7,98 | 10,36/10,92 |
-| E01 | AMD 680M | 17 | 4,64 % | 7,22/7,82 | 8,83/9,20 | 11,64/11,84 |
-| E01 | AMD 680M | 18 | 51,72 % | 8,97/9,41 | 11,53/12,35 | 14,98/15,26 |
-| E12 | NVIDIA P1000 | 23 | 7,83 % | 3,84/4,31 | 7,28/7,57 | 7,16/7,56 |
-| E12 | NVIDIA P1000 | 24 | 21,74 % | 4,22/4,48 | 7,81/8,54 | 7,85/8,14 |
-| E12 | NVIDIA P1000 | 26 | 44,82 % | 5,00/5,23 | 8,84/9,44 | 9,33/9,98 |
-| E12 | Intel QSV | 12 | -5,52 % | 2,72/3,57 | 5,61/7,03 | 4,58/6,04 |
-| E12 | Intel QSV | 14 | 30,69 % | 3,40/4,30 | 6,52/7,63 | 5,89/7,16 |
-| E12 | Intel QSV | 16 | 56,56 % | 4,24/5,15 | 7,53/8,78 | 7,26/8,46 |
-| E12 | AMD 680M | 16 | -25,06 % | 2,77/3,07 | 5,70/6,21 | 4,79/5,08 |
-| E12 | AMD 680M | 17 | -6,59 % | 3,21/3,51 | 6,26/6,73 | 5,67/5,99 |
-| E12 | AMD 680M | 18 | 46,18 % | 4,02/4,42 | 7,32/7,54 | 7,06/7,38 |
+| Vídeo de teste 4 | NVIDIA P1000 | 24 | -1,61 % | 7,26/7,73 | 9,43/9,76 | 12,49/12,77 |
+| Vídeo de teste 4 | NVIDIA P1000 | 25 | 12,42 % | 7,81/8,04 | 10,19/10,37 | 13,74/14,19 |
+| Vídeo de teste 4 | NVIDIA P1000 | 26 | 23,29 % | 8,27/8,91 | 10,80/11,50 | 14,43/15,20 |
+| Vídeo de teste 4 | Intel QSV | 11 | 8,55 % | 7,53/9,52 | 9,64/12,49 | 12,22/14,89 |
+| Vídeo de teste 4 | Intel QSV | 13 | 36,95 % | 8,68/10,12 | 11,16/13,60 | 14,33/16,63 |
+| Vídeo de teste 4 | Intel QSV | 14 | 48,76 % | 9,27/10,43 | 12,07/14,13 | 15,58/17,72 |
+| Vídeo de teste 4 | AMD 680M | 16 | -7,55 % | 6,26/6,58 | 7,76/7,98 | 10,36/10,92 |
+| Vídeo de teste 4 | AMD 680M | 17 | 4,64 % | 7,22/7,82 | 8,83/9,20 | 11,64/11,84 |
+| Vídeo de teste 4 | AMD 680M | 18 | 51,72 % | 8,97/9,41 | 11,53/12,35 | 14,98/15,26 |
+| Vídeo de teste 5 | NVIDIA P1000 | 23 | 7,83 % | 3,84/4,31 | 7,28/7,57 | 7,16/7,56 |
+| Vídeo de teste 5 | NVIDIA P1000 | 24 | 21,74 % | 4,22/4,48 | 7,81/8,54 | 7,85/8,14 |
+| Vídeo de teste 5 | NVIDIA P1000 | 26 | 44,82 % | 5,00/5,23 | 8,84/9,44 | 9,33/9,98 |
+| Vídeo de teste 5 | Intel QSV | 12 | -5,52 % | 2,72/3,57 | 5,61/7,03 | 4,58/6,04 |
+| Vídeo de teste 5 | Intel QSV | 14 | 30,69 % | 3,40/4,30 | 6,52/7,63 | 5,89/7,16 |
+| Vídeo de teste 5 | Intel QSV | 16 | 56,56 % | 4,24/5,15 | 7,53/8,78 | 7,26/8,46 |
+| Vídeo de teste 5 | AMD 680M | 16 | -25,06 % | 2,77/3,07 | 5,70/6,21 | 4,79/5,08 |
+| Vídeo de teste 5 | AMD 680M | 17 | -6,59 % | 3,21/3,51 | 6,26/6,73 | 5,67/5,99 |
+| Vídeo de teste 5 | AMD 680M | 18 | 46,18 % | 4,02/4,42 | 7,32/7,54 | 7,06/7,38 |
 
-No episódio 12, o Intel ICQ 14 reduziu o tamanho em 30,69%. A perda média em HD total de 3,40 atinge o objetivo de 3,5. A simulação de uma tela 4K à distância normal eleva a perda média para 6,52 pontos, acima do alvo de 6. Isto mostra por que a tela de exibição importa para fontes HD.
+No vídeo de teste 5, Intel ICQ 14 reduziu o tamanho em 30,69%. A perda média em HD total de 3,40 atinge o objetivo de 3,5. A simulação de uma tela 4K à distância normal eleva a perda média para 6,52 pontos, acima do alvo de 6. Isto mostra por que a tela de exibição importa para fontes HD.
 
 ### Validação da pesquisa perceptiva
 
 O otimizador foi executado em ambos os clipes com três GPUs e três condições de exibição. Os resultados descrevem a economia de amostra real e o alvo medido.
 
-| Episódio | GPU | Visualização | Resultado | Tempo de análise |
+| Vídeo | GPU | Visualização | Resultado | Tempo de análise |
 | --- | --- | --- | --- | ---: |
-| E12 | NVIDIA P1000 | Full HD | Manter original | 18,5 s |
-| E12 | NVIDIA P1000 | 4K à distância normal | Manter original | 26,9 s |
-| E12 | NVIDIA P1000 | 4K de perto | Manter original | 31,1 s |
-| E12 | Intel QSV | Full HD |  30,69 % | 12,5 s |
-| E12 | Intel QSV | 4K à distância normal | Manter original | 24,3 s |
-| E12 | Intel QSV | 4K de perto | Manter original | 32,5 s |
-| E01 | NVIDIA P1000 | Full HD | Manter original | 18,7 s |
-| E01 | NVIDIA P1000 | 4K à distância normal | Manter original | 29,0 s |
-| E01 | NVIDIA P1000 | 4K de perto | Manter original | 34,7 s |
-| E01 | Intel QSV | Full HD | Manter original | 30,9 s |
-| E01 | Intel QSV | 4K à distância normal | Manter original | 40,1 s |
-| E01 | Intel QSV | 4K de perto | Manter original | 48,9 s |
-| E12 | AMD 680M | Full HD | Manter original | 11,4 s |
-| E12 | AMD 680M | 4K à distância normal | Manter original | 23,3 s |
-| E12 | AMD 680M | 4K de perto | Manter original | 35,7 s |
-| E01 | AMD 680M | Full HD | Manter original | 15,5 s |
-| E01 | AMD 680M | 4K à distância normal | Manter original | 28,6 s |
-| E01 | AMD 680M | 4K de perto | Manter original | 35,4 s |
+| Vídeo de teste 5 | NVIDIA P1000 | Full HD | Manter original | 18,5 s |
+| Vídeo de teste 5 | NVIDIA P1000 | 4K à distância normal | Manter original | 26,9 s |
+| Vídeo de teste 5 | NVIDIA P1000 | 4K de perto | Manter original | 31,1 s |
+| Vídeo de teste 5 | Intel QSV | Full HD |  30,69 % | 12,5 s |
+| Vídeo de teste 5 | Intel QSV | 4K à distância normal | Manter original | 24,3 s |
+| Vídeo de teste 5 | Intel QSV | 4K de perto | Manter original | 32,5 s |
+| Vídeo de teste 4 | NVIDIA P1000 | Full HD | Manter original | 18,7 s |
+| Vídeo de teste 4 | NVIDIA P1000 | 4K à distância normal | Manter original | 29,0 s |
+| Vídeo de teste 4 | NVIDIA P1000 | 4K de perto | Manter original | 34,7 s |
+| Vídeo de teste 4 | Intel QSV | Full HD | Manter original | 30,9 s |
+| Vídeo de teste 4 | Intel QSV | 4K à distância normal | Manter original | 40,1 s |
+| Vídeo de teste 4 | Intel QSV | 4K de perto | Manter original | 48,9 s |
+| Vídeo de teste 5 | AMD 680M | Full HD | Manter original | 11,4 s |
+| Vídeo de teste 5 | AMD 680M | 4K à distância normal | Manter original | 23,3 s |
+| Vídeo de teste 5 | AMD 680M | 4K de perto | Manter original | 35,7 s |
+| Vídeo de teste 4 | AMD 680M | Full HD | Manter original | 15,5 s |
+| Vídeo de teste 4 | AMD 680M | 4K à distância normal | Manter original | 28,6 s |
+| Vídeo de teste 4 | AMD 680M | 4K de perto | Manter original | 35,4 s |
 
-No episódio 12, o Intel ICQ 14 atingiu o alvo Full HD com 30,69% de economia. Na distância normal de 4K, o ICQ 13 salvou 13,67%, mas perdeu 6,21 pontos na janela mais exigente (alvo 6). O ICQ 12 perdeu 5,72 pontos, mas o clipe cresceu 5,52%. O otimizador pulou a conversão.
+No vídeo de teste 5, Intel ICQ 14 atingiu o alvo Full HD com 30,69% de economia. Na distância normal de 4K, o ICQ 13 salvou 13,67%, mas perdeu 6,21 pontos na janela mais exigente (alvo 6). O ICQ 12 perdeu 5,72 pontos, mas o clipe cresceu 5,52%. O otimizador pulou a conversão.
 
-Nós também testamos o caminho de episódio completo no Intel QSV, usando cinco janelas em todo o tempo de execução 47:50 do episódio 12. A análise terminou em 17,3 segundos dentro do orçamento de 90 segundos. Nenhuma configuração atingiu objetivos de qualidade e economia. O ICQ 3 obteve perda de 3,97/6,55 com crescimento estimado de 262,2% nas janelas. O original foi retido e o episódio completo foi deixado sem codificação.
+Nós também testamos o caminho de episódio completo no Intel QSV, usando cinco janelas em todo o tempo de execução 47:50 do vídeo de teste 5. A análise terminou em 17,3 segundos dentro do orçamento de 90 segundos. Nenhuma configuração atingiu objetivos de qualidade e economia. O ICQ 3 obteve perda de 3,97/6,55 com crescimento estimado de 262,2% nas janelas. O original foi retido e o episódio completo foi deixado sem codificação.
 
 A nova tela perceptual passou em 223 testes Python e na suíte UI. As rotas NVIDIA e Intel foram verificadas com revisão de 24 perfis.
 
@@ -406,38 +406,38 @@ A nova tela perceptual passou em 223 testes Python e na suíte UI. As rotas NVID
 
 Nove pares de filmes e GPU foram comparados em ambientes isolados. O teste incluiu 30 otimizadores em cinco clipes, três GPUs e dois alvos, com duas tentativas de cadência irregular. Cada busca tinha um limite de 90 segundos. O SDR comparou o actual objectivo 6/9 com 4,5/7. HDR10 e Dolby Vision compararam 7,5/11 a 6/9. Os valores são perda média máxima e P95 em pontos VMAF.
 
-Utilizamos o clipe SE7EN original e o segundo clipe de calibração de La Odisea a 10% e 70% e Identidad a 10% e 85%. O SHA-256 verificou todos os cinco ficheiros nos sistemas. Cada clipe foi otimizado de forma independente. A avaliação posterior utilizou duas janelas alinhadas de 24 quadros por clipe. Os testes HDR mediram a cena selecionada e outra janela cinco segundos depois. Resolução, profundidade, alcance, timeline e metadados foram verificados.
+Utilizamos o clipe Vídeo de teste 1 original e o segundo clipe de calibração de Vídeo de teste 2 a 10% e 70% e Vídeo de teste 3 a 10% e 85%. O SHA-256 verificou todos os cinco ficheiros nos sistemas. Cada clipe foi otimizado de forma independente. A avaliação posterior utilizou duas janelas alinhadas de 24 quadros por clipe. Os testes HDR mediram a cena selecionada e outra janela cinco segundos depois. Resolução, profundidade, alcance, timeline e metadados foram verificados.
 
-| Filme | GPU | Corrente · poupança e perda média/P95 | Proposta · poupança e perda média/P95 |
+| Vídeo | GPU | Corrente · poupança e perda média/P95 | Proposta · poupança e perda média/P95 |
 | --- | --- | --- | --- |
-| SE7EN | NVIDIA P1000 | 94,67 % · 5,95/6,33 | 91,04 % · 4,34/4,41 |
-| SE7EN | Intel QSV | 93,30 % · 5,47/6,69 | 88,69 % · 4,22/5,27 |
-| SE7EN | AMD 680M | 94,01 % · 5,67/6,01 | 90,57 % · 4,39/4,64 |
-| La Odisea | NVIDIA P1000 | 59,61 % · 7,20/9,77 | 37,16 % · 5,34/7,54 |
-| La Odisea | Intel QSV | 61,33 % · 7,96/11,90 (rejeitado) | Manter original |
-| La Odisea | AMD 680M | 64,03 % · 8,83/11,91 (rejeitado) | 48,37 % · 6,64/9,39 (rejeitado) |
-| Identidad | NVIDIA P1000 | Manter original | Manter original |
-| Identidad | Intel QSV | Manter original | Manter original |
-| Identidad | AMD 680M | Manter original | Manter original |
+| Vídeo de teste 1 | NVIDIA P1000 | 94,67 % · 5,95/6,33 | 91,04 % · 4,34/4,41 |
+| Vídeo de teste 1 | Intel QSV | 93,30 % · 5,47/6,69 | 88,69 % · 4,22/5,27 |
+| Vídeo de teste 1 | AMD 680M | 94,01 % · 5,67/6,01 | 90,57 % · 4,39/4,64 |
+| Vídeo de teste 2 | NVIDIA P1000 | 59,61 % · 7,20/9,77 | 37,16 % · 5,34/7,54 |
+| Vídeo de teste 2 | Intel QSV | 61,33 % · 7,96/11,90 (rejeitado) | Manter original |
+| Vídeo de teste 2 | AMD 680M | 64,03 % · 8,83/11,91 (rejeitado) | 48,37 % · 6,64/9,39 (rejeitado) |
+| Vídeo de teste 3 | NVIDIA P1000 | Manter original | Manter original |
+| Vídeo de teste 3 | Intel QSV | Manter original | Manter original |
+| Vídeo de teste 3 | AMD 680M | Manter original | Manter original |
 
-As três GPUs alcançaram ambos os alvos para o SE7EN. A proposta resultou em 91,04% de poupança na NVIDIA, 90,57% na AMD e 88,69% na Intel. Para La Odisea, apenas a NVIDIA preencheu os critérios em ambas as cenas. A perda média máxima caiu de 7,20 para 5,34 e P95 de 9,77 para 7,54, com economia de 22,45 pontos percentuais. As cenas usaram configurações diferentes. O teste de comprimento total utilizou uma configuração ao longo de todo.
+As três GPUs alcançaram ambos os alvos para o Vídeo de teste 1. A proposta resultou em 91,04% de poupança na NVIDIA, 90,57% na AMD e 88,69% na Intel. Para Vídeo de teste 2, apenas a NVIDIA preencheu os critérios em ambas as cenas. A perda média máxima caiu de 7,20 para 5,34 e P95 de 9,77 para 7,54, com economia de 22,45 pontos percentuais. As cenas usaram configurações diferentes. O teste de comprimento total utilizou uma configuração ao longo de todo.
 
 Verificações independentes encontraram alvos perdidos que a busca automática não tinha visto. O clipe HDR10 a 10% em AMD atingiu 6,64/9,39 contra um alvo de 6/9. A Intel repetiu a cena de 70% com a reordenação de B-frame desabilitada no ICQ porque os valores de DTS não eram monotônicos no final do clipe. O recipiente de ensaio aplicou esta salvaguarda. Algumas pesquisas de Intel e NVIDIA atingiram o limite de 90 segundos. Casos ignorados indicam que nenhuma saída válida foi encontrada dentro desse orçamento.
 
 ### Resultados completos com o objetivo proposto
 
-**SE7EN · NVIDIA P1000**. Codificado e verificado. Poupança total 68,81%, CQ 24, perda média máxima 3,11 e máxima P95 3,37 em 6 cenas. Ambos os limites foram cumpridos.
+**Vídeo de teste 1 · NVIDIA P1000**. Codificado e verificado. Poupança total 68,81%, CQ 24, perda média máxima 3,11 e máxima P95 3,37 em 6 cenas. Ambos os limites foram cumpridos.
 
-**La Odisea · NVIDIA P1000**. Codificado e verificado. Poupança total 35,93%, CQ 20, perda média máxima 6,36 e máxima P95 7,31 em 6 cenas. A cena em 70% excedeu o limite médio de perda de 6 pontos. O otimizador mediu seis posições diferentes e selecionou o CQ 20 com perda máxima de 5,52 pontos. A avaliação independente em 70% encontrou 6,36 pontos. Calibração anterior com CQ 19 atingiu 5,79/6,68 em ambas as cenas exigentes. É um candidato para outro julgamento completo.
+**Vídeo de teste 2 · NVIDIA P1000**. Codificado e verificado. Poupança total 35,93%, CQ 20, perda média máxima 6,36 e máxima P95 7,31 em 6 cenas. A cena em 70% excedeu o limite médio de perda de 6 pontos. O otimizador mediu seis posições diferentes e selecionou o CQ 20 com perda máxima de 5,52 pontos. A avaliação independente em 70% encontrou 6,36 pontos. Calibração anterior com CQ 19 atingiu 5,79/6,68 em ambas as cenas exigentes. É um candidato para outro julgamento completo.
 
-Para a Identidad, a reserva de espaço da fila AMD excedeu a capacidade disponível. O otimizador foi executado diretamente no original somente de leitura em seis posições. Todos os três candidatos falharam ambos os limites na terceira posição, que o otimizador testou primeiro. A menor perda média foi de 7,05 e P95 de 11,83. A análise levou 27,6 segundos e o original foi retido.
+Para a Vídeo de teste 3, a reserva de espaço da fila AMD excedeu a capacidade disponível. O otimizador foi executado diretamente no original somente de leitura em seis posições. Todos os três candidatos falharam ambos os limites na terceira posição, que o otimizador testou primeiro. A menor perda média foi de 7,05 e P95 de 11,83. A análise levou 27,6 segundos e o original foi retido.
 
 ### Verificação de áudio e legendas
 
-Para o SE7EN, as verificações cobriram oito faixas de áudio e três faixas de legendas usando hashes, contagens de pacotes e comparações de timing. A diferença máxima foi de 0 μs. Um diagnóstico independente repetiu a verificação usando microssegundos inteiros.
+Para o Vídeo de teste 1, as verificações cobriram oito faixas de áudio e três faixas de legendas usando hashes, contagens de pacotes e comparações de timing. A diferença máxima foi de 0 μs. Um diagnóstico independente repetiu a verificação usando microssegundos inteiros.
 
-A saída HDR10 de La Odisea falhou na verificação do temporizador de ponto flutuante. Verificação independente encontrou 546 falsas rejeições em três faixas DTS. Os hashes de pacotes e as contagens foram verificados em cinco faixas de áudio e sete legendas. A diferença máxima em relação ao vídeo foi de exatamente 3.000 μs, dentro do limite de 3 ms. O resultado foi recuperado em fila isolada e os metadados do HDR10 foram validados. A seção 6 descreve a correção inteira de microsegundo.
+A saída HDR10 de Vídeo de teste 2 falhou na verificação do temporizador de ponto flutuante. Verificação independente encontrou 546 falsas rejeições em três faixas DTS. Os hashes de pacotes e as contagens foram verificados em cinco faixas de áudio e sete legendas. A diferença máxima em relação ao vídeo foi de exatamente 3.000 μs, dentro do limite de 3 ms. O resultado foi recuperado em fila isolada e os metadados do HDR10 foram validados. A seção 6 descreve a correção inteira de microsegundo.
 
-Em comparação com os testes anteriores NVIDIA Standard, SE7EN economizou 3,62 pontos percentuais a mais com um aumento de 0,30 na perda média máxima. La Odisea economizou 11,24 pontos percentuais menos e reduziu a perda média máxima em 1,40. Esses testes excluíram codificações de comprimento total com o alvo perceptivo anterior.
+Em comparação com os testes anteriores NVIDIA Standard, Vídeo de teste 1 economizou 3,62 pontos percentuais a mais com um aumento de 0,30 na perda média máxima. Vídeo de teste 2 economizou 11,24 pontos percentuais menos e reduziu a perda média máxima em 1,40. Esses testes excluíram codificações de comprimento total com o alvo perceptivo anterior.
 
 Os alvos 4K de distância normal permanecem 6/9 para SDR e 7,5/11 para HDR.

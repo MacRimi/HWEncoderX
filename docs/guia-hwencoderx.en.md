@@ -6,9 +6,11 @@ HWEncoderX processes videos and Blu-ray or UHD ISO images in the input folder. I
 
 ## Set up the server
 
-HWEncoderX 4.0 ships as a [Docker Hub image](https://hub.docker.com/r/macrimi/hwencoderx) for Linux amd64. Run it with Docker Compose or install it as a native LXC container using **ProxMenux OCI manager Apps** on Proxmox VE 9.1 or later.
+HWEncoderX 4.0 is available for Linux amd64 on [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) and [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Use Docker Compose or install a native LXC with **ProxMenux OCI manager Apps** on Proxmox VE 9.1 or later.
 
-Both options require a compatible GPU and a HWEncoderX access token. Generate the token with `openssl rand -hex 32` and keep it for signing in. If you use a NAS, check that it is mounted before starting the service.
+Both registries publish the same image. The examples use `macrimi/hwencoderx:4.0`. To use GitHub, substitute `ghcr.io/macrimi/hwencoderx:4.0`. You need a compatible GPU. If you use a NAS, check the mount before starting.
+
+On first startup, HWEncoderX creates the `admin` account with the password you set in `HWENCODERX_ADMIN_PASSWORD`. Use 8–256 characters. You can generate a password with `openssl rand -hex 32`.
 
 | Function | Path inside the container | Host example |
 | --- | --- | --- |
@@ -20,7 +22,7 @@ The application user (UID 10001) needs GPU access and the permissions listed abo
 
 ### Docker Compose
 
-In the project directory, copy [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) to `.env`. Set `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` and `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. For access from another machine, set `BIND_ADDRESS` to the server’s LAN address.
+In the project directory, copy [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) to `.env`. Set `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` and `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. For access from another machine, set `BIND_ADDRESS` to the server’s LAN address.
 
 Check the host’s video and render groups and directory permissions. For Intel or AMD, run these commands alongside [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
@@ -48,14 +50,20 @@ services:
     ports:
       - "8098:8098"
     environment:
-      HWENCODERX_TOKEN: ${HWENCODERX_TOKEN}
+      HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD}
 ```
 
-1. Leave the `.env` path blank and enter your token when prompted for `HWENCODERX_TOKEN`. Choose **advanced installation**.
+1. Leave the `.env` path blank and enter the initial password when prompted for `HWENCODERX_ADMIN_PASSWORD`. Choose **advanced installation**.
 2. Under **additional paths**, mount the node’s directories at `/input` and `/output`. Mark `/input` as read-only. Create a persistent volume for `/config`.
 3. Under [devices](https://proxmenux.com/en/docs/oci-manager/hardware/), add the Intel or AMD render node (for example, `/dev/dri/renderD128`) or select the NVIDIA runtime with the host driver libraries. Check permissions before creating the LXC.
 
 Open port `8098` in your browser using `BIND_ADDRESS` for Docker or the LXC’s IP address for ProxMenux. Sign in and run **GPU acceleration → Check GPU**. For access outside the LAN, use HTTPS through a reverse proxy.
+
+### Administrators
+
+Sign in as `admin` using the initial password. In **Settings → Administrators**, select **Change password** next to your username, enter the new password twice and save. This signs out every session for that account. Sign in again with the new password.
+
+You can add administrators and remove other accounts. Use **Sign out** in the sidebar. Password hashes are stored in `/config/admins.json`. Once the file exists, you can remove the initial password from `.env`.
 
 ## Upgrade to HWEncoderX 4.0
 
@@ -65,14 +73,16 @@ The tags `macrimi/hwencoderx:latest` and `macrimi/hwencoderx:4.0` download the s
 
 1. If you use `latest`, pause automatic updates. Save your old Compose file or launch command and record the paths for `/input` and `/output`. Let the active job finish and stop v3 with `docker compose stop` in the old project or `docker stop hwencoderx` if you used that name.
 2. Install 4.0 in a new directory using [Set up the server](#set-up-the-server). Mount the originals read-only at `/input`. Choose a separate output folder outside the input tree. If both paths used to be the same, keep existing `_HEVC` copies outside the input folder to avoid processing them again.
-3. Create a persistent `/config` volume and generate `HWENCODERX_TOKEN`. For Compose, use the 4.0 files and set `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`. For [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), choose a new name such as `hwencoderx-v4` so you can keep the old container.
+3. Create a persistent `/config` volume and set the initial password in `HWENCODERX_ADMIN_PASSWORD`. For Compose, use the 4.0 files and set `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` in `.env`. For [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), choose a new name such as `hwencoderx-v4` so you can keep the old container.
 4. Sign in on port `8098` and check the GPU. Recreate your rules in **Conversion profile** and configure Telegram in **Settings**. Test a video before enabling automatic mode.
 
 To roll back, stop 4.0 and restart the old container with `docker compose start` in the original project or `docker start hwencoderx` if you used that name.
 
 ### From an earlier 4.0 image
 
-Let jobs finish, stop the service and back up `/config`. Keep your token, paths and GPU settings. For Compose, repeat the pull and start commands in [Set up the server](#set-up-the-server) with the same files. For `docker run`, recreate the container with the same mounts. In ProxMenux, select **Update** in OCI manager Apps.
+Let jobs finish, stop the service and back up `/config`. Keep the mounts and GPU settings. If `/config/admins.json` already exists, keep your accounts. If you used the shared key, replace `HWENCODERX_TOKEN` with `HWENCODERX_ADMIN_PASSWORD` and set a new password before starting.
+
+Use the updated Compose files and repeat the pull and start commands in [Set up the server](#set-up-the-server). With `docker run`, recreate the container using the same mounts. In ProxMenux, edit the LXC environment before updating the image.
 
 ## Languages
 
@@ -117,7 +127,7 @@ Active rules run from top to bottom. The first rule matching the input format, c
 
 | Operation | Result | Example |
 | --- | --- | --- |
-| Convert video | Encode with the selected codec and configure filters, resolution and color | H.264 a H.265 |
+| Convert video | Encode with the selected codec and configure filters, resolution and color | H.264 to H.265 |
 | Recompress video | Re-encode with the original codec and video properties | HEVC 4K a HEVC 4K |
 | Keep video | Copy the video with the selected tracks and container | Remove unwanted audio tracks from an MKV file |
 
@@ -164,7 +174,7 @@ Each pair gives the mean loss and the 95th percentile of loss in VMAF points. Th
 - **Maximum average bitrate.** Set a video target in Mbps.
 - **Maximum total size.** Includes video, retained tracks and the container.
 
-The app measures the result and records whether the target was met. For standalone videos it may skip conversion if the output grows or if perceptual mode cannot meet both goals. ISOs follow the policy in the next section.
+The engine measures the output and records whether the target was met. For standalone videos it skips the output if the file size or video bitrate increases. Perceptual mode also requires a smaller file and the target quality in the samples. ISO titles follow the policy in the next section.
 
 ### Comparison tool
 
@@ -188,16 +198,16 @@ The system interprets the disc name, queries TMDB, reads on-screen titles and ca
 An identified series is organized by show and season. For example
 
 ```text
-Documentales/Series/Los Misterios de Egipto (2008)/
-  Temporada 01/
-    Los Misterios de Egipto (2008) S01E06 - Los Secretos del Valle de los Reyes.mkv
+Series/Serie 01/
+  Season 01/
+    Serie 01 S01E06.mkv
 ```
 
 When a match is uncertain, the title awaits identification in Processed. Open the record and confirm the episode. Edition indexes are stored in `/config/disc-index/`.
 
 ## Catalogue and metadata
 
-The official Docker Hub image includes one shared HWEncoderX application key for TMDB. You can search for movies and episodes and download metadata and artwork without a TMDB account or personal key. The project key is public and can be extracted from the image. If you installed the earlier 4.0 image, update it in OCI manager Apps or run `docker compose pull` and recreate the container with Docker Compose. The server queries TMDB in the selected language and reuses cached images. In **Settings → Catalogue and metadata**, you will see the TMDB status and **Check connection**. The key field appears only when the server lacks access.
+The official images in both registries include the HWEncoderX application key for TMDB. You can search for movies and episodes and download metadata and artwork without a TMDB account or personal key. The project key is public and can be extracted from the image. The server queries TMDB in the selected language and reuses cached images. In **Settings → Catalogue and metadata**, you will see the TMDB status and **Check connection**. The key field appears only when the server lacks access.
 
 - **Automatic · Exact title and year.** Verified matches allow output organization and metadata export. Ambiguous results require review.
 - **Review in Processed.** Open the record, search for the title, check the year and specify the season and episode for a series. Confirm the match and choose when to export or organize.

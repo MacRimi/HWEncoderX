@@ -6,9 +6,11 @@ HWEncoderX procesa vídeos e imágenes ISO de Blu-ray y UHD que ya están en la 
 
 ## Preparar el servidor
 
-HWEncoderX 4.0 se distribuye como [imagen de Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) para Linux amd64. Puedes ejecutarla con Docker Compose o instalarla como contenedor LXC nativo con **OCI manager Apps de ProxMenux** en Proxmox VE 9.1 o posterior.
+HWEncoderX 4.0 está disponible para Linux amd64 en [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) y [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Puedes usar Docker Compose o instalar un LXC nativo con **OCI manager Apps de ProxMenux** en Proxmox VE 9.1 o posterior.
 
-En ambos casos necesitas una GPU compatible y una clave de acceso a HWEncoderX. Genera la clave con `openssl rand -hex 32` y guárdala para iniciar sesión. Si usas un NAS, comprueba que esté montado antes de arrancar.
+Los dos registros publican la misma imagen. Los ejemplos usan `macrimi/hwencoderx:4.0`. Para usar GitHub, sustituye esa referencia por `ghcr.io/macrimi/hwencoderx:4.0`. Necesitas una GPU compatible. Si usas un NAS, comprueba el montaje antes de arrancar.
+
+En el primer arranque, HWEncoderX crea el usuario `admin` con la contraseña que hayas definido en `HWENCODERX_ADMIN_PASSWORD`. Elige entre 8 y 256 caracteres. Puedes generar una contraseña con `openssl rand -hex 32`.
 
 | Función | Ruta en el contenedor | Ejemplo en el servidor |
 | --- | --- | --- |
@@ -20,7 +22,7 @@ El usuario de la aplicación (UID 10001) necesita acceso a la GPU y los permisos
 
 ### Docker Compose
 
-En el directorio del proyecto, copia [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) a `.env`. Define `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` y `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Para acceder desde otro equipo, asigna a `BIND_ADDRESS` la IP del servidor en la red local.
+En el directorio del proyecto, copia [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) a `.env`. Define `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` y `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Para acceder desde otro equipo, asigna a `BIND_ADDRESS` la IP del servidor en la red local.
 
 Comprueba los grupos de vídeo y render del host y los permisos de las carpetas. Con Intel o AMD, ejecuta estos comandos junto a [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
 
@@ -48,14 +50,20 @@ services:
     ports:
       - "8098:8098"
     environment:
-      HWENCODERX_TOKEN: ${HWENCODERX_TOKEN}
+      HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD}
 ```
 
-1. Deja en blanco la ruta de `.env` e introduce tu clave cuando el asistente solicite `HWENCODERX_TOKEN`. Elige la **instalación avanzada**.
+1. Deja en blanco la ruta de `.env` e introduce la contraseña inicial cuando el asistente solicite `HWENCODERX_ADMIN_PASSWORD`. Elige la **instalación avanzada**.
 2. En **rutas adicionales**, monta las carpetas del nodo en `/input` y `/output`. Activa el modo de solo lectura para `/input`. Crea un volumen persistente para `/config`.
 3. En [dispositivos](https://proxmenux.com/es/docs/oci-manager/hardware/), añade el nodo de render de Intel o AMD (por ejemplo, `/dev/dri/renderD128`) o selecciona el entorno NVIDIA con las bibliotecas del controlador del nodo. Revisa los permisos antes de crear el LXC.
 
 Abre el puerto `8098` en el navegador usando la dirección de `BIND_ADDRESS` con Docker o la IP del LXC con ProxMenux. Inicia sesión y comprueba la GPU en **Aceleración GPU → Comprobar GPU**. Para acceder desde fuera de la red local, usa HTTPS mediante un proxy inverso.
+
+### Administradores
+
+Entra como `admin` con la contraseña inicial. En **Ajustes → Administradores**, pulsa **Cambiar contraseña** junto a tu usuario, escribe la nueva contraseña dos veces y guarda. El cambio cierra todas las sesiones de esa cuenta. Vuelve a iniciar sesión con la nueva contraseña.
+
+Puedes añadir administradores y eliminar otras cuentas. Usa **Cerrar sesión** en el menú lateral. Las contraseñas se guardan como hashes en `/config/admins.json`. Una vez creado el archivo, puedes retirar la contraseña inicial de `.env`.
 
 ## Actualizar a HWEncoderX 4.0
 
@@ -65,14 +73,16 @@ Las etiquetas `macrimi/hwencoderx:latest` y `macrimi/hwencoderx:4.0` descargan l
 
 1. Si usas `latest`, pausa las actualizaciones automáticas. Guarda el archivo Compose o el comando de arranque anterior y anota las rutas de `/input` y `/output`. Espera a que termine el trabajo activo y detén la v3 con `docker compose stop` desde el proyecto antiguo o con `docker stop hwencoderx` si usaste ese nombre.
 2. Instala la 4.0 en un directorio nuevo siguiendo [Preparar el servidor](#preparar-el-servidor). Conserva los originales en `/input` en solo lectura. Elige una carpeta de salida independiente, fuera de la entrada. Si antes compartían ruta, deja las copias `_HEVC` fuera de la entrada para evitar procesarlas de nuevo.
-3. Crea el volumen persistente `/config` y genera `HWENCODERX_TOKEN`. Con Compose, usa los archivos de la 4.0 y configura `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` en `.env`. Con [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), usa un nombre distinto como `hwencoderx-v4` para conservar el contenedor anterior.
+3. Crea el volumen persistente `/config` y define la contraseña inicial en `HWENCODERX_ADMIN_PASSWORD`. Con Compose, usa los archivos de la 4.0 y configura `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0` en `.env`. Con [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), usa un nombre distinto como `hwencoderx-v4` para conservar el contenedor anterior.
 4. Accede por el puerto `8098` y comprueba la GPU. Vuelve a crear tus reglas en **Perfil de conversión** y configura Telegram en **Ajustes**. Prueba un vídeo antes de activar el modo automático.
 
 Para volver a la v3, detén la 4.0 y arranca el contenedor anterior con `docker compose start` en el proyecto antiguo o con `docker start hwencoderx` si usaste ese nombre.
 
 ### Desde una imagen anterior de la 4.0
 
-Espera a que terminen los trabajos, detén el servicio y haz una copia de la carpeta que montaste en `/config`. Conserva el token, las rutas y la configuración de GPU. Con Compose, repite los comandos de descarga y arranque de [Preparar el servidor](#preparar-el-servidor) con los mismos archivos. Con `docker run`, recrea el contenedor con los mismos montajes. En ProxMenux, usa **Actualizar** en OCI manager Apps.
+Espera a que terminen los trabajos, detén el servicio y haz una copia de `/config`. Conserva los montajes y los ajustes de GPU. Si ya existe `/config/admins.json`, conserva las cuentas. Si usabas la clave compartida, sustituye `HWENCODERX_TOKEN` por `HWENCODERX_ADMIN_PASSWORD` y asigna una contraseña nueva antes de arrancar.
+
+Usa los archivos Compose actualizados y repite la descarga y el arranque de [Preparar el servidor](#preparar-el-servidor). Con `docker run`, recrea el contenedor con los mismos montajes. En ProxMenux, modifica las variables del LXC antes de actualizar la imagen.
 
 ## Idiomas
 
@@ -164,7 +174,7 @@ Cada par indica la pérdida media y el percentil 95 de la pérdida en puntos VMA
 - **Bitrate medio máximo.** Define un objetivo para el vídeo en Mbps.
 - **Tamaño total máximo.** Incluye el vídeo, las pistas que se conservan y el contenedor.
 
-La aplicación mide el resultado y registra el cumplimiento del objetivo. Para archivos de vídeo individuales, el motor puede omitir la conversión si la salida crece o si el modo perceptual no encuentra un candidato que cumpla ambos objetivos. Las ISO siguen la política específica del apartado siguiente.
+El motor mide el resultado y registra si alcanzó el objetivo. Para un vídeo independiente, omite la salida si aumenta el tamaño o el bitrate de vídeo. El modo perceptual exige además reducir el tamaño y alcanzar el objetivo de calidad en las muestras. Las ISO siguen la política del apartado siguiente.
 
 ### Comparador
 
@@ -188,16 +198,16 @@ El sistema interpreta el nombre del disco, consulta TMDB, examina los rótulos d
 Una serie identificada se organiza por serie y temporada. Por ejemplo:
 
 ```text
-Documentales/Series/Los Misterios de Egipto (2008)/
+Series/Serie 01/
   Temporada 01/
-    Los Misterios de Egipto (2008) S01E06 - Los Secretos del Valle de los Reyes.mkv
+    Serie 01 S01E06.mkv
 ```
 
 Si no hay una coincidencia segura, el título queda pendiente de identificación en **Procesados**. Abre su ficha y confirma el episodio correcto. Los índices de edición se guardan en `/config/disc-index/`.
 
 ## Catálogo y metadatos
 
-La imagen oficial de Docker Hub incluye una única clave de aplicación de HWEncoderX para TMDB. Puedes buscar películas y episodios y obtener fichas y carátulas sin crear una cuenta de TMDB ni introducir una clave propia. La clave del proyecto es pública y se puede extraer de la imagen. Si instalaste la imagen 4.0 anterior, actualízala desde OCI manager Apps o ejecuta `docker compose pull` y recrea el contenedor con Docker Compose. El servidor hace las consultas en el idioma seleccionado y reutiliza las imágenes guardadas. En **Ajustes → Catálogo y metadatos** verás **TMDB configurado** y **Comprobar conexión**. El campo para introducir una clave solo aparece si el servidor carece de acceso.
+Las imágenes oficiales de ambos registros incluyen la clave de aplicación de HWEncoderX para TMDB. Puedes buscar películas y episodios y obtener fichas y carátulas sin crear una cuenta de TMDB ni introducir una clave propia. La clave del proyecto es pública y se puede extraer de la imagen. El servidor hace las consultas en el idioma seleccionado y reutiliza las imágenes guardadas. En **Ajustes → Catálogo y metadatos** verás **TMDB configurado** y **Comprobar conexión**. El campo para introducir una clave solo aparece si el servidor carece de acceso.
 
 - **Automática · Título y año exactos.** Las coincidencias verificadas permiten organizar la salida y exportar metadatos. Los resultados ambiguos requieren revisión.
 - **Revisar en Procesados.** Abre la ficha, busca el título, verifica el año y, en series, indica temporada y episodio. Confirma la coincidencia y decide cuándo exportar u organizar.
