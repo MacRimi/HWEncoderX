@@ -16,7 +16,7 @@ Beide Varianten erfordern eine kompatible GPU und ein Zugriffstoken für HWEncod
 | Ergebnisse | `/output`, Lese- und Schreibzugriff | `./data/output` |
 | Konfiguration, Warteschlange und Cache | `/config`, Lese- und Schreibzugriff | `./data/config` |
 
-Kopieren Sie im Projektverzeichnis [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) nach `.env`. Setzen Sie `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` und `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Für den Zugriff von einem anderen Gerät tragen Sie die lokale IP-Adresse des Servers unter `BIND_ADDRESS` ein. Es enthält die Warteschlange in `/config/queue.sqlite3`, Zugangsdaten in `/config/providers.json` und Bilder in `/config/artwork`.
+Der Anwendungsbenutzer (UID 10001) benötigt Zugriff auf die GPU und die in der Tabelle angegebenen Rechte. Behalten Sie `/config` bei Aktualisierungen bei. Es enthält die Warteschlange in `/config/queue.sqlite3`, Zugangsdaten in `/config/providers.json` und Bilder in `/config/artwork`.
 
 ### Docker Compose
 

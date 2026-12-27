@@ -141,13 +141,9 @@ docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 
 The official Docker Hub image `macrimi/hwencoderx:4.0` includes the shared HWEncoderX application key for TMDB. Everyone can look up films and episodes and download artwork without a personal TMDB account or API key. In **Settings → Catalogue and metadata**, use **Check connection** to verify access. The key field appears only when the server has no configured access.
 
-To update an earlier 4.0 installation, repeat the [Compose commands](#docker-compose), recreate the container with [docker run](#docker-run) or use the update option in OCI manager Apps. Keep your persistent configuration. A local build from source requires an administrator to configure access. Use a TMDB application key in **Settings** or set `TMDB_API_KEY` in `.env`. For a read access token, keep it in a file outside the repository, readable by UID 10001, and set `TMDB_TOKEN_PATH` to that file in `.env`. Add [compose.tmdb.yaml](compose.tmdb.yaml) to the Compose command.
+To update an earlier 4.0 installation, repeat the [Compose commands](#docker-compose), recreate the container with [docker run](#docker-run) or use the update option in OCI manager Apps. Keep your persistent configuration.
 
-```sh
-docker compose -f compose.yaml -f compose.tmdb.yaml up -d --no-build
-```
-
-The [technical reference](TECHNICAL.md#catalogue-access) explains overrides and rotation.
+For a local build from source, enter a TMDB application key in **Settings**. The [technical reference](TECHNICAL.md#catalogue-access) explains how to use a custom credential.
 
 ## Your first conversion
 

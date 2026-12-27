@@ -16,7 +16,7 @@ V oboch prípadoch potrebujete kompatibilnú GPU a prístupový token pre HWEnco
 | Výsledky | `/output`, čítanie a zápis | `./data/output` |
 | Konfigurácia, fronta a vyrovnávacia pamäť | `/config`, čítanie a zápis | `./data/config` |
 
-V adresári projektu skopírujte [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) do `.env`. Nastavte `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` a `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pre prístup z iného zariadenia nastavte `BIND_ADDRESS` na lokálnu IP adresu servera. Obsahuje front v `/config/queue.sqlite3`, prihlasovacie údaje v `/config/providers.json` a obrázky v `/config/artwork`.
+Používateľ aplikácie (UID 10001) potrebuje prístup ku GPU a oprávnenia uvedené v tabuľke. Pri aktualizácii zachovajte `/config`. Obsahuje front v `/config/queue.sqlite3`, prihlasovacie údaje v `/config/providers.json` a obrázky v `/config/artwork`.
 
 ### Docker Compose
 

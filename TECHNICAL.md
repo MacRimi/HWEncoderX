@@ -46,7 +46,7 @@ The image includes EGL/GL libraries because the NVIDIA Vulkan ICD loads EGL dyna
 | `GPU_DEVICE` | `/dev/dri/renderD128` for QSV/VAAPI. |
 | `RENDER_GID`, `VIDEO_GID` | Numeric host device groups (defaults 993, 44; verify on your host). |
 | `INPUT_PATH`, `OUTPUT_PATH`, `MEDIA_GID` | Docker host bind mounts and optional media group. Input is read-only. |
-| `TMDB_API_KEY`, `TMDB_ACCESS_TOKEN` | Optional verified catalogue and artwork; a UI-saved key overrides these. |
+| `TMDB_API_KEY`, `TMDB_ACCESS_TOKEN` | Optional application environment variables for custom deployments. A key saved in Settings takes precedence. |
 | `INPUT_DIR`, `OUTPUT_DIR`, `DATA_DIR` | Server paths; Docker uses `/input`, `/output`, `/config`. |
 | `FFMPEG`, `FFPROBE` | Override executable paths outside the image. |
 | `VULKAN_DEVICE` | Optional hardware name passed to FFmpeg's Vulkan initializer; defaults depend on selected encoder. Add it to Compose environment if needed. |
@@ -140,7 +140,7 @@ Processed includes poster/list views, search, series/season groups, technical de
 
 The dashboard reports **net size reduction**, not freed disk space. It counts one available complete result per original. Samples, retries, earlier versions and missing outputs do not inflate totals. Growing files subtract from the total; a negative total is labeled **Net increase**. Missing results have a separate filter. Originals are always preserved, and Docker mounts input read-only.
 
-Configure your own TMDB key in Settings or with `TMDB_API_KEY` / `TMDB_ACCESS_TOKEN`. Settings stores the key in `/config/providers.json` with mode 0600, outside media folders; the API never returns it. A saved UI key takes precedence over environment credentials. Test the connection before matching content. Data and posters come from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+The official image includes the project key for TMDB. For a local build, configure your own TMDB key in Settings. Settings stores the key in `/config/providers.json` with mode 0600, outside media folders. A saved UI key takes precedence over environment credentials. Test the connection before matching content. Data and posters come from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Select the language from the top bar. The browser remembers the choice, and TMDB searches and display metadata use that language. The server caches translated titles and descriptions separately from confirmed matches. Changing the interface language preserves existing paths, sidecars and track preferences.
 
@@ -180,7 +180,9 @@ docker buildx build --load --target distribution --no-cache-filter distribution 
   --tag macrimi/hwencoderx:4.0 .
 ```
 
-HWEncoderX accepts a TMDB application API key in Settings or through `TMDB_API_KEY`. For the application read access token, use `TMDB_ACCESS_TOKEN` or the optional [Compose overlay](compose.tmdb.yaml). A key saved in Settings overrides environment credentials. The app checks `/run/secrets/tmdb_access_token` before using the bundled application key.
+The default Compose service uses the bundled key unless you save a key in Settings or add the optional [Compose overlay](compose.tmdb.yaml). If you previously supplied `TMDB_API_KEY` or `TMDB_ACCESS_TOKEN` through Compose, move your key to Settings or use the overlay for your token before recreating the container. A saved key takes precedence over the token.
+
+Custom deployments can pass `TMDB_API_KEY` or `TMDB_ACCESS_TOKEN` directly to the application process. The default `compose.yaml` omits both variables.
 
 Keep the token file outside the source tree. Grant the container user (UID 10001) read access to that file. Set `TMDB_TOKEN_PATH` to its absolute path and use the 4.0 image with the overlay.
 

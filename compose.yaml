@@ -15,8 +15,6 @@ services:
       GPU_DEVICE: ${GPU_DEVICE:-/dev/dri/renderD128}
       INPUT_LABEL: ${INPUT_PATH:-/input}
       OUTPUT_LABEL: ${OUTPUT_PATH:-/output}
-      TMDB_API_KEY: ${TMDB_API_KEY:-}
-      TMDB_ACCESS_TOKEN: ${TMDB_ACCESS_TOKEN:-}
       AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-}
       AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}

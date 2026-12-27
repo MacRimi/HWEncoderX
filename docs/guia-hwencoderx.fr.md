@@ -16,7 +16,7 @@ Dans les deux cas, il vous faut un GPU compatible et un jeton d’accès à HWEn
 | Résultats | `/output`, lecture et écriture | `./data/output` |
 | Configuration, file d'attente et cache | `/config`, lecture et écriture | `./data/config` |
 
-Dans le répertoire du projet, copiez [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) vers `.env`. Définissez `HWENCODERX_TOKEN`, `INPUT_PATH`, `OUTPUT_PATH` et `HWENCODERX_IMAGE=macrimi/hwencoderx:4.0`. Pour un accès depuis un autre appareil, attribuez à `BIND_ADDRESS` l’adresse IP locale du serveur. Il contient la file d’attente dans `/config/queue.sqlite3`, les identifiants dans `/config/providers.json` et les images dans `/config/artwork`.
+Le compte de l’application (UID 10001) doit avoir accès au GPU et disposer des droits indiqués dans le tableau. Conservez `/config` lors des mises à jour. Il contient la file d’attente dans `/config/queue.sqlite3`, les identifiants dans `/config/providers.json` et les images dans `/config/artwork`.
 
 ### Docker Compose
 
