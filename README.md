@@ -200,3 +200,13 @@ To preview the website, install `requirements-docs.txt` and run `python -m mkdoc
 [MIT](LICENSE) · Original project by MacRimi. [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg), VMAF and the other bundled tools retain their own licenses.
 
 HWEncoderX uses the [TMDB](https://www.themoviedb.org/) API for catalogue data and artwork. TMDB does not endorse or certify this project. Catalogue access is optional.
+
+## ⭐ Support the project
+
+If you find **HWEncoderX** useful, give it a star on [GitHub](https://github.com/MacRimi/HWEncoderX) and [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) to help others discover it!
+
+You can also [buy me a coffee on Ko-fi](https://ko-fi.com/G2G313ECAN). Thank you!
+
+<p align="center">
+  <a href="https://ko-fi.com/G2G313ECAN"><img src="images/kofi.png" alt="Support me on Ko-fi" width="175"></a>
+</p>
