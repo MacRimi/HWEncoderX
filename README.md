@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="images/logo-v4.svg" alt="" width="84">
+  <img src="images/HWEncoderX-main.png" alt="HWEncoderX — GPU-accelerated video transcoding">
 </p>
 <h1 align="center">HWEncoderX</h1>
 <p align="center">
