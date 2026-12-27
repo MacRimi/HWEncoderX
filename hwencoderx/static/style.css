@@ -93,13 +93,11 @@ svg {
   align-items: center;
   gap: 10px;
   margin: 0 9px 52px;
-  font-size: 21px;
-  font-weight: 750;
-  letter-spacing: -0.8px;
   line-height: 1.2;
 }
-.brand-x {
-  color: var(--accent);
+.brand-name {
+  display: block;
+  width: 134px;
 }
 .brand small {
   display: block;
@@ -1442,12 +1440,14 @@ dialog form > .button {
     flex-direction: column;
   }
   .brand {
-    font-size: 19px;
     margin: 0 0 16px;
   }
-  .brand img {
+  .brand-icon {
     width: 31px;
     height: 31px;
+  }
+  .brand-name {
+    width: 120px;
   }
   .brand small {
     font-size: 8px;
