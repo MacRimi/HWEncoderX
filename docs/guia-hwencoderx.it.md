@@ -220,7 +220,7 @@ I dati e le opere d'arte provengono da TMDB. HWEncoderX utilizza l'API TMDB e no
 
 ### Assistenza con IA
 
-In Impostazioni, configurare un provider HTTPS Chat Completions, il suo modello e la chiave API. Salvare le impostazioni, controllare la connessione e attivare l'assistenza AI.
+In Impostazioni, configurare un provider HTTPS Chat Completions, il suo modello e la chiave API. Salvare le impostazioni, controllare la connessione e attivare l'assistenza AI. In **Modello**, scegli un modello del provider. Se l’elenco non è disponibile, inserisci il nome manualmente.
 
 L'IA suggerisce un titolo e un anno dal nome del file. Aiuta le ricerche manuali e l'identificazione ISO quando la ricerca regolare fallisce. TMDB fornisce il record confermato. Il riconoscimento del testo on-screen viene eseguito localmente. La richiesta AI invia il nome del file.
 

@@ -160,6 +160,8 @@ In review mode, confirm a match and choose when to export NFO and artwork or org
 
 AI is optional and disabled by default. A configured Chat Completions provider can interpret difficult filenames for a TMDB search; catalogue details and artwork come from the verified match. AI/catalogue failures do not invalidate a verified video.
 
+The model selector requests the provider’s HTTPS `/models` catalogue when the AI settings open or the user refreshes the list. The server reuses the saved key only for the same base URL. Listing models sends no filenames and leaves the saved provider intact. Manual entry remains available for providers without a catalogue.
+
 Example Docker host folders:
 
 ```dotenv

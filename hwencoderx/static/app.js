@@ -998,6 +998,7 @@ function renderState() {
     updateMetadataHelp();
     $("ai-base").value = state.ai?.base || "https://api.openai.com/v1";
     $("ai-model").value = state.ai?.model || "";
+    if ($("ai-model").value) showAIModels([]);
     $("telegram-chat").value = state.telegram?.chat_id || "";
     $("telegram-enabled").checked = Boolean(state.telegram?.enabled);
     for (const event of ["completed", "incidents", "review"]) {
@@ -3528,6 +3529,74 @@ function renderProviderStatus() {
   $("ai-key").placeholder = state.ai_configured ? "Deja en blanco para conservar la clave" : "";
   $("telegram-token").placeholder = telegram.configured ? "Deja en blanco para conservar el token" : "";
 }
+let modelRequest;
+function showAIModels(models) {
+  const select = $("ai-model-select");
+  const current = $("ai-model").value.trim();
+  const manual = !$("ai-model").hidden;
+  const last = select.lastElementChild;
+  while (select.children.length > 2) select.children[1].remove();
+  if (current && !manual && !models.includes(current)) models = [current, ...models];
+  for (const id of models) {
+    const option = document.createElement("option");
+    option.value = id;
+    option.textContent = id;
+    option.setAttribute("data-i18n-ignore", "");
+    select.insertBefore(option, last);
+  }
+  if (manual) last.selected = true;
+  else select.value = current;
+}
+
+function resetAIModels() {
+  modelRequest?.abort();
+  $("ai-model-status").textContent = "";
+  $("refresh-models").disabled = false;
+  showAIModels([]);
+}
+
+async function loadAIModels() {
+  resetAIModels();
+  const base = $("ai-base").value.trim().replace(/\/+$/, "");
+  const key = $("ai-key").value.trim();
+  const status = $("ai-model-status");
+  if (!base || (!key && (!state.ai_configured || base !== state.ai?.base))) {
+    status.textContent = "Introduce la URL y la clave de API para consultar los modelos.";
+    return;
+  }
+  const controller = new AbortController();
+  modelRequest = controller;
+  $("refresh-models").disabled = true;
+  status.textContent = "Consultando modelos…";
+  try {
+    const {models} = await api("/providers/ai/models", "POST", {base, key}, {signal: controller.signal});
+    if (controller.signal.aborted) return;
+    showAIModels(models);
+    status.textContent = models.length ? "" : "No hay modelos disponibles. Introduce el nombre manualmente.";
+  } catch {
+    if (!controller.signal.aborted) {
+      status.textContent = "No se pudo consultar la lista de modelos. Introduce el nombre manualmente.";
+    }
+  } finally {
+    if (!controller.signal.aborted) $("refresh-models").disabled = false;
+  }
+}
+
+$("ai-settings").ontoggle = () => {
+  if ($("ai-settings").open) loadAIModels();
+};
+$("ai-base").oninput = resetAIModels;
+$("ai-key").oninput = resetAIModels;
+$("ai-key").onchange = loadAIModels;
+$("refresh-models").onclick = loadAIModels;
+$("ai-model-select").onchange = () => {
+  const select = $("ai-model-select");
+  const input = $("ai-model");
+  input.hidden = select.selectedOptions[0] !== select.lastElementChild;
+  if (input.hidden) input.value = select.value;
+  else input.focus();
+};
+
 async function saveAI() {
   const base = $("ai-base").value.trim().replace(/\/+$/, "");
   const model = $("ai-model").value.trim();

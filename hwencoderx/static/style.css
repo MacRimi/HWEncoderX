@@ -1169,6 +1169,18 @@ summary span {
   margin-top: 14px;
 }
 .provider-divider .check-row { margin: 0 0 10px; }
+.ai-model-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 8px;
+}
+.ai-model-heading label { margin: 0; }
+.ai-model-heading button { font-size: 12px; }
+#ai-model { margin-top: 10px; }
+#ai-model-status:empty { display: none; }
 .provider-actions, .telegram-events {
   display: flex;
   align-items: center;

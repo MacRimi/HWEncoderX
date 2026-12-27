@@ -220,7 +220,7 @@ Los datos y las imágenes provienen de TMDB. HWEncoderX utiliza su API y carece 
 
 ### Ayuda con IA
 
-La IA es opcional. En **Ajustes**, configura un proveedor compatible con Chat Completions mediante HTTPS, su modelo y la clave de API. Guarda la configuración, comprueba la conexión y activa **Ayuda con IA**.
+La IA es opcional. En **Ajustes**, configura un proveedor compatible con Chat Completions mediante HTTPS, su modelo y la clave de API. Guarda la configuración, comprueba la conexión y activa **Ayuda con IA**. En **Modelo** puedes elegir entre los modelos del proveedor. Si la lista no está disponible, introduce el nombre manualmente.
 
 La IA propone un título y un año a partir del nombre del archivo. Ayuda en búsquedas manuales y en la identificación de ISO cuando falla la búsqueda ordinaria. TMDB proporciona la ficha confirmada. El reconocimiento local de rótulos se ejecuta en el servidor. La consulta de IA envía el nombre del archivo.
 

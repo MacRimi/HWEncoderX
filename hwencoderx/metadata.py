@@ -1,8 +1,47 @@
 """Optional text-only metadata suggestions. Never invent catalogue identifiers."""
 import json
 import os
+import re
 import urllib.request
 import xml.etree.ElementTree as ET
+from urllib.parse import urlsplit
+
+
+MODEL_ID = r'^[A-Za-z0-9._:/-]+$'
+MODEL_ID_LIMIT = 150
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def list_models(base, key):
+    """Read the provider catalogue without sending a filename or running inference."""
+    request = urllib.request.Request(base + '/models', headers={'Authorization': 'Bearer ' + key})
+    opener = urllib.request.build_opener(_NoRedirect)
+    with opener.open(request, timeout=10) as response:
+        body = response.read(1024 * 1024 + 1)
+    if len(body) > 1024 * 1024:
+        raise ValueError('Model catalogue too large')
+    data = json.loads(body)
+    if not isinstance(data, dict) or not isinstance(data.get('data'), list):
+        raise ValueError('Invalid model catalogue')
+    gemini = urlsplit(base).hostname == 'generativelanguage.googleapis.com'
+    models = set()
+    for entry in data['data']:
+        model = entry.get('id') if isinstance(entry, dict) else None
+        if not isinstance(model, str) or model == key:
+            continue
+        if gemini:
+            model = model.removeprefix('models/')
+            # Gemini also lists models for media generation and live sessions.
+            if not model.startswith(('gemini-', 'gemma-')) or re.search(
+                    r'-(?:tts|image|embedding|transcribe|live|audio|robotics|computer-use|decision|omni|nano-banana)(?:-|$)', model):
+                continue
+        if len(model) <= MODEL_ID_LIMIT and re.fullmatch(MODEL_ID, model):
+            models.add(model)
+    return sorted(models, key=str.casefold)
 
 
 def configuration(settings):

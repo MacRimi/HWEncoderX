@@ -220,7 +220,7 @@ Dáta a umelecké diela pochádzajú z TMDB. HWEncoderX používa TMDB API a nie
 
 ### Pomoc umelej inteligencie
 
-AI je voliteľná. V Nastaveniach nakonfigurujte poskytovateľa dokončenia HTTPS chat, jeho model a kľúč API. Uložte nastavenia, skontrolujte pripojenie a povoľte pomoc AI.
+AI je voliteľná. V Nastaveniach nakonfigurujte poskytovateľa dokončenia HTTPS chat, jeho model a kľúč API. Uložte nastavenia, skontrolujte pripojenie a povoľte pomoc AI. V časti **Model** vyberte model poskytovateľa. Ak zoznam nie je dostupný, zadajte názov ručne.
 
 UI navrhuje názov a rok od názvu súboru. Pomáha manuálnym vyhľadávaním a identifikácii ISO pri zlyhaní pravidelného vyhľadávania. TMDB poskytuje potvrdený záznam. Rozpoznávanie textu na obrazovke beží lokálne. Žiadosť UI posiela názov súboru.
 

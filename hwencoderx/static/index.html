@@ -10,9 +10,9 @@
     />
     <title>HWEncoderX · Control de vídeo</title>
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/style.css?v=accounts-74" />
-    <script src="/i18n.js?v=74" defer></script>
-    <script src="/app.js?v=accounts-74" defer></script>
+    <link rel="stylesheet" href="/style.css?v=models-75" />
+    <script src="/i18n.js?v=75" defer></script>
+    <script src="/app.js?v=models-75" defer></script>
   </head>
   <body>
     <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -1267,10 +1267,18 @@
                       <summary>Configurar proveedor de IA</summary>
                       <label for="ai-base">URL del proveedor compatible con Chat Completions</label>
                       <input id="ai-base" autocomplete="off" placeholder="https://api.openai.com/v1" />
-                      <label for="ai-model">Modelo</label>
-                      <input id="ai-model" autocomplete="off" />
                       <label for="ai-key">Clave de API</label>
                       <input id="ai-key" type="password" autocomplete="new-password" />
+                      <div class="ai-model-heading">
+                        <label for="ai-model-select">Modelo</label>
+                        <button type="button" class="text-button" id="refresh-models">Actualizar modelos</button>
+                      </div>
+                      <select id="ai-model-select" aria-describedby="ai-model-status">
+                        <option value="">Selecciona un modelo</option>
+                        <option value="">Introducir modelo manualmente</option>
+                      </select>
+                      <input id="ai-model" aria-label="Nombre del modelo" autocomplete="off" hidden />
+                      <div id="ai-model-status" class="field-help" role="status"></div>
                       <div class="provider-actions">
                         <button type="button" class="button secondary" id="save-ai">Guardar proveedor</button>
                         <button type="button" class="text-button" id="test-ai">Comprobar IA</button>

@@ -220,7 +220,7 @@ Data and artwork come from TMDB. HWEncoderX uses the TMDB API and is not endorse
 
 ### AI assistance
 
-AI is optional. In Settings, configure an HTTPS Chat Completions provider, its model and API key. Save the settings, check the connection and enable AI assistance.
+AI is optional. In Settings, configure an HTTPS Chat Completions provider, its model and API key. Save the settings, check the connection and enable AI assistance. Under **Model**, choose from the provider’s models. If the list is unavailable, enter the name manually.
 
 AI suggests a title and year from the filename. It assists manual searches and ISO identification when the regular search fails. TMDB supplies the confirmed record. On-screen text recognition runs locally. The AI request sends the filename.
 

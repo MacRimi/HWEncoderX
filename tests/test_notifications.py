@@ -3,6 +3,7 @@ import os
 import tempfile
 import time
 import unittest
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -102,6 +103,35 @@ class NotificationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 app.ai_provider(app.AIProvider(base='https://other.example', model='name'), self.request)
             self.assertEqual((self.engine.data / 'providers.json').stat().st_mode & 0o777, 0o600)
+
+    def test_ai_models_use_only_matching_saved_credentials_and_do_not_save(self):
+        base = 'https://generativelanguage.googleapis.com/v1beta/openai'
+        app.ai_provider(app.AIProvider(base=base, model='old', key='fake-key'), self.request)
+        with patch('urllib.request.build_opener') as opener:
+            data = {'data': [{'id': 'models/' + name} for name in (
+                'gemini-pro', 'gemini-flash', 'gemini-flash', 'gemini-flash-tts', 'gemini-embedding-2')]}
+            opener.return_value.open.return_value = BytesIO(json.dumps(data).encode())
+            result = app.ai_models(app.AIConnection(base=base + '/'), self.request)
+            self.assertEqual(result['models'], ['gemini-flash', 'gemini-pro'])
+            request = opener.return_value.open.call_args.args[0]
+            self.assertEqual(request.full_url, base + '/models')
+            self.assertEqual(request.get_header('Authorization'), 'Bearer fake-key')
+            with self.assertRaises(ValueError):
+                app.ai_models(app.AIConnection(base='https://other.example'), self.request)
+            opener.return_value.open.assert_called_once()
+            self.assertEqual(self.engine.providers['ai']['model'], 'old')
+
+    def test_ai_models_accept_unsaved_provider_and_hide_errors(self):
+        connection = app.AIConnection(base='https://example.org/v1', key='temporary-key')
+        with patch('urllib.request.build_opener') as opener:
+            opener.return_value.open.return_value = BytesIO(b'{"data":[{"id":"org/model:1"},{"id":"bad id"}]}')
+            self.assertEqual(app.ai_models(connection, self.request)['models'], ['org/model:1'])
+            opener.return_value.open.side_effect = OSError('temporary-key')
+            with self.assertRaises(app.HTTPException) as error:
+                app.ai_models(connection, self.request)
+            self.assertEqual(error.exception.status_code, 502)
+            self.assertNotIn(connection.key, error.exception.detail)
+            self.assertNotIn('ai', self.engine.providers)
 
     def test_legacy_export_and_organize_both_organize_and_export_on_confirmation(self):
         for mode, name in [('export', 'Film'), ('organize', 'Other')]:

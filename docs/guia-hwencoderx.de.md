@@ -220,7 +220,7 @@ Daten und Kunstwerke stammen von TMDB. HWEncoderX verwendet die TMDB-API und wir
 
 ### KI-Unterstützung
 
-AI ist optional. In Einstellungen konfigurieren Sie einen HTTPS Chat Completions Provider, sein Modell und den API-Schlüssel. Speichern Sie die Einstellungen, überprüfen Sie die Verbindung und aktivieren Sie die KI-Unterstützung.
+AI ist optional. In Einstellungen konfigurieren Sie einen HTTPS Chat Completions Provider, sein Modell und den API-Schlüssel. Speichern Sie die Einstellungen, überprüfen Sie die Verbindung und aktivieren Sie die KI-Unterstützung. Wählen Sie unter **Modell** ein Modell des Anbieters aus. Ist die Liste nicht verfügbar, geben Sie den Namen manuell ein.
 
 AI schlägt einen Titel und ein Jahr aus dem Dateinamen vor. Es unterstützt die manuelle Suche und ISO-Identifikation, wenn die reguläre Suche fehlschlägt. TMDB liefert den bestätigten Datensatz. Die Texterkennung läuft lokal auf dem Bildschirm. Die AI-Anfrage sendet den Dateinamen.
 

@@ -198,7 +198,7 @@ The [test bench](docs/validacion-perfiles-gpu.en.md) covered three GPUs across t
 ## Development
 
 - [Technical reference](TECHNICAL.md) · [Validation history](VALIDATION.md)
-- [Legacy v3 instructions](docs-legacy-v3.md) · [Earlier Docker builds](dockerfiles/)
+- [Legacy v3 instructions](docs-legacy-v3.md) · [Docker builds by version](dockerfiles/)
 
 ```sh
 python3 -m venv .venv

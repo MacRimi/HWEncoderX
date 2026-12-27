@@ -220,7 +220,7 @@ Data och konstverk kommer från TMDB. HWEncoderX använder TMDB API och är inte
 
 ### AI-stöd
 
-AI är valfritt. I Inställningar konfigurerar du en HTTPS Chat Completions-leverantör, dess modell och API-nyckel. Spara inställningarna, kontrollera anslutningen och aktivera AI-hjälp.
+AI är valfritt. I Inställningar konfigurerar du en HTTPS Chat Completions-leverantör, dess modell och API-nyckel. Spara inställningarna, kontrollera anslutningen och aktivera AI-hjälp. Under **Modell** väljer du en av leverantörens modeller. Om listan inte är tillgänglig anger du namnet manuellt.
 
 AI föreslår en titel och år från filnamnet. Det hjälper manuella sökningar och ISO-identifiering när den vanliga sökningen misslyckas. TMDB levererar det bekräftade rekordet. På skärmen textigenkänning körs lokalt. AI-förfrågan skickar filnamnet.
 

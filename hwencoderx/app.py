@@ -1,3 +1,4 @@
+import http.client
 import json
 import time
 import os
@@ -681,11 +682,14 @@ def processed_video(ident: str, request: Request):
     return FileResponse(path, media_type='video/mp4' if path.suffix.lower() == '.mp4' else 'video/x-matroska', filename=path.name)
 
 
-class AIProvider(BaseModel):
+class AIConnection(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     base: str = Field(max_length=400)
-    model: str = Field(min_length=1, max_length=150, pattern=r'^[A-Za-z0-9._:/-]+$')
     key: str = Field(default='', max_length=512, pattern=r'^[!-~]*$')
+
+
+class AIProvider(AIConnection):
+    model: str = Field(min_length=1, max_length=metadata.MODEL_ID_LIMIT, pattern=metadata.MODEL_ID)
 
 
 class TelegramProvider(BaseModel):
@@ -698,9 +702,7 @@ class TelegramProvider(BaseModel):
     review: bool = True
 
 
-@app.put('/api/providers/ai')
-def ai_provider(value: AIProvider, request: Request):
-    e = request.app.state.engine
+def ai_connection(value: AIConnection, e: Engine):
     base = value.base.rstrip('/')
     try:
         parts = urlsplit(base)
@@ -715,6 +717,23 @@ def ai_provider(value: AIProvider, request: Request):
         key = value.key or (current['key'] if current['base'].rstrip('/') == base else '')
         if not key:
             raise ValueError('Introduce la clave del proveedor de IA')
+    return base, key
+
+
+@app.post('/api/providers/ai/models')
+def ai_models(value: AIConnection, request: Request):
+    base, key = ai_connection(value, request.app.state.engine)
+    try:
+        return {'models': metadata.list_models(base, key)}
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        raise HTTPException(502, 'No se pudo consultar la lista de modelos') from exc
+
+
+@app.put('/api/providers/ai')
+def ai_provider(value: AIProvider, request: Request):
+    e = request.app.state.engine
+    with e.lock:
+        base, key = ai_connection(value, e)
         providers.save(e, 'ai', {'base': base, 'model': value.model, 'key': key})
     return {'configured': True}
 
