@@ -62,6 +62,8 @@ V profile konverzie vyberte konverziu alebo opätovnú kompresiu, zapnite percep
 
 Analýza trvá najviac 90 sekúnd. Pri samostatnom videu HWEncoderX ponechá originál, ak žiadne nastavenie nešetrí miesto a zároveň nespĺňa oba limity. Skontroluje aj veľkosť a dátový tok výsledku. Pri ISO má prednosť dokončenie titulu a zobrazenie odchýlok. V časti Súbory môžete porovnať scénu.
 
+Ak žiadne nastavenie nezmenší video H.265 pri dodržaní limitov kvality, HWEncoderX skontroluje zvukový filter. Ak filter odstráni stopy, program skopíruje pôvodné video a uloží vybrané stopy len vtedy, ak je výsledný súbor menší. Ak zostanú všetky zvukové stopy, úloha sa preskočí.
+
 ## Zdroje a merania
 
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)

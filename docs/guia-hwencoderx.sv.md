@@ -160,6 +160,8 @@ HWEncoderX anpassar komprimeringen av varje video till skärmen och tittavstånd
 
 **[Beräkna avståndet och kontrollera kvalitetsgränserna](modo-perceptual.md)**
 
+Om ingen inställning minskar H.265-videon inom kvalitetsgränserna kontrollerar HWEncoderX ljudfiltret. Om filtret tar bort spår kopieras originalvideon och de valda spåren sparas bara om slutfilen blir mindre. Om alla ljudspår behålls hoppas jobbet över.
+
 ### Komprimeringsmål
 
 - **Original bitrate reduktion.** En 25% reduktion på en 20 Mbps video sätter ett 15 Mbps videomål.

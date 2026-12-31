@@ -62,6 +62,8 @@ Välj konvertering eller omkomprimering i konverteringsprofilen, aktivera det pe
 
 Analysen tar upp till 90 sekunder. För en fristående video behåller HWEncoderX originalet om ingen inställning sparar utrymme och klarar båda gränserna. Programmet kontrollerar även slutstorlek och bithastighet. För ISO prioriteras att slutföra titeln och rapportera avvikelser. Under Filer kan du jämföra en scen.
 
+Om ingen inställning minskar H.265-videon inom kvalitetsgränserna kontrollerar HWEncoderX ljudfiltret. Om filtret tar bort spår kopieras originalvideon och de valda spåren sparas bara om slutfilen blir mindre. Om alla ljudspår behålls hoppas jobbet över.
+
 ## Källor och mätningar
 
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)

@@ -62,6 +62,8 @@ Nel profilo di conversione scegli la conversione o la ricompressione, attiva la 
 
 L’analisi dura fino a 90 secondi. Per un video singolo, HWEncoderX conserva l’originale se nessuna impostazione risparmia spazio e rispetta entrambi i limiti. Controlla anche dimensione e bitrate del risultato. Per le ISO, la priorità è completare il titolo e segnalare eventuali scostamenti. In File puoi confrontare una scena.
 
+Se nessuna impostazione riduce il video H.265 entro i limiti di qualità, HWEncoderX controlla il filtro audio. Se il filtro elimina tracce, copia il video originale e salva le tracce selezionate solo se il file finale è più piccolo. Se conserva tutte le tracce audio, ignora il lavoro.
+
 ## Fonti e misurazioni
 
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)

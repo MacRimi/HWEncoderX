@@ -160,6 +160,8 @@ Der perzeptuelle Modus von HWEncoderX wählt die Kompression für jedes Video pa
 
 **[Sitzabstand berechnen und Qualitätsgrenzen prüfen](modo-perceptual.md)**
 
+Wenn keine Einstellung das H.265-Video innerhalb der Qualitätsgrenzen verkleinert, prüft HWEncoderX den Audiofilter. Entfernt er Spuren, kopiert das Programm das Originalvideo und speichert die gewählten Spuren nur bei einer kleineren Ausgabedatei. Bleiben alle Audiospuren erhalten, wird der Auftrag übersprungen.
+
 ### Verdichtungsziele
 
 - **Original-Bitratenreduktion: Eine 25%ige Reduktion bei einem 20 Mbit/s Video setzt ein 15 Mbit/s Videoziel.**

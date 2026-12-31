@@ -1277,16 +1277,7 @@ class Engine:
                 resolved = quality.resolve(encode_settings, encode_info, assigned)
                 resolved['limit_attempt'] = 1
                 self.update(ident, detail='Validando presupuesto de bitrate en la GPU…', resolved=json.dumps(resolved), info=json.dumps(info))
-            iso_avc_copy = copy_mode and bool(disc) and settings['container'] == 'mkv' and hdr.interlaced_avc(info)
-            if copy_mode:
-                if iso_avc_copy:
-                    args = media.plan_iso_avc_copy(source, temporary, info, settings, run_aux)
-                else:
-                    args = media.plan_copy(source, temporary, info, settings)
-                backend = 'copy'
-                resolved['video_processing'] = 'copy'
-                detail = 'Copiando vídeo y pistas originales · remux'
-            else:
+            if not copy_mode:
                 try:
                     if perceptual.trial_enabled(encode_settings):
                         def report_perceptual(percent, detail):
@@ -1302,24 +1293,40 @@ class Engine:
                             if ident in self.cancelled or self.stop.is_set():
                                 return
                             if not settings.get('preview_group') and not iso_encoding:
-                                self.update(ident, state='skipped', finished=time.time(), info=json.dumps(info),
-                                            resolved=json.dumps({**resolved, 'perceptual': exc.result}), detail=str(exc))
-                                return
-                            # A time-limited analysis may have no complete measurement.
-                            # An ISO still needs an encoded result in the requested format.
-                            encode_settings = {**encode_settings, 'perceptual': False, 'perceptual_trial': False}
-                            if iso_encoding:
-                                encode_settings['quality_mode'] = 'quality'
-                            elif encode_settings.get('quality_mode') == 'disabled' and profiles.limit_mode(encode_settings) == 'none':
-                                encode_settings['quality_mode'] = 'balanced'
-                            if encode_settings.get('resolution') == 'auto':
-                                encode_settings['resolution'] = 'original'
-                            args, backend = media.plan_verified(encode_source, encode_target, encode_info, encode_settings, self.gpu, assigned, resolved)
-                            if iso_encoding:
-                                resolved['iso_analysis_fallback'] = True
-                                resolved['perceptual'] = exc.result
+                                if (disc or sample or has_samples or profiles.operation(settings) != 'recompress'
+                                        or info['codec'] != 'hevc' or not tracks.removes_tracks(info, settings, ('audio',))):
+                                    self.update(ident, state='skipped', finished=time.time(), info=json.dumps(info),
+                                                resolved=json.dumps({**resolved, 'perceptual': exc.result}), detail=str(exc))
+                                    return
+                                # Keep the requested rule in the job history and verify the actual copy.
+                                copy_mode = True
+                                repack = False
+                                encode_settings = {**settings, 'operation': 'copy', 'perceptual': False,
+                                                   'perceptual_trial': False}
+                                resolved = quality.resolve(encode_settings, info, None)
+                                resolved.update(perceptual_audio_only=True, perceptual=exc.result)
+                                output = folder / f'{relative.stem}_COPY.{extension}'
+                                if not numbered_version and output.exists():
+                                    raise ValueError('La salida ya existe. No se sobrescribirá.')
+                                with self.lock:
+                                    self.active[ident].update(engine=None, copy=True)
+                                    self.update(ident, gpu_id=None, gpu_name=None, backend='copy',
+                                                resolved=json.dumps(resolved))
                             else:
-                                resolved['preview_analysis_fallback'] = True
+                                # ISO titles and comparison clips still need an encoded result.
+                                encode_settings = {**encode_settings, 'perceptual': False, 'perceptual_trial': False}
+                                if iso_encoding:
+                                    encode_settings['quality_mode'] = 'quality'
+                                elif encode_settings.get('quality_mode') == 'disabled' and profiles.limit_mode(encode_settings) == 'none':
+                                    encode_settings['quality_mode'] = 'balanced'
+                                if encode_settings.get('resolution') == 'auto':
+                                    encode_settings['resolution'] = 'original'
+                                args, backend = media.plan_verified(encode_source, encode_target, encode_info, encode_settings, self.gpu, assigned, resolved)
+                                if iso_encoding:
+                                    resolved['iso_analysis_fallback'] = True
+                                    resolved['perceptual'] = exc.result
+                                else:
+                                    resolved['preview_analysis_fallback'] = True
                         finally:
                             with self.lock:
                                 self.active[ident].pop('analysis', None)
@@ -1335,6 +1342,18 @@ class Engine:
                         self.update(ident, state='queued', started=None, info=json.dumps(info), gpu_id=None, gpu_name=None, backend=None, detail='Buscando otra GPU con decodificación, filtros y codificación verificados…',
                                     resolved='{}')
                     return
+            iso_avc_copy = copy_mode and bool(disc) and settings['container'] == 'mkv' and hdr.interlaced_avc(info)
+            if copy_mode:
+                if iso_avc_copy:
+                    args = media.plan_iso_avc_copy(source, temporary, info, settings, run_aux)
+                else:
+                    args = media.plan_copy(source, temporary, info, encode_settings)
+                backend = 'copy'
+                resolved['video_processing'] = 'copy'
+                detail = 'Copiando vídeo y pistas originales · remux'
+                if source_stats is None and not has_samples:
+                    source_stats, info = read_source_stats()
+            else:
                 if (not iso_encoding and not sample and not has_samples and info['duration'] >= 120
                         and not perceptual.enabled(settings) and not settings.get('_fixed_perceptual')):
                     if measure and source_stats is None:
@@ -1440,7 +1459,7 @@ class Engine:
                 if not before or not after_frames or not hdr.timeline_matches(before, after_frames, before[0], after_frames[0], .003):
                     raise ValueError('La muestra no conserva la secuencia temporal de la referencia original.')
                 info['preview_original']['frame_count'] = len(before)
-            if selected := resolved.get('perceptual', {}).get('selected'):
+            if not copy_mode and (selected := resolved.get('perceptual', {}).get('selected')):
                 if reference_dir:
                     actual = temporary.stat().st_size
                     reference_size = encode_source.stat().st_size
@@ -1466,7 +1485,7 @@ class Engine:
                 if copy_mode:
                     if iso_avc_copy:
                         media.verify_avc_payload(source, temporary, run_aux)
-                    media.verify_copy(info, verified, settings, source_stats, after, avc_payload_verified=iso_avc_copy)
+                    media.verify_copy(info, verified, encode_settings, source_stats, after, avc_payload_verified=iso_avc_copy)
                 elif repack:
                     for kind in ('audio', 'subtitle'):
                         for a, b in zip(tracks.selected(info, settings, kind), [s for s in verified['streams'] if s['codec_type'] == kind]):
@@ -1556,7 +1575,7 @@ class Engine:
                 analysis = resolved.get('perceptual', {})
                 perceptual_mode = (analysis.get('selected') or settings.get('_fixed_perceptual')
                                    or perceptual.enabled(settings))
-                if analysis.get('selected'):
+                if not copy_mode and analysis.get('selected'):
                     analysis['actual_output_bytes'] = output_bytes
                 excess = output_bytes - original.st_size
                 reason = None
@@ -1579,7 +1598,9 @@ class Engine:
                     resolved['iso_size_notice'] = reason
                     if analysis.get('selected'):
                         analysis['savings_goal_met'] = excess < 0
-            if copy_mode:
+            if resolved.get('perceptual_audio_only'):
+                detail = 'Vídeo original conservado · Audio filtrado'
+            elif copy_mode:
                 detail = 'Copia de vídeo y pistas verificada'
             elif limit:
                 outcome = 'alcanzado' if measured['verified'] else 'no alcanzado'

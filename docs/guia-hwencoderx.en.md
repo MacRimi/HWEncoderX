@@ -160,6 +160,8 @@ HWEncoderX uses perceptual mode to choose how to compress each video based on yo
 
 **[Calculate viewing distance and check the quality limits](modo-perceptual.md)**
 
+If no H.265 setting reduces video size within the quality limits, HWEncoderX checks the audio filter. If the filter removes tracks, it copies the original video and saves the selected tracks only when the final file is smaller. If all audio tracks are retained, it skips the job.
+
 ### Compression targets
 
 - **Original bitrate reduction.** A 25% reduction on a 20 Mbps video sets a 15 Mbps video target.

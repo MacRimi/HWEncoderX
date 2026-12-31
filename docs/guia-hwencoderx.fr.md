@@ -160,6 +160,8 @@ Le mode perceptuel de HWEncoderX adapte la compression de chaque vidéo à votre
 
 **[Calculer la distance et vérifier les seuils de qualité](modo-perceptual.md)**
 
+Si aucun réglage ne réduit la taille de la vidéo H.265 dans les limites de qualité, HWEncoderX vérifie le filtre audio. Si des pistes sont exclues, il copie la vidéo originale et enregistre les pistes choisies uniquement si le fichier final est plus petit. Si toutes les pistes audio sont conservées, la tâche est ignorée.
+
 ### Objectifs de compression
 
 - **Réduction originale du débit.** Une réduction de 25% sur une vidéo de 20 Mbps définit une cible vidéo de 15 Mbps.

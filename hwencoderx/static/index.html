@@ -11,8 +11,8 @@
     <title>HWEncoderX · Control de vídeo</title>
     <link rel="icon" href="/logo.svg?v=77" type="image/svg+xml" />
     <link rel="stylesheet" href="/style.css?v=brand-76" />
-    <script src="/i18n.js?v=78" defer></script>
-    <script src="/app.js?v=telegram-78" defer></script>
+    <script src="/i18n.js?v=79" defer></script>
+    <script src="/app.js?v=audio-79" defer></script>
   </head>
   <body>
     <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -751,6 +751,7 @@
                         <input type="number" id="viewing_distance" min="0.3" max="12" step="0.1" value="3" />
                       </div>
                       <p class="field-help">Hasta 90 segundos de análisis, con muestras repartidas según la duración del vídeo. Para pantallas 4K se simula la reproducción a esa resolución durante el análisis. El reescalado de la simulación se aplica a las muestras. La resolución de salida depende del perfil.</p>
+                      <p id="perceptual-audio-help" class="field-help" hidden>Si la recompresión de un archivo H.265 no cumple el objetivo, se conserva el vídeo y se filtra el audio si hay pistas que eliminar. En caso contrario, se omite el archivo.</p>
                     </div>
                   </div>
                   <label for="quality_mode">Modo de calidad</label

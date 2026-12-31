@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 from hwencoderx.engine import Engine, DEFAULTS
-from hwencoderx import hdr, media, metadata
+from hwencoderx import hdr, media, metadata, perceptual
 
 GPU = {'ready': True, 'backends': [{'id': 'nvenc', 'codecs': ['hevc', 'h264']}], 'libplacebo': True}
 INFO = {'duration': 10, 'video_index': 0, 'hdr': 'SDR', 'dv_profile': None, 'streams': [
@@ -392,6 +392,55 @@ class QueueTests(unittest.TestCase):
         if result['state'] == 'skipped':
             record.assert_not_called()
         return result
+
+    def test_perceptual_hevc_copies_only_when_audio_filter_removes_tracks(self):
+        video = {'index': 0, 'codec_type': 'video', 'codec_name': 'hevc'}
+        spanish = {'index': 1, 'codec_type': 'audio', 'codec_name': 'aac', 'tags': {'language': 'spa'}}
+        english = {**spanish, 'index': 2, 'tags': {'language': 'eng'}}
+        info = {**INFO, 'codec': 'hevc', 'width': 1920, 'height': 1080, 'fps': 24, 'bit_depth': 8,
+                'container': 'matroska', 'streams': [video, spanish, english]}
+        profile = {**DEFAULTS, 'operation': 'recompress', 'perceptual': True, 'quality_mode': 'disabled',
+                   'audio_mode': 'languages', 'audio_languages': ['spa']}
+        before = {'sizes': {'0': 2, '1': 1, '2': 2}, 'hashes': {'0': 'video', '1': 'spa', '2': 'eng'},
+                  'counts': {'0': 1, '1': 1, '2': 1}, 'timestamps': {'0': [0], '1': [0], '2': [0]}}
+        after = {key: {k: v for k, v in values.items() if k != '2'} for key, values in before.items()}
+        rejected = perceptual.NoCandidate({'selected': {'passed': False, 'worst_drop': 7.1}})
+
+        def copy(args, **kwargs):
+            Path(args[-1]).write_bytes(b'abc')
+            return Mock(stdout=[], wait=Mock(return_value=0), poll=Mock(return_value=0))
+
+        for options, expected in [({'audio_mode': 'all'}, 'skipped'),
+                                  ({'audio_languages': ['spa', 'eng']}, 'skipped'),
+                                  ({'operation': 'convert'}, 'skipped'), ({}, 'completed')]:
+            with self.subTest(options=options), \
+                    patch.object(media, 'probe', return_value=info) as probe, \
+                    patch.object(media, 'compatible_engines', return_value=GPU['backends']), \
+                    patch.object(perceptual, 'optimize', side_effect=rejected), \
+                    patch.object(self.e, 'analyze_packets', side_effect=[before, after]) as packets, \
+                    patch('hwencoderx.engine.subprocess.Popen', side_effect=copy) as process, \
+                    patch('hwencoderx.library.record'):
+                ident = self.e.enqueue('movie.mkv', profile={**profile, **options}, version=True)
+                job = dict(self.e.db.execute('SELECT * FROM jobs WHERE id=?', (ident,)).fetchone())
+                probe.return_value = {**info, 'streams': [video, spanish]}
+                self.e.execute(job, GPU['backends'][0])
+                result = next(j for j in self.e.jobs() if j['id'] == ident)
+                self.assertEqual(result['state'], expected, result['detail'])
+                self.assertEqual(self.file.read_bytes(), b'video')
+                if expected == 'skipped':
+                    process.assert_not_called()
+                    self.assertIsNone(result['output'])
+                    continue
+                args = process.call_args.args[0]
+                self.assertIn('copy', args)
+                self.assertNotIn('0:2', args)
+                self.assertIn('0:1', args)
+                self.assertTrue(all(call.kwargs['hashes'] for call in packets.call_args_list))
+                self.assertEqual(result['backend'], 'copy')
+                self.assertTrue(result['resolved']['perceptual_audio_only'])
+                self.assertEqual(result['info']['stream_savings']['video']['reduction'], 0)
+                self.assertEqual(result['info']['stream_savings']['audio']['reduction'], 2)
+                self.assertTrue(Path(result['output']).is_file())
 
     def test_estimate_requires_consistent_growth_and_counts_only_retained_tracks(self):
         info = {**INFO, 'duration': 120, 'packet_sizes': {'1': 6000000, '2': 20000000},

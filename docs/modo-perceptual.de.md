@@ -62,6 +62,8 @@ Wähle im Konvertierungsprofil Konvertieren oder Neukomprimieren, aktiviere den 
 
 Die Analyse dauert bis zu 90 Sekunden. Bei einzelnen Videos bleibt das Original erhalten, falls keine Einstellung Platz spart und beide Grenzen einhält. HWEncoderX prüft auch Größe und Bitrate der Ausgabe. Bei ISO-Titeln hat die vollständige Verarbeitung Vorrang. Abweichungen werden angezeigt. Über die Dateien kannst du zuerst eine Szene vergleichen.
 
+Wenn keine Einstellung das H.265-Video innerhalb der Qualitätsgrenzen verkleinert, prüft HWEncoderX den Audiofilter. Entfernt er Spuren, kopiert das Programm das Originalvideo und speichert die gewählten Spuren nur bei einer kleineren Ausgabedatei. Bleiben alle Audiospuren erhalten, wird der Auftrag übersprungen.
+
 ## Quellen und Messungen
 
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)

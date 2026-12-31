@@ -444,7 +444,7 @@ function jobStage(job) {
     if (/^(Analizando vídeo|Validando presupuesto|Preparando GPU|Preparando proceso|Buscando GPU|Buscando otra GPU|HDR10\+ detectado)/.test(detail)) return {label:"Preparando vídeo",value:null};
     if (/^(Extrayendo metadatos|Restaurando y verificando metadatos)/.test(detail)) return {label:"Metadatos HDR",value:null};
     if (/^(Verificando|Comprobando el (?:límite|objetivo)|Midiendo bitrate|Generando fotogramas)/.test(detail)) return {label:"Verificación del resultado",value:null};
-    if (job.settings?.operation === "copy") return {label:"Copia de pistas",value:Math.max(0,Math.min(100,Number(job.progress)||0))};
+    if (job.settings?.operation === "copy" || job.resolved?.video_processing === "copy") return {label:"Copia de pistas",value:Math.max(0,Math.min(100,Number(job.progress)||0))};
   }
   return {label:job.progress_estimated ? "Progreso del vídeo (estimado)" : "Progreso del archivo",value:Math.max(0,Math.min(100,Number(job.progress)||0))};
 }
@@ -2458,6 +2458,7 @@ function syncPerceptual() {
     ? "Análisis perceptual no disponible en este servidor."
     : "Analiza muestras antes de convertir y ajusta la calidad según la pantalla de destino.";
   $("perceptual-display-fields").hidden = !active;
+  $("perceptual-audio-help").hidden = operationMode() !== "recompress";
   const automatic = active && operationMode() === "convert";
   for (const option of $("resolution").options || []) if (option.value === "auto") option.disabled = !automatic;
   if (!automatic && $("resolution").value === "auto") $("resolution").value = "original";
@@ -3179,6 +3180,7 @@ function renderLibrary() {
   $("library-items").classList.toggle("list-view",libraryList);
 }
 function perceptualText(resolved) {
+  if (resolved?.perceptual_audio_only) return "Se conservó el vídeo original y se filtró el audio.";
   if (resolved?.perceptual_skipped) return "Calidad habitual · Resolución original inferior a la pantalla seleccionada";
   const p = resolved?.perceptual, selected = p?.selected;
   if (!selected) return "";
@@ -3299,6 +3301,7 @@ function openLibrary(ident, sourceDialog = null, tab = "info", detailGroup = nul
   $("library-detail-title").textContent = m.title;
   renderLibraryMetadata(j);
   const original=j.info||{}, output=original.output||{}, settings=j.settings||{};
+  const operation = r.video_processing === "copy" ? "copy" : settings.operation;
   const finalStreams=output.streams||[];
   const describeTracks=kind=>finalStreams.filter(stream=>stream.codec_type===kind).map(stream=>{
     const flags=[];
@@ -3330,7 +3333,7 @@ function openLibrary(ident, sourceDialog = null, tab = "info", detailGroup = nul
   const profile=[r.label||qualityLabels[settings.quality_mode]||"Manual",r.nvenc_preset?.toUpperCase(),r.value!=null?`valor ${r.value}`:r.bitrate?`VBR ${comparisonNumber(r.bitrate/1e6)} Mbps`:null].filter(Boolean).join(" · ");
   const limit=verifiedLimitText(j)||(settings.limit_mode&&settings.limit_mode!=="none"?"Sin verificación registrada":"Desactivado");
   const processRows=[
-    ["Operación",{copy:"Copia directa",recompress:"Recompresión",convert:"Conversión"}[settings.operation]||"Conversión"],
+    ["Operación",{copy:"Copia directa",recompress:"Recompresión",convert:"Conversión"}[operation]||"Conversión"],
     ["Perfil",profile],
     ["GPU",j.gpu_name||"—"],
     ["Motor",j.backend?.toUpperCase()||"—"],
@@ -3341,7 +3344,7 @@ function openLibrary(ident, sourceDialog = null, tab = "info", detailGroup = nul
   if (r.iso_analysis_fallback) processRows.push(["Análisis perceptual","Se aplicó Priorizar calidad sin una medición completa."]);
   const factRows=items=>items.map(([label,value])=>`<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("");
   const measured=original.performance || {};
-  const performanceRows=settings.operation === "copy" ? [] : [
+  const performanceRows=operation === "copy" ? [] : [
     ["Tiempo de codificación", finiteMetric(measured.encode_seconds) !== null ? previewClock(measured.encode_seconds) : null],
     ["FPS medios de codificación", finiteMetric(measured.average_fps) !== null ? `${metricText(measured.average_fps)} FPS` : null],
     ["Fotogramas codificados", finiteMetric(measured.frames) !== null ? metricText(measured.frames,0) : null],
@@ -3358,7 +3361,7 @@ function openLibrary(ident, sourceDialog = null, tab = "info", detailGroup = nul
   const percent=Number.isFinite(j.reduction_percent)?`${comparisonNumber(Math.abs(j.reduction_percent),1)} %`:"—";
   const perceptual=(["balanced","quality","compression"].includes(settings.quality_mode||"balanced") && !(settings.perceptual||settings.perceptual_trial||settings._fixed_perceptual))?"":perceptualText(r);
   $("library-detail").innerHTML=`<div class="processing-body">
-    <div class="processing-status"><span class="job-badge completed">${settings.operation === "copy" ? "Copia verificada" : settings.operation === "recompress" ? "Recompresión verificada" : "Conversión verificada"}</span><span>${j.finished&&j.started?`Tiempo · ${previewClock(j.finished-j.started)}`:"Tiempo · —"}</span></div>
+    <div class="processing-status"><span class="job-badge completed">${operation === "copy" ? "Copia verificada" : operation === "recompress" ? "Recompresión verificada" : "Conversión verificada"}</span><span>${j.finished&&j.started?`Tiempo · ${previewClock(j.finished-j.started)}`:"Tiempo · —"}</span></div>
     <div class="processing-summary"><div><small>Original</small><strong>${size(j.input_size)}</strong></div><div><small>Resultado</small><strong>${size(j.output_size)}</strong></div><div class="${j.reduction>0?"processing-positive":""}"><small>${reductionLabel}</small><strong>${size(Math.abs(j.reduction||0))}</strong><span>${percent}</span></div></div>
     <div class="processing-grid">
       <section class="processing-panel"><h3>Vídeo</h3><table class="processing-table"><thead><tr><th scope="col">Propiedad</th><th scope="col">Original</th><th scope="col">Resultado</th></tr></thead><tbody>${videoRows.map(([label,a,b])=>`<tr><th scope="row">${esc(label)}</th><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}<tr><th scope="row">Bitrate</th><td id="library-bitrate-original-${esc(j.id)}">${esc(comparisonBitrate(j,"original"))}</td><td id="library-bitrate-result-${esc(j.id)}">${esc(comparisonBitrate(j,"result"))}</td></tr></tbody></table></section>

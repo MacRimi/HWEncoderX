@@ -62,6 +62,8 @@ In **Conversion profile**, select **Convert** or **Recompress**, enable **Percep
 
 Analysis has a budget of up to 90 seconds. For a standalone video, HWEncoderX retains the original if no tested setting saves space and meets both limits. It also checks the final size and bitrate. For ISO titles, conversion and recompression prioritize completing the title and report any missed target. Use **Files → Test settings** to compare a scene first.
 
+If no H.265 setting reduces video size within the quality limits, HWEncoderX checks the audio filter. If the filter removes tracks, it copies the original video and saves the selected tracks only when the final file is smaller. If all audio tracks are retained, it skips the job.
+
 ## Sources and measurements
 
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)

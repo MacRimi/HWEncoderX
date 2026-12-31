@@ -54,9 +54,9 @@ def mapping(info, settings):
     return args
 
 
-def removes_tracks(info, settings):
+def removes_tracks(info, settings, kinds=('audio', 'subtitle')):
     return any(len(selected(info, settings, kind)) < sum(s['codec_type'] == kind for s in info.get('streams', []))
-               for kind in ('audio', 'subtitle'))
+               for kind in kinds)
 
 
 def signature(streams):

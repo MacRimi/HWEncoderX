@@ -160,6 +160,8 @@ Perceptuálny režim HWEncoderX prispôsobuje kompresiu každého videa obrazovk
 
 **[Vypočítajte vzdialenosť a skontrolujte limity kvality](modo-perceptual.md)**
 
+Ak žiadne nastavenie nezmenší video H.265 pri dodržaní limitov kvality, HWEncoderX skontroluje zvukový filter. Ak filter odstráni stopy, program skopíruje pôvodné video a uloží vybrané stopy len vtedy, ak je výsledný súbor menší. Ak zostanú všetky zvukové stopy, úloha sa preskočí.
+
 ### Ciele kompresie
 
 - **Redukcia pôvodného dátového toku.** 25% zníženie na 20 Mbps video nastaví 15 Mbps video cieľ.

@@ -64,6 +64,8 @@ En **Perfil de conversión**, elige **Convertir** o **Recomprimir**, activa **Mo
 
 El análisis dispone de hasta 90 segundos. Para un vídeo independiente, si ninguna prueba ahorra espacio y cumple ambos límites, HWEncoderX conserva el original. También comprueba el tamaño y el bitrate del resultado. En una ISO, **Convertir** y **Recomprimir** priorizan completar el título y muestran si quedó fuera del objetivo. Para explorar una escena antes de decidir, usa **Archivos → Probar ajustes**.
 
+Si ningún ajuste reduce el vídeo H.265 dentro de los límites de calidad, HWEncoderX comprueba el filtro de audio. Si hay pistas que eliminar, copia el vídeo intacto y guarda las pistas elegidas solo si el archivo final ocupa menos. Si se conservan todos los audios, omite el trabajo.
+
 ## Fuentes y mediciones
 
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)
