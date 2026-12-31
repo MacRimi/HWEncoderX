@@ -2,9 +2,10 @@
 
 # HWEncoderX 4 · Dokumentation
 
-Installieren Sie den Server, erstellen Sie eine Konvertierungsregel und vergleichen Sie eine Szene, bevor Sie das gesamte Video verarbeiten.
+Der perzeptuelle Modus von HWEncoderX wählt die Kompression für jedes Video passend zum Bildschirm und zum Sitzabstand. Die GPU testet mehrere Einstellungen an ausgewählten Szenen. HWEncoderX sucht die kleinste Datei innerhalb der Qualitätsgrenzen.
 
-[Server einrichten](guia-hwencoderx.md#server-einrichten){ .md-button .md-button--primary }
+[Perzeptueller Modus](modo-perceptual.md){ .md-button .md-button--primary }
+[Server einrichten](guia-hwencoderx.md#server-einrichten){ .md-button }
 [Upgrade auf HWEncoderX 4.0](guia-hwencoderx.md#upgrade-auf-hwencoderx-40){ .md-button }
 [Erstes Video verarbeiten](guia-hwencoderx.md#erster-auftrag){ .md-button }
 
@@ -22,9 +23,9 @@ Installieren Sie den Server, erstellen Sie eine Konvertierungsregel und vergleic
 
     Überprüfen Sie die Titel auf einer unverschlüsselten Disc und sehen Sie, wie HWEncoderX Episoden identifiziert und organisiert.
 
--   **[Passen Sie die Qualität für Ihr Display an](guia-hwencoderx.md#perzeptueller-modus)**
+-   **[Sitzabstand berechnen und Qualitätsgrenzen prüfen](modo-perceptual.md)**
 
-    Vergleichen Sie Wahrnehmungsziele für Full HD und 4K. Sehen Sie, wie die App einen 1080p-Film auf einem 4K-Display auswertet.
+    Gib die Bildschirmgröße und den Sitzabstand ein, um das passende VMAF-Modell zu sehen.
 
 -   **[Filme und Episoden identifizieren](guia-hwencoderx.md#katalog-und-metadaten)**
 

@@ -156,17 +156,9 @@ As economias dependem do material, compressão anterior, GPU e faixas retidas. P
 
 ### Modo percetual
 
-Activar o modo Perceptual e seleccionar o ecrã de destino. O sistema analisa as amostras através do vídeo e estima a perda em relação ao original. A análise pode demorar até 90 segundos. O modo Perceptivo desactiva os controlos de qualidade e de limite de compressão.
+O modo percetual do HWEncoderX ajusta a compressão de cada vídeo ao ecrã e à distância a que o vê. A GPU testa várias definições em cenas do original. O HWEncoderX procura o ficheiro mais pequeno dentro dos limites de qualidade.
 
-Um ecrã de 4K pode ser usado para avaliar um filme de 1080p. As amostras são escalonadas para simular a reprodução. Com o Keep original, a saída permanece em 1080p.
-
-| Visualização | Objectivo SDR | Alvo HDR |
-| --- | ---: | ---: |
-| Full HD | 3,5 / 7 | 5 / 9 |
-| 4K à distância normal de visão | 6 / 9 | 7,5 / 11 |
-| 4K de perto | 3 / 6 | 4 / 8 |
-
-Cada par dá a perda média e o percentil 95 da perda em pontos VMAF. A cena amostrada mais exigente determina o resultado. Uma perda menor indica maior fidelidade nas cenas amostradas. A qualidade percebida também depende da distância de exibição e visualização.
+**[Calcule a distância e verifique os limites de qualidade](modo-perceptual.md)**
 
 ### Alvos de compressão
 

@@ -156,17 +156,9 @@ Každá skladba je filtrovaná jeho deklarovaným jazykom. Stopy s neznámym jaz
 
 ### Perceptuálny režim
 
-Povoliť Perceptual režim a vyberte cieľovú obrazovku. Systém analyzuje vzorky v celom videu a odhaduje stratu v porovnaní s originálom. Analýza môže trvať až 90 sekúnd. Vnímavý režim znemožňuje kontrolu kvality a kompresie.
+Perceptuálny režim HWEncoderX prispôsobuje kompresiu každého videa obrazovke a vzdialenosti sledovania. GPU skúša rôzne nastavenia na scénach z originálu. HWEncoderX hľadá najmenší súbor, ktorý spĺňa limity kvality.
 
-4K displej môže byť použitý na vyhodnotenie 1080p filmu. Vzorky sú škálované tak, aby simulovali prehrávanie. S Keep originálne, výstup zostáva na 1080p.
-
-| Zobrazenie | Cieľ SDR | Cieľ HDR |
-| --- | ---: | ---: |
-| Full HD | 3,5 / 7 | 5 / 9 |
-| 4K pri normálnej vzdialenosti pozorovania | 6 / 9 | 7,5 / 11 |
-| 4K zblízka | 3 / 6 | 4 / 8 |
-
-Každý pár dáva priemernú stratu a 95. percentil straty v bodoch VMAF. Výsledok určuje najnáročnejšia scéna. Nižšia strata naznačuje väčšiu vernosť vo vzorke scén. Vnímaná kvalita závisí aj od zobrazovacej a pozorovacej vzdialenosti.
+**[Vypočítajte vzdialenosť a skontrolujte limity kvality](modo-perceptual.md)**
 
 ### Ciele kompresie
 

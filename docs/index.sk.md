@@ -2,9 +2,10 @@
 
 # Dokumentácia HWEncoderX 4
 
-Nainštalujte server, vytvoriť pravidlo konverzie a porovnať scénu pred spracovaním celého videa.
+Perceptuálny režim HWEncoderX prispôsobuje kompresiu každého videa obrazovke a vzdialenosti sledovania. GPU skúša rôzne nastavenia na scénach z originálu. HWEncoderX hľadá najmenší súbor, ktorý spĺňa limity kvality.
 
-[Nastavenie servera](guia-hwencoderx.md#nastavenie-servera){ .md-button .md-button--primary }
+[Perceptuálny režim](modo-perceptual.md){ .md-button .md-button--primary }
+[Nastavenie servera](guia-hwencoderx.md#nastavenie-servera){ .md-button }
 [Prechod na HWEncoderX 4.0](guia-hwencoderx.md#prechod-na-hwencoderx-40){ .md-button }
 [Spracovanie prvého videa](guia-hwencoderx.md#prvá-úloha){ .md-button }
 
@@ -22,9 +23,9 @@ Nainštalujte server, vytvoriť pravidlo konverzie a porovnať scénu pred sprac
 
     Preskúmajte názvy na nešifrovanom disku a zistite, ako HWEncoderX identifikuje a organizuje epizódy.
 
--   **[Upravte kvalitu displeja](guia-hwencoderx.md#perceptuálny-režim)**
+-   **[Vypočítajte vzdialenosť a skontrolujte limity kvality](modo-perceptual.md)**
 
-    Porovnajte vnímavé ciele pre Full HD a 4K. Pozrite sa, ako aplikácia hodnotí 1080p film na 4K displeji.
+    Zadajte veľkosť televízora a vzdialenosť od pohovky, aby ste zistili použitý model VMAF.
 
 -   **[Identifikovať filmy a epizódy](guia-hwencoderx.md#katalóg-a-metadáta)**
 

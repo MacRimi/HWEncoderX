@@ -156,17 +156,9 @@ El ahorro depende del material, la compresión previa, la GPU y las pistas conse
 
 ### Modo perceptual
 
-Activa **Modo perceptual** y elige la pantalla de destino. El sistema analiza muestras distribuidas a lo largo del vídeo y estima la pérdida respecto al original. El análisis tiene un presupuesto de hasta 90 segundos. En la interfaz, el modo perceptual desactiva los controles de calidad y de límite de compresión.
+El modo perceptual de HWEncoderX elige cómo comprimir cada vídeo según la pantalla y la distancia a la que lo ves. La GPU prueba varios ajustes en escenas del original y el programa busca el que más espacio ahorra dentro de los límites de calidad.
 
-Una pantalla 4K puede utilizarse para evaluar una película 1080p. El reescalado se realiza en las muestras para simular la visualización. Con **Mantener original**, el archivo sigue en 1080p.
-
-| Pantalla | Objetivo SDR | Objetivo HDR |
-| --- | ---: | ---: |
-| Full HD | 3,5 / 7 | 5 / 9 |
-| 4K a distancia habitual | 6 / 9 | 7,5 / 11 |
-| 4K de cerca | 3 / 6 | 4 / 8 |
-
-Cada par indica la pérdida media y el percentil 95 de la pérdida en puntos VMAF. Se considera la escena más exigente entre las muestras. Una pérdida menor indica mayor fidelidad en las escenas analizadas. La percepción real depende también de la pantalla y la distancia.
+**[Calcula la distancia y comprueba los límites de calidad](modo-perceptual.md)**
 
 ### Objetivos de compresión
 

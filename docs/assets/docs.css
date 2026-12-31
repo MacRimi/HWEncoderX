@@ -113,6 +113,82 @@
   margin: .45rem 0 0;
 }
 
+.md-typeset .viewing {
+  margin: 1.2rem 0;
+  padding: .8rem;
+  background: #191f23;
+  border: 1px solid #344049;
+  border-radius: .6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.viewing .diagram {
+  position: relative;
+  margin: 0;
+  font-size: clamp(.65rem, 2vw, .95rem);
+  font-weight: 600;
+  color: #ffb18e;
+}
+
+.viewing .diagram img {
+  display: block;
+  width: 100%;
+}
+
+.viewing .diagram span {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.viewing .height {
+  left: 9%;
+  top: 4%;
+}
+
+.viewing .distance {
+  left: 50%;
+  top: 31%;
+  transform: translate(-50%, -100%);
+}
+
+.viewing .controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem 1rem;
+  margin: .8rem 0;
+}
+
+.viewing label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem;
+}
+
+.viewing input {
+  width: 100%;
+  accent-color: #f58b62;
+  cursor: pointer;
+}
+
+.viewing .result {
+  display: block;
+  border-top: 1px solid #344049;
+  padding-top: .65rem;
+  color: #eef1f3;
+}
+
+.viewing .result b {
+  color: #ffae8b;
+}
+
+.md-typeset .viewing p {
+  margin: .5rem 0 0;
+  font-size: .72rem;
+  color: #b1bec8;
+}
+
 .md-typeset table:not([class]) {
   font-size: .72rem;
 }

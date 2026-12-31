@@ -2,9 +2,10 @@
 
 # Dokumentation för HWEncoderX 4
 
-Installera servern, skapa en omvandlingsregel och jämföra en scen innan du bearbetar hela videon.
+HWEncoderX anpassar komprimeringen av varje video till skärmen och tittavståndet i det perceptuella läget. GPU:n testar flera inställningar på scener från originalet. HWEncoderX söker efter den minsta filen som klarar kvalitetsgränserna.
 
-[Konfigurera servern](guia-hwencoderx.md#konfigurera-servern){ .md-button .md-button--primary }
+[Perceptuellt läge](modo-perceptual.md){ .md-button .md-button--primary }
+[Konfigurera servern](guia-hwencoderx.md#konfigurera-servern){ .md-button }
 [Uppgradera till HWEncoderX 4.0](guia-hwencoderx.md#uppgradera-till-hwencoderx-40){ .md-button }
 [Bearbeta din första video](guia-hwencoderx.md#första-jobbet){ .md-button }
 
@@ -22,9 +23,9 @@ Installera servern, skapa en omvandlingsregel och jämföra en scen innan du bea
 
     Granska titlarna på en okrypterad skiva och se hur HWEncoderX identifierar och organiserar episoder.
 
--   **[Justera kvalitet för din display](guia-hwencoderx.md#perceptuellt-läge)**
+-   **[Beräkna avståndet och kontrollera kvalitetsgränserna](modo-perceptual.md)**
 
-    Jämför uppfattade mål för Full HD och 4K. Se hur appen utvärderar en 1080p-film på en 4K-skärm.
+    Ange TV:ns storlek och avståndet från soffan för att se vilken VMAF-modell som används.
 
 -   **[Identifiera filmer och episoder](guia-hwencoderx.md#katalog-och-metadata)**
 

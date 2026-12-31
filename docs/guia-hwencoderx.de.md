@@ -156,17 +156,9 @@ Die Einsparungen hängen vom Material, der vorherigen Kompression, der GPU und d
 
 ### Perzeptueller Modus
 
-Das System analysiert Samples über das Video und schätzt den Verlust im Vergleich zum Original. Die Analyse kann bis zu 90 Sekunden dauern. Der Wahrnehmungsmodus deaktiviert die Qualitäts- und Kompressionsgrenzwerte.
+Der perzeptuelle Modus von HWEncoderX wählt die Kompression für jedes Video passend zum Bildschirm und zum Sitzabstand. Die GPU testet mehrere Einstellungen an ausgewählten Szenen. HWEncoderX sucht die kleinste Datei innerhalb der Qualitätsgrenzen.
 
-Ein 4K-Display kann zur Auswertung eines 1080p-Films verwendet werden. Die Samples werden skaliert, um die Wiedergabe zu simulieren. Bei Keep original bleibt die Ausgabe bei 1080p.
-
-| Anzeige | SZR-Ziel | HDR-Ziel |
-| --- | ---: | ---: |
-| Full HD | 3,5 / 7 | 5 / 9 |
-| 4K bei normalem Betrachtungsabstand | 6 / 9 | 7,5 / 11 |
-| 4K nah dran | 3 / 6 | 4 / 8 |
-
-Jedes Paar gibt den mittleren Verlust und das 95. Perzentil des Verlusts in VMAF-Punkten an. Die anspruchsvollste gesampelte Szene bestimmt das Ergebnis. Ein geringerer Verlust zeigt eine größere Treue in den abgetasteten Szenen an. Die wahrgenommene Qualität hängt auch von der Anzeige- und Betrachtungsdistanz ab.
+**[Sitzabstand berechnen und Qualitätsgrenzen prüfen](modo-perceptual.md)**
 
 ### Verdichtungsziele
 

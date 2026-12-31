@@ -156,17 +156,9 @@ I risparmi dipendono dal materiale, dalla compressione precedente, dalla GPU e d
 
 ### Modalità percettiva
 
-Abilita la modalità percettiva e seleziona il display di destinazione. Il sistema analizza i campioni attraverso il video e stima la perdita rispetto all'originale. L'analisi può richiedere fino a 90 secondi. La modalità percettiva disabilita i controlli di qualità e limite di compressione.
+La modalità percettiva di HWEncoderX adatta la compressione di ogni video allo schermo e alla distanza di visione. La GPU prova diverse impostazioni su alcune scene dell’originale. HWEncoderX cerca il file più piccolo entro i limiti di qualità.
 
-Un display 4K può essere utilizzato per valutare un film da 1080p. I campioni sono scalati per simulare la riproduzione. Con Keep originale, l'output rimane a 1080p.
-
-| Visualizza | Obiettivo SDR | Obiettivo HDR |
-| --- | ---: | ---: |
-| Full HD | 3,5 / 7 | 5 / 9 |
-| 4K a distanza di visione normale | 6 / 9 | 7,5 / 11 |
-| 4K up vicino | 3 / 6 | 4 / 8 |
-
-Ogni coppia dà la perdita media e il 95esimo per cento della perdita nei punti VMAF. La scena campione più esigente determina il risultato. Una perdita inferiore indica una maggiore fedeltà nelle scene campionate. La qualità percepita dipende anche dal display e dalla distanza di visualizzazione.
+**[Calcola la distanza e verifica i limiti di qualità](modo-perceptual.md)**
 
 ### Obiettivi di compressione
 

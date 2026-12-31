@@ -21,7 +21,9 @@
   <a href="docs/validacion-perfiles-gpu.en.md">GPU benchmarks</a>
 </p>
 
-HWEncoderX runs on Docker or as a native LXC with ProxMenux OCI manager Apps. Pick a video or an unencrypted Blu-ray or UHD ISO from a mounted input folder, compare a sample and start a job from your browser. The server verifies each result and writes it to a separate output folder. Your originals stay in place.
+**[Perceptual mode](https://macrimi.github.io/HWEncoderX/en/modo-perceptual/)** uses your screen size and viewing distance to guide compression. HWEncoderX tests several GPU settings on scenes from your video and uses VMAF to compare each result with the original. It looks for the smallest file that meets both quality limits.
+
+Run HWEncoderX on Docker or as a native LXC with ProxMenux OCI manager Apps. Choose a video or an unencrypted Blu-ray or UHD ISO, compare a sample and start a job from your browser. The server verifies each result and writes it to a separate output folder. Your originals stay in place.
 
 ![HWEncoderX Activity view with two GPUs processing video and one job waiting](images/workspace-v4.png)
 
@@ -187,7 +189,9 @@ Rules run from top to bottom. The first matching rule wins. Automatic mode check
 
 ## Quality, size and HDR
 
-The three automatic presets use device-specific settings. For a particular video, **Perceptual mode** tests scenes against the selected display using VMAF. A 1080p video can be evaluated for a 4K TV while keeping the output at 1080p. A sample measures one scene, so actual savings vary across a full movie.
+For a 1080p movie on a 4K TV, choose your viewing distance and keep the original resolution. HWEncoderX simulates 4K playback for the comparison and keeps the file at 1080p. The [interactive viewing guide](https://macrimi.github.io/HWEncoderX/en/modo-perceptual/) shows how the display changes the model and the quality limits.
+
+The three automatic presets use device-specific settings. A sample measures one scene, so actual savings vary across a full movie.
 
 For standalone video conversions, HWEncoderX skips a result that grows or raises the video bitrate. ISO encoding follows the selected operation and reports missed size or quality targets alongside the verified result. **Keep video** is the explicit choice for copying the original bitstream.
 

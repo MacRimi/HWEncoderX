@@ -2,9 +2,10 @@
 
 # Documentação do HWEncoderX 4
 
-Instale o servidor, crie uma regra de conversão e compare uma cena antes de processar todo o vídeo.
+O modo percetual do HWEncoderX ajusta a compressão de cada vídeo ao ecrã e à distância a que o vê. A GPU testa várias definições em cenas do original. O HWEncoderX procura o ficheiro mais pequeno dentro dos limites de qualidade.
 
-[Preparar o servidor](guia-hwencoderx.md#preparar-o-servidor){ .md-button .md-button--primary }
+[Modo percetual](modo-perceptual.md){ .md-button .md-button--primary }
+[Preparar o servidor](guia-hwencoderx.md#preparar-o-servidor){ .md-button }
 [Atualizar para o HWEncoderX 4.0](guia-hwencoderx.md#atualizar-para-o-hwencoderx-40){ .md-button }
 [Processar o primeiro vídeo](guia-hwencoderx.md#primeiro-trabalho){ .md-button }
 
@@ -22,9 +23,9 @@ Instale o servidor, crie uma regra de conversão e compare uma cena antes de pro
 
     Revise os títulos em um disco não criptografado e veja como o HWEncoderX identifica e organiza episódios.
 
--   **[Ajustar a qualidade para o seu display](guia-hwencoderx.md#modo-percetual)**
+-   **[Calcule a distância e verifique os limites de qualidade](modo-perceptual.md)**
 
-    Compare alvos perceptivos para Full HD e 4K. Veja como o aplicativo avalia um filme de 1080p em uma tela de 4K.
+    Introduza o tamanho do televisor e a distância a partir do sofá para ver o modelo VMAF aplicado.
 
 -   **[Identificar filmes e episódios](guia-hwencoderx.md#catálogo-e-metadados)**
 

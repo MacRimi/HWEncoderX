@@ -156,17 +156,9 @@ Spar beror på materialet, tidigare komprimering, GPU och behållna spår. För 
 
 ### Perceptuellt läge
 
-Aktivera Perceptuellt läge och välj måldisplayen. Systemet analyserar prover över videon och uppskattar förlust i förhållande till originalet. Analys kan ta upp till 90 sekunder. Perceptuellt läge inaktiverar kvalitets- och kompressionsgränskontrollerna.
+HWEncoderX anpassar komprimeringen av varje video till skärmen och tittavståndet i det perceptuella läget. GPU:n testar flera inställningar på scener från originalet. HWEncoderX söker efter den minsta filen som klarar kvalitetsgränserna.
 
-En 4K-display kan användas för att utvärdera en 1080p-film. Proverna skalas för att simulera uppspelning. Med Keep original stannar produktionen på 1080p.
-
-| Display | SDR-mål | HDR-mål |
-| --- | ---: | ---: |
-| Full HD | 3,5 / 7 | 5 / 9 |
-| 4K vid normalt avstånd | 6 / 9 | 7,5 / 11 |
-| 4K nära | 3 / 6 | 4 / 8 |
-
-Varje par ger den genomsnittliga förlusten och den 95: e percentilen av förlust i VMAF-poäng. Den mest krävande samplade scenen bestämmer resultatet. En lägre förlust indikerar större trohet i de provtagna scenerna. Upplevd kvalitet beror också på displayen och visningsavståndet.
+**[Beräkna avståndet och kontrollera kvalitetsgränserna](modo-perceptual.md)**
 
 ### Komprimeringsmål
 

@@ -156,17 +156,9 @@ Savings depend on the material, previous compression, GPU and retained tracks. T
 
 ### Perceptual mode
 
-Enable Perceptual mode and select the target display. The system analyzes samples across the video and estimates loss relative to the original. Analysis can take up to 90 seconds. Perceptual mode disables the quality and compression limit controls.
+HWEncoderX uses perceptual mode to choose how to compress each video based on your screen and viewing distance. The GPU tests several settings on scenes from the original. HWEncoderX looks for the smallest result within the quality limits.
 
-A 4K display can be used to evaluate a 1080p film. The samples are scaled to simulate playback. With Keep original, the output stays at 1080p.
-
-| Display | SDR target | HDR target |
-| --- | ---: | ---: |
-| Full HD | 3,5 / 7 | 5 / 9 |
-| 4K at normal viewing distance | 6 / 9 | 7,5 / 11 |
-| 4K up close | 3 / 6 | 4 / 8 |
-
-Each pair gives the mean loss and the 95th percentile of loss in VMAF points. The most demanding sampled scene determines the result. A lower loss indicates greater fidelity in the sampled scenes. Perceived quality also depends on the display and viewing distance.
+**[Calculate viewing distance and check the quality limits](modo-perceptual.md)**
 
 ### Compression targets
 

@@ -4,6 +4,7 @@ site_url: https://macrimi.github.io/HWEncoderX/
 
 nav:
   - Inicio: index.md
+  - Modo perceptual: modo-perceptual.md
   - Guía de uso: guia-hwencoderx.md
   - Validación de GPU: validacion-perfiles-gpu.md
 
@@ -41,42 +42,49 @@ plugins:
           name: English
           nav_translations:
             Inicio: Home
+            Modo perceptual: Perceptual mode
             Guía de uso: User guide
             Validación de GPU: GPU validation
         - locale: de
           name: Deutsch
           nav_translations:
             Inicio: Startseite
+            Modo perceptual: Perzeptueller Modus
             Guía de uso: Benutzerhandbuch
             Validación de GPU: GPU-Tests
         - locale: fr
           name: Français
           nav_translations:
             Inicio: Accueil
+            Modo perceptual: Mode perceptuel
             Guía de uso: Guide d’utilisation
             Validación de GPU: Validation des GPU
         - locale: it
           name: Italiano
           nav_translations:
             Inicio: Home
+            Modo perceptual: Modalità percettiva
             Guía de uso: Guida all’uso
             Validación de GPU: Verifica delle GPU
         - locale: pt
           name: Português
           nav_translations:
             Inicio: Início
+            Modo perceptual: Modo percetual
             Guía de uso: Guia de utilização
             Validación de GPU: Validação das GPU
         - locale: sk
           name: Slovenčina
           nav_translations:
             Inicio: Úvod
+            Modo perceptual: Perceptuálny režim
             Guía de uso: Používateľská príručka
             Validación de GPU: Testy GPU
         - locale: sv
           name: Svenska
           nav_translations:
             Inicio: Start
+            Modo perceptual: Perceptuellt läge
             Guía de uso: Användarhandbok
             Validación de GPU: GPU-tester
   - search:
@@ -95,5 +103,7 @@ markdown_extensions:
 
 extra_css:
   - assets/docs.css
+extra_javascript:
+  - assets/viewing-distance.js
 extra:
   generator: false

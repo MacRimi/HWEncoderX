@@ -1,0 +1,72 @@
+# Modo perceptual
+
+El modo perceptual de HWEncoderX elige cómo comprimir cada vídeo según la pantalla y la distancia a la que lo ves. La GPU prueba varios ajustes en escenas del original y el programa busca el que más espacio ahorra dentro de los límites de calidad.
+
+## ¿A qué distancia ves la televisión?
+
+Mide la distancia **D** desde la pantalla hasta tus ojos en el sofá. El tamaño en pulgadas indica la diagonal. HWEncoderX calcula la altura **H** de la pantalla y divide D entre H. Mueve los controles para ver cómo cambia el modelo.
+
+<div class="viewing" data-viewing>
+  <div class="diagram">
+    <img src="../assets/viewing-distance.png" alt="Distancia entre la pantalla y los ojos de una persona sentada en el sofá" width="2172" height="724">
+    <span class="height">H = <b data-height>0,81</b> m</span>
+    <span class="distance">D = <b data-distance>3,00</b> m</span>
+  </div>
+  <div class="controls">
+    <label>Diagonal de la pantalla <b><output data-inches>65</output>″</b>
+      <input type="range" name="inches" min="10" max="200" value="65" step="1">
+    </label>
+    <label>Distancia a los ojos <b><output data-meters>3,00</output> m</b>
+      <input type="range" name="distance" min="0.3" max="12" value="3" step="0.1">
+    </label>
+  </div>
+  <output class="result" aria-live="polite">D / H = <b data-ratio>3,71</b> · 4K <b data-model>3H</b> · SDR <b data-target>6 / 9</b></output>
+  <p>Ejemplo para una pantalla 4K de 16:9. La ilustración es esquemática. El resultado muestra el modelo y los límites de pérdida media y P95 en SDR.</p>
+</div>
+
+Una pantalla de 65 pulgadas mide unos 81 cm de alto. A 3 m, la distancia equivale a 3,71 alturas de pantalla. A 1,5 m equivale a 1,85. De cerca, los detalles y los defectos ocupan más espacio en tu campo visual. En **Personalizada**, HWEncoderX usa el modelo 4K de 1,5H por debajo de 2,25H y el de 3H a partir de ese valor. Full HD usa 3H.
+
+## Cómo se mide la pérdida de calidad
+
+**VMAF** es una métrica de calidad visual desarrollada por Netflix con universidades. Sus modelos relacionan mediciones de la imagen con valoraciones de espectadores en condiciones controladas. Por ejemplo, detectan pérdida de detalle y bandas en degradados como el cielo. HWEncoderX utiliza modelos distintos para SDR y HDR y elige la variante de alta frecuencia a partir de 48 fps.
+
+En una película de 90 minutos, HWEncoderX toma seis muestras repartidas por el vídeo. Alinea los fotogramas y compara el original consigo mismo y con cada versión comprimida. Para una TV 4K, presenta ambas imágenes a 3840 × 2160 durante el análisis. En HDR10+ y Dolby Vision 8.1 mide la capa HDR compatible y comprueba los metadatos aparte.
+
+La pérdida de cada fotograma es la puntuación de referencia menos la del resultado. Si la diferencia es negativa, cuenta como cero. Por ejemplo, pasar de 98 a 94 supone perder 4 puntos. La **media** resume la escena. El **percentil 95 (P95)** indica el valor que el 95 % de los fotogramas medidos iguala o queda por debajo. Así se detectan pérdidas altas que la media puede ocultar.
+
+## De dónde salen los límites
+
+VMAF proporciona las puntuaciones. HWEncoderX fija la pérdida aceptable a partir de [pruebas de compresión con tres GPU](validacion-perfiles-gpu.md). En cada escena, la media y el P95 deben quedar dentro de sus respectivos límites. La peor media y el peor P95 pueden aparecer en escenas distintas. Los valores son puntos VMAF y su cumplimiento indica que las muestras pasaron la prueba.
+
+| Pantalla / Modelo | Objetivo SDR | Objetivo HDR |
+| --- | ---: | ---: |
+| Full HD · 3H | 3,5 / 7 | 5 / 9 |
+| 4K a distancia habitual · 3H | 6 / 9 | 7,5 / 11 |
+| 4K de cerca · 1,5H | 3 / 6 | 4 / 8 |
+
+En 4K a distancia habitual, el límite de pérdida media para SDR es de 6 puntos. Al probar un límite de 4,5 puntos con NVIDIA en el vídeo de prueba 1, el ahorro de vídeo del fragmento pasó del 94,67 % al 91,04 %. La pérdida media máxima bajó de 5,95 a 4,34 puntos. Esa comparación muestra cuánto espacio costó conservar más detalle en ese fragmento.
+
+## Un mismo vídeo en tres condiciones de visionado
+
+Una muestra H.264 de 1920 × 960 convertida a HEVC con Intel Quick Sync (ICQ 14) ocupó un 30,69 % menos.
+
+| Pantalla / Modelo | Pérdida media / P95 | Límite SDR | Resultado |
+| --- | ---: | ---: | --- |
+| Full HD · 3H | 3,40 / 4,30 | 3,5 / 7 | Cumple ambos |
+| 4K a distancia habitual · 3H | 6,52 / 7,63 | 6 / 9 | Supera el límite de la media |
+| 4K de cerca · 1,5H | 5,89 / 7,16 | 3 / 6 | Supera ambos |
+
+Si ves el vídeo en una TV 4K a distancia habitual, el modo perceptual buscará otro ajuste. Si eliges Full HD, este ajuste ya cumple los dos límites. El ahorro del archivo completo dependerá del resto de escenas y de las pistas de audio y subtítulos.
+
+## Cómo configurar una regla
+
+En **Perfil de conversión**, elige **Convertir** o **Recomprimir**, activa **Modo perceptual** y selecciona **Pantalla de destino**. Para una película 1080p en una TV 4K, selecciona tu distancia y deja **Mantener original** en resolución. El análisis simula la reproducción en 4K y el archivo sigue en 1080p.
+
+El análisis dispone de hasta 90 segundos. Para un vídeo independiente, si ninguna prueba ahorra espacio y cumple ambos límites, HWEncoderX conserva el original. También comprueba el tamaño y el bitrate del resultado. En una ISO, **Convertir** y **Recomprimir** priorizan completar el título y muestran si quedó fuera del objetivo. Para explorar una escena antes de decidir, usa **Archivos → Probar ajustes**.
+
+## Fuentes y mediciones
+
+- [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)
+- [VMAF · SDR / HDR · 1080p / 4K](https://github.com/Netflix/vmaf/blob/159f2da61118d3b9f20f0ae39cf6bfa7a6057a82/resource/doc/models_v1.md)
+- [HWEncoderX · Modo perceptual](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/perceptual.py#L14-L24) · [D / H](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/profiles.py#L28-L43)
+- [Pruebas con tres GPU](validacion-perfiles-gpu.md)
