@@ -1694,7 +1694,10 @@ class Engine:
                 if ident in self.active:
                     continue
                 settings = {**DEFAULTS, **json.loads(job['settings'])}
-                if disc := settings.get('_iso'):
+                disc = settings.get('_iso')
+                if not self.gpu['ready'] and not (disc and disc['action'] == 'extract'):
+                    continue
+                if disc:
                     if any(value.get('iso') for value in self.active.values()):
                         continue
                     extracting = disc['action'] == 'extract'
@@ -1707,9 +1710,6 @@ class Engine:
                     thread.start()
                     break
                 if profiles.operation(settings) == 'copy':
-                    if not self.gpu['ready']:
-                        self.update(ident, state='failed', finished=time.time(), detail=self.gpu['error'])
-                        continue
                     if copy_busy:
                         continue
                     self.active[ident] = {'engine': None, 'copy': True, 'process': None}
@@ -1999,7 +1999,7 @@ class Engine:
             if time.monotonic()-last_cleanup >= 60:
                 self.cleanup_samples()
                 last_cleanup = time.monotonic()
-            if not self.settings['automatic']:
+            if not self.settings['automatic'] or not self.gpu['ready']:
                 last_scan = None
             elif (last_scan is None or time.monotonic() - last_scan >= 30) and not self.scan_lock.locked():
                 with self.lock:

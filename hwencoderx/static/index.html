@@ -11,9 +11,9 @@
     <title>HWEncoderX · Control de vídeo</title>
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
-    <link rel="stylesheet" href="/style.css?v=brand-76" />
-    <script src="/i18n.js?v=79" defer></script>
-    <script src="/app.js?v=audio-79" defer></script>
+    <link rel="stylesheet" href="/style.css?v=gpu-80" />
+    <script src="/i18n.js?v=80" defer></script>
+    <script src="/app.js?v=gpu-80" defer></script>
   </head>
   <body>
     <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -139,6 +139,14 @@
           </div>
         </header>
         <main>
+          <aside id="gpu-required" role="status" hidden>
+            <svg aria-hidden="true"><use href="#chip" /></svg>
+            <div>
+              <strong>Se necesita una GPU compatible para procesar vídeos.</strong>
+              <p>Puedes consultar tus archivos y cambiar los ajustes. Asigna una GPU al contenedor y comprueba su estado en Aceleración GPU.</p>
+            </div>
+            <button type="button" class="text-button" data-view="gpu">Aceleración GPU</button>
+          </aside>
           <section id="view-activity" class="view" aria-label="Actividad">
             <div class="activity-overview">
               <section class="panel activity-hardware" aria-label="Aceleración GPU">

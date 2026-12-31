@@ -18,8 +18,6 @@ services:
       AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-}
       AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
-    devices:
-      - /dev/dri:/dev/dri
     group_add:
       - "${RENDER_GID:-993}"
       - "${VIDEO_GID:-44}"

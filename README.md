@@ -54,7 +54,7 @@ Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenu
 
 The commands below use Docker Hub. To use GHCR, substitute its image reference in `HWENCODERX_IMAGE`, the `docker run` command or the ProxMenux Compose definition.
 
-For Docker, use a Linux host with a supported GPU and its driver. For `docker run`, start in a new directory. For Compose, first clone the project to get [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) and [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml).
+The web interface starts without a GPU on Docker and ProxMenux OCI. You can sign in, browse files and configure the app. Video processing waits for a compatible GPU. For Docker, use a Linux host. For `docker run`, start in a new directory. For Compose, first clone the project to get [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) and [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml).
 
 ```sh
 git clone https://github.com/MacRimi/HWEncoderX.git
@@ -77,7 +77,7 @@ Mount your originals read-only at `/input`, keep `/output` separate and preserve
 
 Add `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` to `.env`. See [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) for `BIND_ADDRESS` and the other settings. Set `RENDER_GID` and `VIDEO_GID` to the numeric device groups on your host and `MEDIA_GID` to the group that can read the original files.
 
-**Intel or AMD**
+To start the web interface, run the base configuration. For Intel or AMD acceleration, also set `COMPOSE_FILE=compose.yaml:compose.dri.yaml` in `.env`. This setting also applies when upgrading an existing Intel/AMD installation to these Compose files.
 
 ```sh
 docker compose pull
@@ -98,6 +98,8 @@ docker compose -f compose.yaml -f compose.nvidia.yaml up -d --no-build
 Run one of these commands from the directory containing `.env` and `data/`. The Intel and AMD example uses `/dev/dri/renderD128`. Adjust the device and group IDs for your host.
 
 **Intel or AMD**
+
+To start without a GPU, omit the `--device` line and the two `--group-add` lines that reference `/dev/dri`. Keep the group for the input directory.
 
 ```sh
 docker run -d --pull always --name hwencoderx --restart unless-stopped --init \
@@ -135,7 +137,7 @@ docker run -d --pull always --name hwencoderx --restart unless-stopped --init \
 
 ### ProxMenux OCI manager Apps
 
-On Proxmox VE 9.1 or later, [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/) can install the image as a native LXC. Follow the [ProxMenux installation steps](https://github.com/MacRimi/HWEncoderX/blob/main/docs/guia-hwencoderx.en.md#proxmenux-oci-manager-apps) to import the custom Compose definition, set the initial password, mount the folders and assign the GPU.
+On Proxmox VE 9.1 or later, [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/) can install the image as a native LXC. Follow the [ProxMenux installation steps](https://github.com/MacRimi/HWEncoderX/blob/main/docs/guia-hwencoderx.en.md#proxmenux-oci-manager-apps) to import the custom Compose definition, set the initial password, mount the folders and optionally assign a GPU. You can leave the devices empty during setup and add hardware when you are ready to process videos.
 
 Open [http://127.0.0.1:8098](http://127.0.0.1:8098) for local Docker access or use the LXC’s IP address on port 8098 for ProxMenux. Sign in as `admin` and select **GPU acceleration → Check GPU**.
 
@@ -147,7 +149,7 @@ The first start creates `/config/admins.json` with password hashes. Keep this fi
 
 ### Build from source
 
-To build locally from the [Dockerfile](https://github.com/MacRimi/HWEncoderX/blob/main/Dockerfile), use the [Linux build instructions](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#docker-on-linux). For Intel or AMD, use the base configuration.
+To build locally from the [Dockerfile](https://github.com/MacRimi/HWEncoderX/blob/main/Dockerfile), use the [Linux build instructions](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#docker-on-linux). For an Intel or AMD GPU, add `COMPOSE_FILE=compose.yaml:compose.dri.yaml` to `.env`.
 
 ```sh
 docker compose up -d --build

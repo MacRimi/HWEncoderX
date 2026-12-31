@@ -102,6 +102,16 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(self.e.jobs()[0]['state'], 'failed')
         self.assertIn('Ninguna GPU supera', self.e.jobs()[0]['detail'])
 
+    def test_queued_video_waits_for_gpu_after_restart(self):
+        ident = self.e.enqueue('movie.mkv')
+        self.e.gpu = {'ready': False, 'error': 'GPU required'}
+        self.e.dispatch_once()
+        self.assertEqual(self.e.jobs()[0]['state'], 'queued')
+        self.e.gpu = GPU
+        with patch('threading.Thread.start'):
+            self.e.dispatch_once()
+        self.assertIn(ident, self.e.active)
+
     def test_no_gpu_no_enqueue(self):
         self.e.gpu = {'ready': False, 'error': 'GPU required'}
         with self.assertRaisesRegex(ValueError, 'GPU required'):

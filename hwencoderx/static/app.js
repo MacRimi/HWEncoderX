@@ -986,6 +986,7 @@ function renderState() {
   $("settings-input").textContent = state.paths.input;
   $("settings-output").textContent = state.paths.output;
   const g = state.gpu;
+  $("gpu-required").hidden = !g.checked_at || g.ready;
   renderGPU(g, s);
   renderCalibration(state);
   renderPerformance(state);

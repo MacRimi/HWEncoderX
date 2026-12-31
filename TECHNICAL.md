@@ -4,14 +4,15 @@
 
 ## Docker on Linux
 
-Requires Docker Compose, a working supported GPU and its host driver. The image uses Ubuntu 24.04 and the official Jellyfin FFmpeg 7 package repository; its FFmpeg build includes libplacebo and Intel media drivers. Internet access is required during build. Python web dependencies are in `requirements.txt`.
+The web interface can start with Docker Compose alone. Video processing requires a supported GPU and its host driver. The image uses Ubuntu 24.04 and the official Jellyfin FFmpeg 7 package repository; its FFmpeg build includes libplacebo and Intel media drivers. Internet access is required during build. Python web dependencies are in `requirements.txt`.
 
 ```sh
 cp .env.example .env
 # Set HWENCODERX_ADMIN_PASSWORD to a strong random value in .env for the first start:
 openssl rand -hex 32
-# Check your device's numeric group and put it in RENDER_GID:
-stat -c '%g' /dev/dri/renderD128
+# For Intel/AMD processing, set COMPOSE_FILE=compose.yaml:compose.dri.yaml in .env.
+# Set RENDER_GID to the numeric group of the render device:
+# stat -c '%g' /dev/dri/renderD128
 mkdir -p data/config data/input data/output
 sudo chown -R 10001:10001 data/config data/output
 # Ensure UID 10001 / configured groups can read your input files.
@@ -31,7 +32,7 @@ nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
 docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 ```
 
-The overlay uses `runtime: nvidia` and the explicit CDI selector `NVIDIA_VISIBLE_DEVICES=nvidia.com/gpu=all`. Intel/AMD DRM devices remain available so both vendors can work concurrently. On an NVIDIA-only machine without `/dev/dri`, adapt the base device/group mapping. NVENC requires NVIDIA device access.
+The overlay uses `runtime: nvidia` and the explicit CDI selector `NVIDIA_VISIBLE_DEVICES=nvidia.com/gpu=all`. Intel/AMD DRM devices remain available so both vendors can work concurrently. On an NVIDIA-only machine without `/dev/dri`, use the NVIDIA docker run example in the README. NVENC requires NVIDIA device access.
 
 In a Proxmox LXC, the host's installed toolkit does not automatically configure the LXC's own Docker daemon. The LXC also needs access to the NVIDIA character devices and driver userspace matching the host kernel module, plus its own toolkit/runtime/CDI setup. Do not reinstall or unload the host driver to prepare a container. The tested LXC received persistent Proxmox `dev0`–`dev4` mappings and userspace-only driver 580.173.02; no host driver or existing GPU service was changed. After a host driver update, align the LXC userspace and regenerate CDI.
 

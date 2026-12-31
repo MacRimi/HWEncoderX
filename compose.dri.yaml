@@ -1,0 +1,5 @@
+# Intel Quick Sync or AMD VAAPI
+services:
+  hwencoderx:
+    devices:
+      - /dev/dri:/dev/dri

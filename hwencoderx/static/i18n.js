@@ -174,7 +174,7 @@
     let messages = {};
     if (code !== "es") {
       try {
-        const response = await fetch("/locales/" + code + ".json?v=79");
+        const response = await fetch("/locales/" + code + ".json?v=80");
         if (!response.ok) throw new Error("Missing locale");
         messages = await response.json();
       } catch {

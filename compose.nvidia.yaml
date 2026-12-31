@@ -1,9 +1,11 @@
-# Optional: enable NVIDIA in addition to the Intel/AMD DRM nodes from compose.yaml.
+# Optional: enable NVIDIA alongside Intel/AMD DRM nodes on a mixed GPU host.
 # Requires NVIDIA toolkit + a generated CDI specification on the Docker host.
 # docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 services:
   hwencoderx:
     runtime: nvidia
+    devices:
+      - /dev/dri:/dev/dri
     # Keep host PCI symlinks for all DRM devices alongside NVIDIA CDI devices.
     volumes:
       - /dev/dri:/dev/dri:ro

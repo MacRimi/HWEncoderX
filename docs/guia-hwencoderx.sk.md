@@ -8,7 +8,7 @@ HWEncoderX spracováva videá a obrázky Blu-ray alebo UHD ISO vo vstupnom prie�
 
 HWEncoderX je dostupný pre Linux amd64 v registroch [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) a [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Použite Docker Compose alebo nainštalujte natívny kontajner LXC cez **OCI manager Apps v ProxMenux** na Proxmox VE 9.1 alebo novšom.
 
-Oba registre ponúkajú rovnaký obraz. Príklady používajú `macrimi/hwencoderx:latest`. Pre GitHub použite `ghcr.io/macrimi/hwencoderx:latest`. Potrebujete kompatibilnú GPU. Ak používate NAS, pred spustením skontrolujte jeho pripojenie.
+Oba registre ponúkajú rovnaký obraz. Príklady používajú `macrimi/hwencoderx:latest`. Pre GitHub použite `ghcr.io/macrimi/hwencoderx:latest`. Webové rozhranie sa spustí aj bez GPU a umožní vám prehliadať súbory a meniť nastavenia. Na spracovanie videí potrebujete kompatibilnú GPU. Ak používate NAS, pred spustením skontrolujte jeho pripojenie.
 
 Pri prvom spustení HWEncoderX vytvorí účet `admin` s heslom nastaveným v `HWENCODERX_ADMIN_PASSWORD`. Použite 8 až 256 znakov. Heslo môžete vygenerovať príkazom `openssl rand -hex 32`.
 
@@ -24,7 +24,7 @@ Používateľ aplikácie (UID 10001) potrebuje prístup ku GPU a oprávnenia uve
 
 V adresári projektu skopírujte [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) do `.env`. Nastavte `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` a `HWENCODERX_IMAGE=macrimi/hwencoderx:latest`. Pre prístup z iného zariadenia nastavte `BIND_ADDRESS` na lokálnu IP adresu servera.
 
-Skontrolujte skupiny video a render na hostiteľovi a oprávnenia k adresárom. Pre Intel alebo AMD spustite tieto príkazy v adresári so súborom [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
+Pre Intel alebo AMD pridajte `COMPOSE_FILE=compose.yaml:compose.dri.yaml` do `.env` a nastavte skupiny video a render. Na spustenie samotného webového rozhrania použite základnú konfiguráciu.
 
 ```bash
 docker compose pull
@@ -55,7 +55,7 @@ services:
 
 1. Cestu k `.env` nechajte prázdnu a na výzvu `HWENCODERX_ADMIN_PASSWORD` zadajte úvodné heslo. Vyberte **rozšírenú inštaláciu**.
 2. V časti **ďalšie cesty** pripojte adresáre uzla do `/input` a `/output`. Pre `/input` povoľte iba čítanie. Pre `/config` vytvorte trvalý zväzok.
-3. V časti [zariadenia](https://proxmenux.com/sk/docs/oci-manager/hardware/) pridajte vykresľovací uzol Intel alebo AMD (napríklad `/dev/dri/renderD128`) alebo vyberte prostredie NVIDIA s knižnicami ovládača hostiteľa. Pred vytvorením LXC skontrolujte oprávnenia.
+3. Ak chcete spustiť iba webové rozhranie, preskočte priradenie zariadení. V časti [zariadenia](https://proxmenux.com/sk/docs/oci-manager/hardware/) pridajte vykresľovací uzol Intel alebo AMD (napríklad `/dev/dri/renderD128`) alebo vyberte prostredie NVIDIA s knižnicami ovládača hostiteľa. Pred vytvorením LXC skontrolujte oprávnenia.
 
 V prehliadači otvorte port `8098` na adrese `BIND_ADDRESS` pre Docker alebo na IP adrese LXC pre ProxMenux. Prihláste sa a skontrolujte GPU v časti akcelerácie GPU. Pri prístupe mimo lokálnej siete použite HTTPS cez reverzný proxy server.
 

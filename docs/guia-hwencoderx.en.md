@@ -8,7 +8,7 @@ HWEncoderX processes videos and Blu-ray or UHD ISO images in the input folder. I
 
 HWEncoderX is available for Linux amd64 on [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) and [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Use Docker Compose or install a native LXC with **ProxMenux OCI manager Apps** on Proxmox VE 9.1 or later.
 
-Both registries publish the same image. The examples use `macrimi/hwencoderx:latest`. To use GitHub, substitute `ghcr.io/macrimi/hwencoderx:latest`. You need a compatible GPU. If you use a NAS, check the mount before starting.
+Both registries publish the same image. The examples use `macrimi/hwencoderx:latest`. To use GitHub, substitute `ghcr.io/macrimi/hwencoderx:latest`. The web interface starts without a GPU. You can browse files and change settings. Processing videos requires a compatible GPU. If you use a NAS, check the mount before starting.
 
 On first startup, HWEncoderX creates the `admin` account with the password you set in `HWENCODERX_ADMIN_PASSWORD`. Use 8–256 characters. You can generate a password with `openssl rand -hex 32`.
 
@@ -24,7 +24,7 @@ The application user (UID 10001) needs GPU access and the permissions listed abo
 
 In the project directory, copy [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) to `.env`. Set `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` and `HWENCODERX_IMAGE=macrimi/hwencoderx:latest`. For access from another machine, set `BIND_ADDRESS` to the server’s LAN address.
 
-Check the host’s video and render groups and directory permissions. For Intel or AMD, run these commands alongside [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml).
+For Intel or AMD, add `COMPOSE_FILE=compose.yaml:compose.dri.yaml` to `.env` and set the video and render groups. To start just the web interface, use the base configuration.
 
 ```bash
 docker compose pull
@@ -55,7 +55,7 @@ services:
 
 1. Leave the `.env` path blank and enter the initial password when prompted for `HWENCODERX_ADMIN_PASSWORD`. Choose **advanced installation**.
 2. Under **additional paths**, mount the node’s directories at `/input` and `/output`. Mark `/input` as read-only. Create a persistent volume for `/config`.
-3. Under [devices](https://proxmenux.com/en/docs/oci-manager/hardware/), add the Intel or AMD render node (for example, `/dev/dri/renderD128`) or select the NVIDIA runtime with the host driver libraries. Check permissions before creating the LXC.
+3. To start just the web interface, skip device assignment. Under [devices](https://proxmenux.com/en/docs/oci-manager/hardware/), add the Intel or AMD render node (for example, `/dev/dri/renderD128`) or select the NVIDIA runtime with the host driver libraries. Check permissions before creating the LXC.
 
 Open port `8098` in your browser using `BIND_ADDRESS` for Docker or the LXC’s IP address for ProxMenux. Sign in and run **GPU acceleration → Check GPU**. For access outside the LAN, use HTTPS through a reverse proxy.
 
