@@ -100,6 +100,7 @@ plugins:
       lang: es
 
 markdown_extensions:
+  - admonition
   - attr_list
   - md_in_html
   - tables

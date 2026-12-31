@@ -178,7 +178,11 @@ Abra um vídeo em Arquivos e selecione as configurações de Teste. Escolha a ce
 
 ## Imagens ISO
 
-1. Coloque o Blu-ray ou UHD ISO na pasta de entrada e habilite o ISO na regra aplicável. (**HWEncoderX** só aceita imagens ISO não cifradas. Não decifra discos nem remove proteções contra cópia.)
+1. Coloque o Blu-ray ou UHD ISO na pasta de entrada e habilite o ISO na regra aplicável.
+
+    !!! note "Nota"
+        **HWEncoderX** só aceita imagens ISO não cifradas. Não decifra discos nem remove proteções contra cópia.
+
 2. Selecione os codecs de entrada a aceitar. Uma ISO HEVC requer uma regra aceitando HEVC.
 3. Abra a ISO não criptografada em Arquivos. Reveja os títulos, áudio e legendas sugeridos. Você também pode mostrar todos os títulos e escolher quais processar.
 4. Selecione o processo usando o perfil. A digitalização automática seleciona títulos sugeridos que correspondem aos codecs habilitados.

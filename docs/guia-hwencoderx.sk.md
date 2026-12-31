@@ -178,7 +178,11 @@ Otvorte video v súboroch a vyberte testovacie nastavenia. Vyberte scénu, trvan
 
 ## Obrazy ISO
 
-1. Umiestnite Blu-ray alebo UHD ISO do vstupného priečinka a zapnite ISO v príslušnom pravidle. (**HWEncoderX** podporuje iba nešifrované obrazy ISO. Nedešifruje disky ani neodstraňuje ochranu proti kopírovaniu.)
+1. Umiestnite Blu-ray alebo UHD ISO do vstupného priečinka a zapnite ISO v príslušnom pravidle.
+
+    !!! note "Poznámka"
+        **HWEncoderX** podporuje iba nešifrované obrazy ISO. Nedešifruje disky ani neodstraňuje ochranu proti kopírovaniu.
+
 2. Vyberte vstupné kodeky, ktoré chcete prijať. HEVC ISO vyžaduje pravidlo akceptujúce HEVC.
 3. Otvorte nešifrovanú ISO v súboroch. Preskúmajte navrhované tituly, audio a titulky. Môžete tiež zobraziť všetky tituly a vybrať si, ktoré z nich spracovať.
 4. Vyberte proces pomocou profilu. Automatické skenovanie vyberá navrhované názvy, ktoré zodpovedajú povoleným kodekom.
