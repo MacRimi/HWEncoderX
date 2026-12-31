@@ -30,6 +30,7 @@ theme:
 
 hooks:
   - docs_hooks/search.py
+  - docs_hooks/external_links.py
 
 plugins:
   - i18n:

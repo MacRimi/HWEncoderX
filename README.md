@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="images/HWEncoderX-main.png" alt="HWEncoderX — GPU-accelerated video transcoding">
+  <img src="https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/images/HWEncoderX-main.png" alt="HWEncoderX — GPU-accelerated video transcoding">
 </p>
 <h1 align="center">HWEncoderX</h1>
 <p align="center">
-  GPU-accelerated video conversion for your own media library
+  GPU video conversion and recompression with VMAF-based perceptual quality control
 </p>
 <p align="center">
   <a href="https://hub.docker.com/r/macrimi/hwencoderx"><img src="https://img.shields.io/docker/pulls/macrimi/hwencoderx.svg?color=94398d&amp;labelColor=555555&amp;logoColor=ffffff&amp;style=for-the-badge&amp;label=pulls&amp;logo=docker" alt="Docker Pulls"></a>
@@ -17,15 +17,15 @@
   <a href="https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx">GHCR</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#upgrade-to-hwencoderx-40">Upgrade from v3</a> ·
-  <a href="TECHNICAL.md">Technical reference</a> ·
-  <a href="docs/validacion-perfiles-gpu.en.md">GPU benchmarks</a>
+  <a href="https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md">Technical reference</a> ·
+  <a href="https://github.com/MacRimi/HWEncoderX/blob/main/docs/validacion-perfiles-gpu.en.md">GPU benchmarks</a>
 </p>
 
-**[Perceptual mode](https://macrimi.github.io/HWEncoderX/en/modo-perceptual/)** uses your screen size and viewing distance to guide compression. HWEncoderX tests several GPU settings on scenes from your video and uses VMAF to compare each result with the original. It looks for the smallest file that meets both quality limits.
+**[Perceptual mode](https://macrimi.github.io/HWEncoderX/en/modo-perceptual/)** uses VMAF to tune conversion and recompression for your screen and viewing distance. The GPU encodes scenes from your video at several settings. HWEncoderX compares each sample with the original and looks for the setting that saves the most space while meeting both quality limits.
 
 Run HWEncoderX on Docker or as a native LXC with ProxMenux OCI manager Apps. Choose a video or an unencrypted Blu-ray or UHD ISO, compare a sample and start a job from your browser. The server verifies each result and writes it to a separate output folder. Your originals stay in place.
 
-![HWEncoderX Activity view with two GPUs processing video and one job waiting](images/workspace-v4.png)
+![HWEncoderX Activity view with two GPUs processing video and one job waiting](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/images/workspace-v4.png)
 
 *Activity with example jobs. The size reduction shows the difference between originals and outputs. The originals still occupy disk space.*
 
@@ -54,7 +54,7 @@ Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenu
 
 The commands below use Docker Hub. To use GHCR, substitute its image reference in `HWENCODERX_IMAGE`, the `docker run` command or the ProxMenux Compose definition.
 
-For Docker, use a Linux host with a supported GPU and its driver. For `docker run`, start in a new directory. For Compose, first clone the project to get [compose.yaml](compose.yaml) and [compose.nvidia.yaml](compose.nvidia.yaml).
+For Docker, use a Linux host with a supported GPU and its driver. For `docker run`, start in a new directory. For Compose, first clone the project to get [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) and [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml).
 
 ```sh
 git clone https://github.com/MacRimi/HWEncoderX.git
@@ -75,7 +75,7 @@ Mount your originals read-only at `/input`, keep `/output` separate and preserve
 
 ### Docker Compose
 
-Add `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` to `.env`. See [.env.example](.env.example) for `BIND_ADDRESS` and the other settings. Set `RENDER_GID` and `VIDEO_GID` to the numeric device groups on your host and `MEDIA_GID` to the group that can read the original files.
+Add `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` to `.env`. See [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) for `BIND_ADDRESS` and the other settings. Set `RENDER_GID` and `VIDEO_GID` to the numeric device groups on your host and `MEDIA_GID` to the group that can read the original files.
 
 **Intel or AMD**
 
@@ -86,7 +86,7 @@ docker compose up -d --no-build
 
 **NVIDIA with Intel or AMD**
 
-Install NVIDIA Container Toolkit, configure the NVIDIA runtime and generate a CDI specification on the Docker host. This overlay also exposes `/dev/dri`. For a host without `/dev/dri`, use the NVIDIA `docker run` command below. See the [NVIDIA setup notes](TECHNICAL.md#docker-on-linux) for Proxmox LXC.
+Install NVIDIA Container Toolkit, configure the NVIDIA runtime and generate a CDI specification on the Docker host. This overlay also exposes `/dev/dri`. For a host without `/dev/dri`, use the NVIDIA `docker run` command below. See the [NVIDIA setup notes](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#docker-on-linux) for Proxmox LXC.
 
 ```sh
 docker compose -f compose.yaml -f compose.nvidia.yaml pull
@@ -135,7 +135,7 @@ docker run -d --pull always --name hwencoderx --restart unless-stopped --init \
 
 ### ProxMenux OCI manager Apps
 
-On Proxmox VE 9.1 or later, [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/) can install the image as a native LXC. Follow the [ProxMenux installation steps](docs/guia-hwencoderx.en.md#proxmenux-oci-manager-apps) to import the custom Compose definition, set the initial password, mount the folders and assign the GPU.
+On Proxmox VE 9.1 or later, [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/) can install the image as a native LXC. Follow the [ProxMenux installation steps](https://github.com/MacRimi/HWEncoderX/blob/main/docs/guia-hwencoderx.en.md#proxmenux-oci-manager-apps) to import the custom Compose definition, set the initial password, mount the folders and assign the GPU.
 
 Open [http://127.0.0.1:8098](http://127.0.0.1:8098) for local Docker access or use the LXC’s IP address on port 8098 for ProxMenux. Sign in as `admin` and select **GPU acceleration → Check GPU**.
 
@@ -147,7 +147,7 @@ The first start creates `/config/admins.json` with password hashes. Keep this fi
 
 ### Build from source
 
-To build locally from the [Dockerfile](Dockerfile), use the [Linux build instructions](TECHNICAL.md#docker-on-linux). For Intel or AMD, use the base configuration.
+To build locally from the [Dockerfile](https://github.com/MacRimi/HWEncoderX/blob/main/Dockerfile), use the [Linux build instructions](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#docker-on-linux). For Intel or AMD, use the base configuration.
 
 ```sh
 docker compose up -d --build
@@ -176,7 +176,7 @@ To roll back, stop 4.0 and restart the original container with `docker compose s
 
 Both official images include the shared HWEncoderX application key for TMDB. Everyone can look up films and episodes and download artwork without a personal TMDB account or API key. In **Settings → Catalogue and metadata**, use **Check connection** to verify access. The key field appears only when the server has no configured access.
 
-For a local build from source, enter a TMDB application key in **Settings**. The [technical reference](TECHNICAL.md#catalogue-access) explains how to use a custom credential.
+For a local build from source, enter a TMDB application key in **Settings**. The [technical reference](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#catalogue-access) explains how to use a custom credential.
 
 ## Your first conversion
 
@@ -189,21 +189,25 @@ Rules run from top to bottom. The first matching rule wins. Automatic mode check
 
 ## Quality, size and HDR
 
+[VMAF (Video Multi-Method Assessment Fusion)](https://github.com/Netflix/vmaf) is an open-source visual quality metric developed by Netflix with university researchers. Its models use viewer ratings to estimate how visible a change will be. HWEncoderX sets two limits for each sampled scene. The mean score loss tracks overall quality, while the 95th percentile helps catch losses in individual frames that the average can hide.
+
 For a 1080p movie on a 4K TV, choose your viewing distance and keep the original resolution. HWEncoderX simulates 4K playback for the comparison and keeps the file at 1080p. The [interactive viewing guide](https://macrimi.github.io/HWEncoderX/en/modo-perceptual/) shows how the display changes the model and the quality limits.
 
 The three automatic presets use device-specific settings. A sample measures one scene, so actual savings vary across a full movie.
 
-For standalone video conversions, HWEncoderX skips a result that grows or raises the video bitrate. ISO encoding follows the selected operation and reports missed size or quality targets alongside the verified result. **Keep video** is the explicit choice for copying the original bitstream.
+For standalone videos, HWEncoderX skips a conversion that increases the file size or the video bitrate. If perceptual recompression finds no smaller H.265 encode within the quality limits, HWEncoderX can still copy the original video and remove excluded audio tracks. It saves that output only if the file is smaller. If all audio tracks are kept, it skips the file.
 
-HDR preservation requires a compatible, verified path. Dolby Vision 8.1 and HDR10+ preservation use 10-bit HEVC in MKV. See the [technical reference](TECHNICAL.md#color-support-and-limits) for supported formats.
+For ISO titles, HWEncoderX completes the selected encoding operation and reports missed size or quality targets alongside the verified result. Choose **Keep video** to copy the original video stream and filter the tracks.
 
-The [test bench](docs/validacion-perfiles-gpu.en.md) covered three GPUs across two systems. The main system used an NVIDIA Quadro P1000 and Intel Alder Lake-P GT1 (UHD Graphics). The second system used an AMD Rembrandt Radeon 680M.
+HDR preservation requires a compatible, verified path. Dolby Vision 8.1 and HDR10+ preservation use 10-bit HEVC in MKV. See the [technical reference](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#color-support-and-limits) for supported formats.
+
+The [test bench](https://github.com/MacRimi/HWEncoderX/blob/main/docs/validacion-perfiles-gpu.en.md) covered three GPUs across two systems. The main system used an NVIDIA Quadro P1000 and Intel Alder Lake-P GT1 (UHD Graphics). The second system used an AMD Rembrandt Radeon 680M.
 
 ## Development
 
-- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
-- [Technical reference](TECHNICAL.md) · [Validation history](VALIDATION.md)
-- [Legacy v3 instructions](docs-legacy-v3.md) · [Docker builds by version](dockerfiles/)
+- [Contributing](https://github.com/MacRimi/HWEncoderX/blob/main/CONTRIBUTING.md) · [Security policy](https://github.com/MacRimi/HWEncoderX/blob/main/SECURITY.md)
+- [Technical reference](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md) · [Validation history](https://github.com/MacRimi/HWEncoderX/blob/main/VALIDATION.md)
+- [Legacy v3 instructions](https://github.com/MacRimi/HWEncoderX/blob/main/docs-legacy-v3.md) · [Docker builds by version](https://github.com/MacRimi/HWEncoderX/tree/main/dockerfiles/)
 
 ```sh
 python3 -m venv .venv
@@ -212,11 +216,11 @@ python3 -m venv .venv
 node tests/test_gpu_ui.cjs
 ```
 
-To preview the website, install `requirements-docs.txt` and run `python -m mkdocs serve`. The [Pages workflow](.github/workflows/pages.yml) publishes the documentation. The [container workflow](.github/workflows/container.yml) builds once and pushes the same image to GHCR and Docker Hub on changes to the runtime on `main`.
+To preview the website, install `requirements-docs.txt` and run `python -m mkdocs serve`. The [Pages workflow](https://github.com/MacRimi/HWEncoderX/blob/main/.github/workflows/pages.yml) publishes the documentation. The [container workflow](https://github.com/MacRimi/HWEncoderX/blob/main/.github/workflows/container.yml) builds once and pushes the same image to GHCR and Docker Hub on changes to the runtime on `main`.
 
 ## License and credits
 
-[MIT](LICENSE) · Original project by MacRimi. [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg), VMAF and the other bundled tools retain their own licenses.
+[MIT](https://github.com/MacRimi/HWEncoderX/blob/main/LICENSE) · Original project by MacRimi. [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg), VMAF and the other bundled tools retain their own licenses.
 
 HWEncoderX uses the [TMDB](https://www.themoviedb.org/) API for catalogue data and artwork. TMDB does not endorse or certify this project. Catalogue access is optional.
 
