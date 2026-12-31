@@ -178,7 +178,7 @@ Die Anwendung misst das Ergebnis und protokolliert, ob das Ziel erreicht wurde. 
 
 ## ISO-Abbilder
 
-1. Legen Sie die Blu-ray oder UHD ISO in den Eingabeordner und aktivieren Sie ISO in der geltenden Regel.
+1. Legen Sie die Blu-ray oder UHD ISO in den Eingabeordner und aktivieren Sie ISO in der geltenden Regel. (**HWEncoderX** unterstützt nur unverschlüsselte ISO-Abbilder. Es entschlüsselt keine Discs und entfernt keinen Kopierschutz.)
 2. Für eine HEVC-ISO ist eine Regel erforderlich, die HEVC akzeptiert.
 3. Öffnen Sie die unverschlüsselte ISO in Dateien. Überprüfen Sie die vorgeschlagenen Titel, Audio- und Untertitel. Sie können auch alle Titel anzeigen und auswählen, welche zu verarbeiten sind.
 4. Wählen Sie Prozess mit Profil aus. Automatisches Scannen wählt vorgeschlagene Titel aus, die mit den aktivierten Codecs übereinstimmen.

@@ -178,7 +178,7 @@ Open a video in Files and select Test settings. Choose the scene, duration and o
 
 ## ISO images
 
-1. Place the Blu-ray or UHD ISO in the input folder and enable ISO in the applicable rule.
+1. Place the Blu-ray or UHD ISO in the input folder and enable ISO in the applicable rule. (**HWEncoderX** only supports unencrypted ISO images. It does not decrypt discs or remove copy protection.)
 2. Select the input codecs to accept. An HEVC ISO requires a rule accepting HEVC.
 3. Open the unencrypted ISO in Files. Review the suggested titles, audio and subtitles. You can also show all titles and choose which ones to process.
 4. Select Process using profile. Automatic scanning selects suggested titles that match the enabled codecs.

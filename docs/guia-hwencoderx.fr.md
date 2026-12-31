@@ -178,7 +178,7 @@ Ouvrez une vidéo dans les fichiers et sélectionnez Paramètres de test. Choisi
 
 ## Images ISO
 
-1. Placez le Blu-ray ou l'ISO UHD dans le dossier d'entrée et activez l'ISO dans la règle applicable.
+1. Placez le Blu-ray ou l'ISO UHD dans le dossier d'entrée et activez l'ISO dans la règle applicable. (**HWEncoderX** prend uniquement en charge les images ISO non chiffrées. Il ne déchiffre pas les disques et ne supprime pas les protections anticopie.)
 2. Sélectionnez les codecs d'entrée à accepter. Une norme ISO HEVC nécessite une règle d'acceptation HEVC.
 3. Ouvrez l'ISO non chiffré dans les fichiers. Passez en revue les titres, audio et sous-titres suggérés. Vous pouvez également afficher tous les titres et choisir ceux à traiter.
 4. Sélectionnez Processus en utilisant le profil. La numérisation automatique sélectionne les titres suggérés qui correspondent aux codecs activés.

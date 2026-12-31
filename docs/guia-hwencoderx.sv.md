@@ -178,7 +178,7 @@ Programmet mäter resultatet och registrerar om målet nåddes. För enskilda vi
 
 ## ISO-avbilder
 
-1. Placera Blu-ray eller UHD ISO i inmatningsmappen och aktivera ISO i tillämplig regel.
+1. Placera Blu-ray eller UHD ISO i inmatningsmappen och aktivera ISO i tillämplig regel. (**HWEncoderX** stöder endast okrypterade ISO-avbilder. Programmet dekrypterar inte skivor och tar inte bort kopieringsskydd.)
 2. Välj input codecs att acceptera. En HEVC ISO kräver en regel som accepterar HEVC.
 3. Öppna den okrypterade ISO i filer. Granska de föreslagna titlarna, ljudet och undertexterna. Du kan också visa alla titlar och välja vilka som ska bearbetas.
 4. Välj Process med profil. Automatisk skanning väljer föreslagna titlar som matchar de aktiverade codecs.

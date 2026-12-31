@@ -178,7 +178,7 @@ En **Archivos**, abre un vídeo y pulsa **Probar ajustes**. Elige la escena, su 
 
 ## Imágenes ISO
 
-1. Coloca la ISO de Blu-ray o UHD en la carpeta de entrada y activa **ISO** en la regla que corresponda.
+1. Coloca la ISO de Blu-ray o UHD en la carpeta de entrada y activa **ISO** en la regla que corresponda. (**HWEncoderX** solo admite imágenes ISO sin cifrar. No descifra discos ni elimina protecciones anticopia).
 2. Marca los códecs de entrada que quieres admitir. Una ISO con HEVC requiere una regla que acepte HEVC.
 3. En **Archivos**, abre la ISO sin cifrar. Revisa los títulos sugeridos, los audios y los subtítulos. También puedes mostrar todos los títulos y elegir los que quieras procesar.
 4. Pulsa **Procesar según el perfil**. El escaneo automático selecciona los títulos sugeridos que coinciden con los códecs habilitados.
