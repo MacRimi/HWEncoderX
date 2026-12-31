@@ -1,6 +1,6 @@
 # HWEncoderX · Användar- och administratörsguide
 
-HWEncoderX konverterar videor och ISO-avbildningar från Blu-ray och UHD med serverns GPU. Originalen läses från en mapp, varje resultat kontrolleras och sparas sedan i en annan. Originalen ändras eller tas aldrig bort.
+HWEncoderX konverterar videor och ISO-avbildningar från Blu-ray och UHD med serverns GPU. Originalen läses från en mapp, varje resultat kontrolleras och sparas sedan i en annan. Originalen ändras aldrig och tas aldrig bort.
 
 Guiden följer arbetsgången: installera programmet, konvertera den första videon, skapa regler och låt kön arbeta med en eller flera GPU:er. Hjälp med ett visst meddelande finns under [Felsökning](#felsökning).
 
@@ -23,7 +23,7 @@ Indata och utdata måste vara separata mappar: ingen av dem får ligga i den and
 
 Gränssnittet fungerar utan GPU. Du kan bläddra bland filer, ändra inställningar och använda åtgärden **Behåll video**. För att konvertera eller komprimera om krävs en GPU med stöd för Intel Quick Sync, NVIDIA NVENC eller VAAPI.
 
-### ProxMenux · OCI manager Apps
+### ProxMenux OCI manager Apps
 
 HWEncoderX är ett av programmen i katalogen. Guiden föreslår alla värden och frågar bara efter mappar, nätverk och GPU.
 
@@ -149,9 +149,9 @@ I **Inställningar → Administratörer**:
 
 - **Ändra lösenord** anger ett nytt lösenord med minst 8 tecken och avslutar kontots sessioner.
 - **Lägg till administratör** skapar ett nytt konto med samma behörigheter.
-- **Ta bort administratör** tar bort ett konto och avslutar dess sessioner.
+- **Ta bort** tar bort ett konto och avslutar dess sessioner. Knappen visas inte för det konto du är inloggad med.
 
-Det första lösenordet används bara så länge `/config/admins.json` inte finns. Sessionen avslutas efter 30 minuter utan aktivitet och senast efter 12 timmar.
+Det första lösenordet används bara så länge `/config/admins.json` inte finns. Sessionen avslutas 30 minuter efter att du stängt eller dolt sidan och senast efter 12 timmar.
 
 ### Åtkomst via HTTPS
 
@@ -160,7 +160,7 @@ För att ansluta utanför det lokala nätverket publicerar du programmet via en 
 - **ProxMenux.** Öppna **Hantera installerade OCI-program**, välj HWEncoderX, **Ändra: redigera resurser, nätverk, sökvägar och GPU** och **Variables**.
 - **Docker Compose.** Lägg till variabeln i `.env` och kör `docker compose up -d --no-build` igen.
 
-`FORWARDED_ALLOW_IPS` anger proxyns adress. Då känner programmet igen varje besökares verkliga adress när det begränsar inloggningsförsöken.
+`FORWARDED_ALLOW_IPS` anger proxyns adress. Med Docker använder du den adress som containern ser: gatewayen i containerns Docker-nätverk om proxyn körs på servern, eller IP-adressen till proxyns container. Då känner programmet igen varje besökares verkliga adress när det begränsar inloggningsförsöken.
 
 <span id="första-jobbet"></span>
 
@@ -189,7 +189,7 @@ Varje fil prövas mot de aktiva reglerna uppifrån och ned och använder den fö
 
 En regel har två delar:
 
-1. **Filer som ska bearbetas.** Containrar och kodekar för indata, dynamiskt omfång, storlek och bithastighet. **Hoppa över videor som redan uppfyller profilen** gör att videor som redan har det valda formatet inte kodas om.
+1. **Filer som ska bearbetas.** Containrar och kodekar för indata, dynamiskt omfång, storlek och bithastighet. **Hoppa över videor som redan uppfyller profilen** gör att videor som redan har det valda formatet inte kodas om. Alternativet har ingen effekt med det perceptuella läget eller ett komprimeringsmål: avmarkera i så fall de kodekar som du inte vill bearbeta i **Videokodekar för indata**.
 2. **Vad som ska göras med dem.** Åtgärd, utdataformat, kvalitet, spår och [GPU:er](#flera-gpuer-samtidigt).
 
 | Åtgärd | Resultat | Exempel |
@@ -198,7 +198,7 @@ En regel har två delar:
 | **Komprimera om video** | Kodar igen med originalets kodek och egenskaper | HEVC 4K till HEVC 4K |
 | **Behåll video** | Kopierar videon utan omkodning och tillämpar valet av spår och container | Ta bort ljudspår från en MKV |
 
-Ändringarna gäller för kommande jobb och nya försök. En video som redan ligger i kön behåller den regel och de GPU:er som gällde när den lades till. För att använda de nya väljer du **Avbryt köade** och sedan **Lägg tillbaka i kön** i **Problem**.
+Ändringarna gäller för kommande jobb och nya försök. En video som redan ligger i kön behåller den regel och de GPU:er som gällde när den lades till. För titlarna i en ISO väljs regeln och GPU:erna när de extraheras. För att använda de nya väljer du **Avbryt köade** och sedan **Lägg tillbaka i kön** i **Problem**.
 
 <span id="exempelregler"></span>
 
@@ -235,14 +235,14 @@ En överhoppad video är inget fel: programmet har konstaterat att den inte ska 
 | Orsak | Vad du kontrollerar |
 | --- | --- |
 | Containern, indatakodeken eller det dynamiska omfånget är avstängt | **Filer som ska bearbetas** i regeln eller profilen |
-| Indatas storlek eller bithastighet ligger utanför villkoret | Gränserna i **Storlek och bithastighet för indata** |
+| Indatastorleken eller indatans videobithastighet uppfyller inte villkoret | Gränserna i **Storlek och bithastighet för indata** |
 | Ingen regel matchar filen | **Om ingen regel matchar** |
 | Uppfyller redan utdataprofilen | **Hoppa över videor som redan uppfyller profilen** |
 | Filen innehåller redan bara de valda spåren | Det finns inga spår att ta bort |
 | Utdatafilen är större eller överskrider originalets videobithastighet | Den valda kvaliteten är för hög för filen. Prova **Prioritera komprimering** eller det perceptuella läget. |
-| Ingen inställning når kvalitetsmålet och minskar storleken | Originalet är redan hårt komprimerat för den skärmen och det avståndet |
+| Ingen inställning uppfyller kvalitetsmålet och minskar storleken | Originalet är redan hårt komprimerat för den skärmen och det avståndet |
 
-För att bearbeta en fil som reglerna utesluter ändrar du regeln eller profilen, väljer **Uppdatera** i **Filer** och sedan **Bearbeta**. Om videon redan har varit i kön heter knappen **Försök igen**.
+För att bearbeta en fil som reglerna utesluter ändrar du regeln eller profilen, väljer **Uppdatera** i **Filer** och sedan **Bearbeta**. Om videon hoppades över efter att den lagts i kön heter knappen **Försök igen**.
 
 <span id="gpu-acceleration-och-hdr"></span>
 
@@ -312,7 +312,7 @@ En fil som håller på att kopieras läggs till när den varit oförändrad i 30
 
 - **Pausa kön.** Pågående videor slutförs men inga nya startar. Pausen finns kvar efter en omstart. Välj **Återuppta kön** för att fortsätta. Jämförelser med **Testa inställningar** skapas även när kön är pausad.
 - **Avbryt köade.** Tar bort alla väntande jobb efter att du bekräftat. Pågående jobb fortsätter. För att stoppa ett av dem använder du **Avbryt** på dess rad.
-- **Försök igen med misslyckade.** Lägger i **Problem** tillbaka jobb som misslyckats eller avbrutits av en omstart och vars original inte har ändrats.
+- **Försök igen med misslyckade.** Lägger i **Problem** tillbaka jobb som misslyckats eller avbrutits av en omstart eller ett internt fel och vars original inte har ändrats.
 - **Lägg tillbaka i kön.** Hämtar i **Problem** tillbaka avbrutna jobb vars original inte har ändrats.
 
 ### Väntande jobb
@@ -406,7 +406,7 @@ Resultatet visar om målet nåddes.
 | --- | --- | --- |
 | HDR10 och HLG | Med HEVC i 10 bitar och originalupplösning | Konvertera till SDR |
 | HDR10+ och Dolby Vision 8.1 | Med HEVC i 10 bitar, MKV och originalupplösning | Konvertera till SDR eller behålla endast HDR10 |
-| Dolby Vision 5 | Inte tillgängligt | Konvertera till SDR eller **Behåll video** |
+| Dolby Vision 5 och andra varianter av profil 8 än 8.1, till exempel 8.4 | Inte tillgängligt | Konvertera till SDR eller **Behåll video** |
 | Dolby Vision 7 och andra profiler | Inte tillgängligt | **Behåll video** |
 
 Varje GPU testas för sig, och alternativen beror på vilka tester den klarar. **GPU-acceleration → Kompatibilitet och diagnostik** visar detaljerna.
@@ -449,10 +449,10 @@ Utan en säker träff ligger titeln kvar som väntande i **Bearbetade**. Öppna 
 
 Katalogen lägger till titel, beskrivning och omslag för varje resultat och kan ordna utdatamappen för en medieserver. Uppgifterna kommer från TMDB. Åtkomsten ingår i de officiella avbildningarna, så du behöver varken konto eller egen nyckel. **Testa anslutningen** i **Inställningar → Katalog och metadata** bekräftar att den fungerar.
 
-**Identifiering av videor efter konverteringen** har två alternativ:
+**Identifiering av videor efter konverteringen** har två alternativ. När du har valt ett av dem väljer du **Spara inställningar**:
 
 - **Automatisk · Exakt titel och år.** Detta är standardalternativet. Vid en säker träff ordnas resultatet och titeluppgifterna sparas. Tveksamma fall väntar på granskning.
-- **Granska i Bearbetade.** Du bekräftar varje identifiering för hand.
+- **Granska i Bearbetade.** Du bekräftar varje identifiering för hand, utom för titlar i en ISO som har identifierats säkert och videor som redan har en NFO-fil.
 
 För att identifiera en video öppnar du den i **Bearbetade**, söker efter titeln och kontrollerar året. För en serie anger du även säsong och avsnitt. När titeluppgifterna är bekräftade:
 
@@ -467,9 +467,9 @@ HWEncoderX använder TMDB:s API men är varken certifierat eller sponsrat av TMD
 
 ### AI-hjälp
 
-AI är valfritt och hjälper till med svåra filnamn: den föreslår en titel och ett år att söka efter i TMDB, som sedan ger titeluppgifterna.
+AI är valfritt och hjälper till med svåra filnamn: den föreslår en titel och ett år att söka efter i TMDB, som sedan ger titeluppgifterna. Den används när en ISO identifieras, om den vanliga sökningen misslyckas, och vid manuella sökningar: öppna videon i **Bearbetade**, fäll ut **Identifiera eller ändra titeluppgifter** och välj **AI-hjälp**. Den automatiska identifieringen av övriga videor använder den inte.
 
-Öppna **Konfigurera AI-leverantör** i **Inställningar → AI-hjälp** och ange URL, nyckel och modell för en HTTPS-tjänst som är kompatibel med Chat Completions. Välj **Spara leverantör** och **Testa AI** och aktivera **AI-hjälp**.
+Öppna **Konfigurera AI-leverantör** i **Inställningar → AI-hjälp** och ange URL, nyckel och modell för en HTTPS-tjänst som är kompatibel med Chat Completions. Välj **Spara leverantör** och sedan **Testa AI**. Aktivera därefter **AI-hjälp** och välj **Spara inställningar** längst ned på sidan.
 
 Vid varje fråga skickas filens namn till leverantören. Videon lämnar inte servern.
 
@@ -482,7 +482,7 @@ Med aviseringar kan du följa kön utan att öppna programmet.
 3. Markera aviseringarna: **Klara**, **Problem** och **Identifiering väntar**.
 4. Aktivera aviseringarna, välj **Spara Telegram** och sedan **Skicka test**.
 
-Aviseringen om en färdig video innehåller formaten, GPU:n, storleken och besparingen. Flera titlar från samma ISO ger en enda sammanfattning. **Problem** meddelar även när en GPU slutar svara och när den fungerar igen. Aviseringarna skickas på spanska. Välkomstmeddelandet och testmeddelandet använder gränssnittets språk.
+Aviseringen om en färdig video innehåller formaten, GPU:n, storleken och besparingen. Flera titlar från samma ISO ger en enda sammanfattning. **Problem** omfattar även videor som hoppas över efter att de lagts i kön, och meddelar när en GPU slutar svara och när den fungerar igen. Aviseringarna skickas på spanska. Välkomstmeddelandet och testmeddelandet använder gränssnittets språk.
 
 Välkomstmeddelandet innehåller HWEncoderX logotyp, som du kan använda som botens bild i @BotFather.
 
@@ -550,7 +550,7 @@ Felen visas i **Aktivitet → Problem**. **Visa detaljer** visar hela meddelande
 | Lösenordet är rätt, men inloggningen visas igen | Med `HWENCODERX_SECURE_COOKIES=1` går det bara att logga in via HTTPS. |
 | Indatamappen är inte tillgänglig eller visas tom | Kontrollera att NAS:en är monterad och att [behörigheterna](#mappbehörigheter) stämmer. Välj sedan **Uppdatera**. |
 | Ny fil: vänta minst 30 sekunder efter den senaste skrivningen | Filen håller på att kopieras. Vänta tills det är klart. |
-| Det gick inte att analysera | Kontrollera att filen går att spela upp och att programmet kan läsa den. När du lägger till den för hand från **Filer** analyseras den igen. |
+| Det gick inte att analysera | Kontrollera att filen går att spela upp och att programmet kan läsa den. Analysen görs om när filen ändras eller när en timme har gått sedan felet. Välj då **Uppdatera** i **Filer**. |
 
 ### Kön väntar
 
@@ -577,7 +577,7 @@ Felen visas i **Aktivitet → Problem**. **Visa detaljer** visar hela meddelande
 | Originalet har ändrats sedan det lades till i kön | Lägg till filen igen när den har slutat ändras. |
 | Utdatavideon är ofullständig | Kontrollera att originalet går att spela upp till slutet och försök igen. |
 | Utdatafilen finns redan. Den skrivs inte över | Det finns redan en fil med det namnet i utdatamappen. Flytta den eller byt namn på den. |
-| Jobbet behöver mer utrymme än utdatamappen har | Använd en större disk för `/output`. |
+| Jobbet behöver … ledigt utrymme och utdatamappen har … totalt | Använd en större disk för `/output`. |
 | För att behålla HDR krävs HEVC/H.265, 10 bitar eller MKV | Anpassa utdataformatet enligt [HDR och Dolby Vision](#hdr-och-dolby-vision). |
 | Avbildningen är krypterad | Använd en okrypterad ISO. |
 | En vald titel använder en kodek som är avstängd för ISO | Markera kodeken för indata i den regel som godtar ISO. |

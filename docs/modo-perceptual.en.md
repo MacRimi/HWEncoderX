@@ -30,7 +30,7 @@ A 65-inch screen is about 81 cm high. At 3 m, you sit 3.71 screen heights away. 
 
 **VMAF** (*Video Multi-Method Assessment Fusion*) is a visual quality metric that Netflix developed with university researchers and released as an [open-source project on GitHub](https://github.com/Netflix/vmaf). Its models combine image measurements to estimate how viewers would rate video quality. They are trained on ratings collected under controlled conditions. A texture that loses detail or a sky that breaks into bands of color can lower the score.
 
-HWEncoderX selects the VMAF model for the target display and the dynamic range of the video (SDR or HDR). At 48 frames per second and above, it uses the high-frame-rate variant.
+HWEncoderX selects the VMAF model for the target display and the dynamic range of the result (SDR or HDR). If a rule converts HDR to SDR, the SDR model and limits apply. At 48 frames per second and above, it uses the high-frame-rate variant.
 
 For a 90-minute movie, HWEncoderX takes six samples across the video. It aligns frames and compares the original with itself and with each compressed version. For a 4K TV, both images are presented at 3840 × 2160 during the analysis. For HDR10+ and Dolby Vision 8.1, it measures the compatible HDR layer and checks the metadata separately.
 
@@ -65,8 +65,8 @@ If you watch the video on a 4K TV at the usual distance, perceptual mode looks f
 ## Set up a rule
 
 1. In **Conversion profile**, open a rule that uses **Convert video** or **Recompress video**.
-2. Turn on **Perceptual mode** and choose the **Target display**: **Full HD · 1080p**, **4K · Usual distance**, **4K · Close viewing** or **Custom**, which asks for the screen size in inches and the distance.
-3. Under **Output resolution**, leave **Original**. A 1080p movie for a 4K TV stays at 1080p, and the analysis simulates its playback in 4K. When converting to SDR, **Automatic · Based on viewing conditions** lets the analysis choose a lower resolution as well.
+2. Turn on **Perceptual mode** and choose the **Target display**: **Full HD · 1080p**, **4K · Usual distance**, **4K · Close viewing** or **Custom**, which asks for the screen resolution, its size in inches and the distance.
+3. Under **Convert video**, leave **Output resolution** set to **Original**. **Recompress video** does not show that field and always keeps the resolution. A 1080p movie for a 4K TV stays at 1080p, and the analysis simulates its playback in 4K. When converting to SDR, **Automatic · Based on viewing conditions** lets the analysis choose a lower resolution as well.
 4. Save the rule and use **Files → Test settings** to try a scene before processing the whole video.
 
 The analysis takes up to 90 seconds per video and needs [temporary space on the container’s disk](guia-hwencoderx.md#free-space).
@@ -79,7 +79,7 @@ The analysis takes up to 90 seconds per video and needs [temporary space on the 
 | **Recompress video** on H.265 with an audio filter that removes tracks | The video is copied untouched with the selected tracks. The result is saved only if it is smaller. |
 | ISO title | The best measured option is saved, with a warning. |
 
-For an ISO, the preferred result is the smallest one that meets the limits and saves space. If only larger files meet them, the smallest of those is chosen. If no option meets them, HWEncoderX chooses the one with the best quality among those that save space or, if all of them grow, the one with the best measured quality. If the analysis does not finish in time, **Prioritize quality** is applied.
+For an ISO, the preferred result is the smallest one that meets the limits and saves space. If only larger files meet them, the smallest of those is chosen. If no option meets them, HWEncoderX chooses the one with the best quality among those that save space or, if all of them grow, the one with the best measured quality. If the analysis runs out of time, the choice is made among the options already measured. When there is no usable measurement, **Prioritize quality** is applied.
 
 ## Sources and measurements
 

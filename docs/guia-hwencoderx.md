@@ -23,7 +23,7 @@ La entrada y la salida deben ser carpetas independientes: ninguna puede estar de
 
 La interfaz funciona sin GPU y permite consultar archivos, cambiar ajustes y usar la operación **Conservar vídeo**. Para convertir o recomprimir hace falta una GPU compatible con Intel Quick Sync, NVIDIA NVENC o VAAPI.
 
-### ProxMenux · OCI manager Apps
+### ProxMenux OCI manager Apps
 
 HWEncoderX es una aplicación del catálogo. El asistente propone todos los valores y solo pide las carpetas, la red y la GPU.
 
@@ -149,9 +149,9 @@ En **Ajustes → Administradores**:
 
 - **Cambiar contraseña** asigna otra contraseña, de al menos 8 caracteres, y cierra las sesiones de esa cuenta.
 - **Añadir administrador** crea otra cuenta con los mismos permisos.
-- **Eliminar administrador** retira una cuenta y cierra sus sesiones.
+- **Eliminar** retira una cuenta y cierra sus sesiones. No aparece en la cuenta con la que has entrado.
 
-La contraseña inicial solo se usa mientras no existe `/config/admins.json`. La sesión se cierra tras 30 minutos sin actividad y, como máximo, a las 12 horas.
+La contraseña inicial solo se usa mientras no existe `/config/admins.json`. La sesión se cierra 30 minutos después de cerrar u ocultar la página y, como máximo, a las 12 horas.
 
 ### Acceso por HTTPS
 
@@ -160,7 +160,7 @@ Para entrar desde fuera de la red local, publica la aplicación mediante un prox
 - **ProxMenux.** Abre **Gestionar aplicaciones OCI instaladas**, elige HWEncoderX, **Modificar: editar recursos, red, rutas y GPU** y **Variables**.
 - **Docker Compose.** Añade la variable a `.env` y repite `docker compose up -d --no-build`.
 
-`FORWARDED_ALLOW_IPS` indica la dirección del proxy. Así la aplicación reconoce la dirección real de cada visitante cuando limita los intentos de acceso.
+`FORWARDED_ALLOW_IPS` indica la dirección del proxy. Con Docker, usa la que ve el contenedor: la puerta de enlace de su red Docker si el proxy está en el servidor, o la IP del contenedor del proxy. Así la aplicación reconoce la dirección real de cada visitante cuando limita los intentos de acceso.
 
 <span id="primer-trabajo"></span>
 
@@ -189,7 +189,7 @@ Cada archivo recorre las reglas activas de arriba abajo y usa la primera que coi
 
 Una regla tiene dos partes:
 
-1. **Qué archivos procesar.** Contenedores y códecs de entrada, rango dinámico, tamaño y bitrate. **Omitir vídeos que ya cumplen el perfil** evita recodificar lo que ya tiene el formato elegido.
+1. **Qué archivos procesar.** Contenedores y códecs de entrada, rango dinámico, tamaño y bitrate. **Omitir vídeos que ya cumplen el perfil** evita recodificar lo que ya tiene el formato elegido. No actúa con el modo perceptual ni con un objetivo de compresión: en esos casos, desmarca en **Códecs de vídeo de entrada** los que no quieras procesar.
 2. **Qué hacer con ellos.** La operación, el formato de salida, la calidad, las pistas y las [GPU](#varias-gpu-a-la-vez).
 
 | Operación | Resultado | Ejemplo |
@@ -198,7 +198,7 @@ Una regla tiene dos partes:
 | **Recomprimir vídeo** | Codifica de nuevo con el códec y las características del original | HEVC 4K a HEVC 4K |
 | **Conservar vídeo** | Copia el vídeo sin recodificar y aplica la selección de pistas y contenedor | Eliminar audios de un MKV |
 
-Los cambios se aplican a los próximos trabajos y reintentos. Un vídeo que ya está en la cola conserva la regla y las GPU que tenía al añadirse. Para aplicarle las nuevas, usa **Cancelar en cola** y después **Volver a poner en cola** en **Incidencias**.
+Los cambios se aplican a los próximos trabajos y reintentos. Un vídeo que ya está en la cola conserva la regla y las GPU que tenía al añadirse. En los títulos de una ISO, la regla y las GPU se eligen al extraerlos. Para aplicarle las nuevas, usa **Cancelar en cola** y después **Volver a poner en cola** en **Incidencias**.
 
 ### Ejemplos de reglas
 
@@ -209,7 +209,7 @@ Los cambios se aplican a los próximos trabajos y reintentos. Un vídeo que ya e
 | UHD | ISO o MKV con HEVC | **Recomprimir vídeo**, que conserva el rango dinámico |
 | Seleccionar idiomas | MKV con cualquier códec | **Conservar vídeo** y filtrar pistas |
 
-**Resolución de salida** está disponible en **Convertir vídeo**. **Original** mantiene las dimensiones y los límites, como 1080p, respetan la proporción. Reducir la resolución de un vídeo HDR lo convierte a SDR. Para grabaciones de televisión o DVD con líneas horizontales en movimiento, activa **Corregir entrelazado** y prueba un fragmento.
+**Resolución de salida** está disponible en **Convertir vídeo**. **Original** mantiene las dimensiones, mientras que los límites como 1080p respetan la proporción. Reducir la resolución de un vídeo HDR lo convierte a SDR. Para grabaciones de televisión o DVD con líneas horizontales en movimiento, activa **Corregir entrelazado** y prueba un fragmento.
 
 ### Pistas y contenedores
 
@@ -238,7 +238,7 @@ Un vídeo omitido no es un error: la aplicación ha comprobado que no debe o no 
 | La salida ocupa más, o supera el bitrate de vídeo del original | La calidad elegida es alta para ese archivo. Prueba **Priorizar compresión** o el modo perceptual. |
 | Ningún ajuste cumple el objetivo de calidad y reduce el tamaño | El original está muy comprimido para esa pantalla y distancia |
 
-Para procesar un archivo que excluyen las reglas, cambia la regla o el perfil, pulsa **Actualizar** en **Archivos** y después **Procesar**. Si el vídeo ya pasó por la cola, el botón es **Intentar de nuevo**.
+Para procesar un archivo que excluyen las reglas, cambia la regla o el perfil, pulsa **Actualizar** en **Archivos** y después **Procesar**. Si el vídeo se omitió después de entrar en la cola, el botón es **Intentar de nuevo**.
 
 ## Varias GPU a la vez
 
@@ -402,7 +402,7 @@ El resultado indica si se alcanzó el objetivo.
 | --- | --- | --- |
 | HDR10 y HLG | Con HEVC de 10 bits y resolución original | Convertir a SDR |
 | HDR10+ y Dolby Vision 8.1 | Con HEVC de 10 bits, MKV y resolución original | Convertir a SDR o dejar solo HDR10 |
-| Dolby Vision 5 | No disponible | Convertir a SDR o **Conservar vídeo** |
+| Dolby Vision 5 y perfiles 8 distintos del 8.1, como el 8.4 | No disponible | Convertir a SDR o **Conservar vídeo** |
 | Dolby Vision 7 y otros perfiles | No disponible | **Conservar vídeo** |
 
 Cada GPU se prueba por separado, y las opciones dependen de las que supera. **Aceleración GPU → Compatibilidad y diagnóstico** muestra el detalle.
@@ -441,10 +441,10 @@ Sin una coincidencia segura, el título queda pendiente en **Procesados**. Abre 
 
 El catálogo añade título, descripción y carátula a cada resultado, y puede ordenar la carpeta de salida para un servidor multimedia. Los datos proceden de TMDB. Las imágenes oficiales incluyen el acceso, sin necesidad de cuenta ni clave propia. **Comprobar conexión**, en **Ajustes → Catálogo y metadatos**, confirma que funciona.
 
-**Identificación de vídeos tras la conversión** ofrece dos opciones:
+**Identificación de vídeos tras la conversión** ofrece dos opciones. Después de elegir, pulsa **Guardar ajustes**:
 
 - **Automática · Título y año exactos.** Es la opción predeterminada. Si la coincidencia es segura, organiza el resultado y guarda su ficha. Los casos dudosos quedan pendientes de revisión.
-- **Revisar en Procesados.** Cada identificación se confirma a mano.
+- **Revisar en Procesados.** Cada identificación se confirma a mano, salvo los títulos de una ISO reconocidos con seguridad y los vídeos que ya tienen un archivo NFO.
 
 Para identificar un vídeo, ábrelo en **Procesados**, busca el título y comprueba el año. En una serie, indica también la temporada y el episodio. Con la ficha confirmada:
 
@@ -457,9 +457,9 @@ HWEncoderX usa la API de TMDB, pero no está certificado ni patrocinado por TMDB
 
 ### Ayuda con IA
 
-La IA es opcional y ayuda con los nombres de archivo difíciles: propone un título y un año para buscar en TMDB, que aporta la ficha.
+La IA es opcional y ayuda con los nombres de archivo difíciles: propone un título y un año para buscar en TMDB, que aporta la ficha. Se usa al identificar una ISO, si la búsqueda normal falla, y en las búsquedas manuales: en **Procesados**, abre el vídeo, despliega **Identificar o cambiar ficha** y pulsa **Ayuda con IA**. La identificación automática de los demás vídeos no la utiliza.
 
-En **Ajustes → Ayuda con IA**, abre **Configurar proveedor de IA** e indica la URL, la clave y el modelo de un servicio HTTPS compatible con Chat Completions. Pulsa **Guardar proveedor**, **Comprobar IA** y activa **Ayuda con IA**.
+En **Ajustes → Ayuda con IA**, abre **Configurar proveedor de IA** e indica la URL, la clave y el modelo de un servicio HTTPS compatible con Chat Completions. Pulsa **Guardar proveedor** y **Comprobar IA**. Después, activa **Ayuda con IA** y pulsa **Guardar ajustes**, al final de la página.
 
 Cada consulta envía al proveedor el nombre del archivo. El vídeo no sale del servidor.
 
@@ -472,7 +472,7 @@ Los avisos permiten seguir la cola sin abrir la aplicación.
 3. Marca los avisos: **Completados**, **Incidencias** e **Identificación pendiente**.
 4. Activa las notificaciones, pulsa **Guardar Telegram** y después **Enviar prueba**.
 
-El aviso de un vídeo completado incluye los formatos, la GPU, el tamaño y el ahorro. Un lote de títulos de una ISO genera un único resumen. **Incidencias** avisa también cuando una GPU deja de responder y cuando se recupera. Los avisos se envían en español. El mensaje de bienvenida y el de prueba usan el idioma de la interfaz.
+El aviso de un vídeo completado incluye los formatos, la GPU, el tamaño y el ahorro. Un lote de títulos de una ISO genera un único resumen. **Incidencias** incluye también los vídeos omitidos después de entrar en la cola, y avisa cuando una GPU deja de responder y cuando se recupera. Los avisos se envían en español. El mensaje de bienvenida y el de prueba usan el idioma de la interfaz.
 
 El mensaje de bienvenida contiene el logotipo de HWEncoderX, que se puede usar como foto del bot en @BotFather.
 
@@ -540,7 +540,7 @@ Los errores se consultan en **Actividad → Incidencias**. **Ver detalle** muest
 | La contraseña es correcta, pero vuelve a pedir el acceso | Con `HWENCODERX_SECURE_COOKIES=1` solo se puede entrar por HTTPS. |
 | La carpeta de entrada no está disponible, o aparece vacía | Comprueba el montaje del NAS y los [permisos](#permisos-de-las-carpetas). Después, pulsa **Actualizar**. |
 | Archivo reciente: espera al menos 30 segundos desde la última escritura | El archivo se está copiando. Espera a que termine. |
-| No se pudo analizar | Comprueba que el archivo se reproduce y que la aplicación puede leerlo. Al añadirlo a mano desde **Archivos** se analiza de nuevo. |
+| No se pudo analizar | Comprueba que el archivo se reproduce y que la aplicación puede leerlo. El análisis se repite cuando el archivo cambia o cuando ha pasado una hora desde el fallo. Entonces, pulsa **Actualizar** en **Archivos**. |
 
 ### Cola en espera
 
@@ -567,7 +567,7 @@ Los errores se consultan en **Actividad → Incidencias**. **Ver detalle** muest
 | El original ha cambiado desde que se añadió a la cola | Vuelve a añadir el archivo cuando deje de cambiar. |
 | El vídeo de salida está incompleto | Comprueba que el original se reproduce hasta el final y reintenta. |
 | La salida ya existe. No se sobrescribirá | Hay otro archivo con ese nombre en la salida. Muévelo o cámbiale el nombre. |
-| El trabajo necesita más espacio del que tiene la carpeta de salida | Usa un disco mayor para `/output`. |
+| El trabajo necesita … libres y la carpeta de salida tiene … en total | Usa un disco mayor para `/output`. |
 | Conservar HDR requiere HEVC/H.265, 10 bits o MKV | Ajusta el formato de salida según [HDR y Dolby Vision](#hdr-y-dolby-vision). |
 | La imagen está cifrada | Usa una ISO sin cifrar. |
 | Algún título seleccionado usa un códec desactivado para ISO | Marca ese códec de entrada en la regla que acepta ISO. |

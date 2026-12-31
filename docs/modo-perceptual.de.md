@@ -34,7 +34,7 @@ Ein 65-Zoll-Bildschirm ist etwa 81 cm hoch. Bei 3 m entspricht der Abstand 3,71 
 
 **VMAF** (*Video Multi-Method Assessment Fusion*) ist eine Metrik für visuelle Qualität, die Netflix gemeinsam mit Forschenden mehrerer Universitäten entwickelt und als [Open-Source-Projekt auf GitHub](https://github.com/Netflix/vmaf) veröffentlicht hat. Die Modelle kombinieren Bildmesswerte, um zu schätzen, wie Zuschauer die Videoqualität bewerten würden. Trainiert werden sie mit Bewertungen, die unter kontrollierten Bedingungen erhoben wurden. Eine Textur, die Details verliert, oder ein Himmel mit sichtbaren Farbstreifen kann den Punktwert senken.
 
-HWEncoderX wählt das VMAF-Modell passend zum Zielbildschirm und zum Dynamikumfang des Videos (SDR oder HDR). Ab 48 Frames pro Sekunde kommt die Variante für hohe Bildraten zum Einsatz.
+HWEncoderX wählt das VMAF-Modell passend zum Zielbildschirm und zum Dynamikumfang des Ergebnisses (SDR oder HDR). Konvertiert eine Regel HDR in SDR, gelten das Modell und die Grenzwerte für SDR. Ab 48 Frames pro Sekunde kommt die Variante für hohe Bildraten zum Einsatz.
 
 Bei einem Film von 90 Minuten entnimmt HWEncoderX sechs über das Video verteilte Testausschnitte. Die Frames werden einander zugeordnet, und das Original wird mit sich selbst und mit jeder komprimierten Version verglichen. Für einen 4K-Fernseher werden beide Bilder bei der Analyse mit 3840 × 2160 dargestellt. Bei HDR10+ und Dolby Vision 8.1 wird die kompatible HDR-Schicht gemessen, die Metadaten werden getrennt geprüft.
 
@@ -73,8 +73,8 @@ Für einen 4K-Fernseher mit üblichem Abstand sucht der perzeptuelle Modus eine 
 ## Regel einrichten
 
 1. Unter **Konvertierungsprofil** eine Regel mit **Video konvertieren** oder **Video neu komprimieren** öffnen.
-2. **Perzeptueller Modus** aktivieren und den **Zielbildschirm** wählen: **Full HD · 1080p**, **4K · Üblicher Abstand**, **4K · Geringer Abstand** oder **Benutzerdefiniert** mit Angabe von Zollgröße und Abstand.
-3. Unter **Ausgabeauflösung** die Einstellung **Original** belassen. Ein 1080p-Film für einen 4K-Fernseher bleibt in 1080p, und die Analyse simuliert die Wiedergabe in 4K. Beim Konvertieren in SDR kann die Analyse mit **Automatisch · Je nach Betrachtung** auch eine niedrigere Auflösung wählen.
+2. **Perzeptueller Modus** aktivieren und den **Zielbildschirm** wählen: **Full HD · 1080p**, **4K · Üblicher Abstand**, **4K · Geringer Abstand** oder **Benutzerdefiniert** mit Angabe von Bildschirmauflösung, Zollgröße und Abstand.
+3. Bei **Video konvertieren** die **Ausgabeauflösung** auf **Original** belassen. **Video neu komprimieren** zeigt dieses Feld nicht an und behält die Auflösung immer bei. Ein 1080p-Film für einen 4K-Fernseher bleibt in 1080p, und die Analyse simuliert die Wiedergabe in 4K. Beim Konvertieren in SDR kann die Analyse mit **Automatisch · Je nach Betrachtung** auch eine niedrigere Auflösung wählen.
 4. Die Regel speichern und mit **Dateien → Einstellungen testen** eine Szene untersuchen, bevor das gesamte Video verarbeitet wird.
 
 Die Analyse dauert bis zu 90 Sekunden pro Video und benötigt [temporären Speicherplatz auf der Festplatte des Containers](guia-hwencoderx.md#freier-speicherplatz).
@@ -87,7 +87,7 @@ Die Analyse dauert bis zu 90 Sekunden pro Video und benötigt [temporären Speic
 | **Video neu komprimieren** in H.265 mit einem Audiofilter, der Spuren entfernt | Das Video wird unverändert mit den gewählten Spuren kopiert. Das Ergebnis wird nur gespeichert, wenn es weniger Platz belegt. |
 | Titel einer ISO | Die beste gemessene Option wird mit einem Hinweis gespeichert. |
 
-Bei einer ISO wird das kleinste Ergebnis bevorzugt, das die Grenzwerte einhält und Speicherplatz spart. Werden sie nur mit einer größeren Datei eingehalten, wird die kleinste davon gewählt. Hält keine Option sie ein, wird unter den platzsparenden Optionen die mit der besten Qualität gewählt oder, wenn alle größer werden, die mit der besten gemessenen Qualität. Wird die Analyse nicht rechtzeitig fertig, gilt **Qualität bevorzugen**.
+Bei einer ISO wird das kleinste Ergebnis bevorzugt, das die Grenzwerte einhält und Speicherplatz spart. Werden sie nur mit einer größeren Datei eingehalten, wird die kleinste davon gewählt. Hält keine Option sie ein, wird unter den platzsparenden Optionen die mit der besten Qualität gewählt oder, wenn alle größer werden, die mit der besten gemessenen Qualität. Läuft die Zeit für die Analyse ab, wird unter den bereits gemessenen Optionen gewählt. Liegt keine verwertbare Messung vor, gilt **Qualität bevorzugen**.
 
 ## Quellen und Messungen
 

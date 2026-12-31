@@ -1,7 +1,7 @@
 version: '3.3'
 services:
   hwencoderx:
-    image: macrimi/hwencoderx:latest
+    image: macrimi/hwencoderx:1.0
     container_name: hwencoderx
     restart: unless-stopped
     devices:

@@ -26,7 +26,7 @@ El banco de pruebas utilizó tres GPU en dos equipos. En el equipo principal se 
 
 ### Evaluación de la calidad
 
-Cada ensayo compara fotogramas alineados. La pérdida por fotograma es la diferencia entre la referencia y el resultado, con un mínimo de cero. Las tablas muestran los máximos de la media y el P95 por escena. En 4K se usó el modelo 3H. La verificación de HDR incluye la señal base y una comprobación independiente de los metadatos.
+Cada ensayo compara fotogramas alineados. La pérdida por fotograma es la diferencia entre la referencia y el resultado, con un mínimo de cero. Las tablas muestran los máximos de la media y el P95 por escena. En 4K se usó el modelo 3H, salvo en las columnas de 4K cercano, que usan el de 1,5H. La tabla del vídeo de prueba 4 corresponde a una pantalla Full HD (3H). La verificación de HDR incluye la señal base y una comprobación independiente de los metadatos.
 
 ## Resultados de películas completas
 
@@ -148,7 +148,9 @@ Los resultados de fragmentos corresponden al vídeo. CQ, ICQ y QP son escalas de
 | AMD VAAPI | Compresión | VBR 64,72 Mbps | 24,41 % | 8,60 | 9,44 | — |
 | AMD VAAPI | Perceptual | VBR 79,22 Mbps | 10,04 % | 7,40 | 7,95 | Cumplido |
 
-### Parámetros implementados para las fuentes densas probadas
+### Ajustes usados en estas pruebas con fuentes densas
+
+Los valores SDR siguen vigentes. La revisión 27 cambió los de HDR10 y Dolby Vision: los actuales figuran en [Valores seleccionados y comparación con el perfil anterior](#valores-seleccionados-y-comparación-con-el-perfil-anterior).
 
 | GPU / señal | Calidad | Estándar | Compresión |
 | --- | ---: | ---: | ---: |
@@ -161,6 +163,8 @@ Los resultados de fragmentos corresponden al vídeo. CQ, ICQ y QP son escalas de
 | AMD SDR | QP 15 | QP 18 | QP 22 |
 | AMD HDR10 | QP 14 | QP 16 | QP 18 |
 | AMD Dolby Vision | VBR 96 % | VBR 88 % | VBR 74 % |
+
+Los valores de Intel corresponden a Quick Sync. Al conservar Dolby Vision en Alder Lake-P con el motor automático, la aplicación prefiere VAAPI si esa ruta supera la prueba de la GPU. En ese caso, los modos automáticos recomprimen las fuentes densas a partir de QP 16, 18 y 20.
 
 ## Conversión AVC HD a HEVC · Vídeo de prueba 4
 

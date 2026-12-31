@@ -50,12 +50,12 @@ plugins:
             Validación de GPU: GPU validation
         - locale: de
           name: Deutsch
-          site_description: Mit HWEncoderX Videos auf der GPU konvertieren und neu komprimieren. Der Leitfaden erklärt den wahrnehmungsbasierten Modus mit VMAF.
+          site_description: Mit HWEncoderX Videos auf der GPU konvertieren und neu komprimieren. Der Leitfaden erklärt den perzeptuellen Modus mit VMAF.
           nav_translations:
             Inicio: Startseite
             Modo perceptual: Perzeptueller Modus
             Guía de uso: Benutzerhandbuch
-            Validación de GPU: GPU-Tests
+            Validación de GPU: GPU-Validierung
         - locale: fr
           name: Français
           site_description: Le guide de HWEncoderX pour convertir et recompresser vos vidéos sur GPU avec le mode perceptuel basé sur VMAF.
@@ -82,12 +82,12 @@ plugins:
             Validación de GPU: Validação das GPU
         - locale: sk
           name: Slovenčina
-          site_description: Príručka k HWEncoderX na konverziu a opätovnú kompresiu videí pomocou GPU v percepčnom režime založenom na VMAF.
+          site_description: Príručka k HWEncoderX na konverziu a opätovnú kompresiu videí pomocou GPU v perceptuálnom režime založenom na VMAF.
           nav_translations:
             Inicio: Úvod
             Modo perceptual: Perceptuálny režim
             Guía de uso: Používateľská príručka
-            Validación de GPU: Testy GPU
+            Validación de GPU: Overenie GPU
         - locale: sv
           name: Svenska
           site_description: Guide till hur du konverterar och komprimerar om video på GPU med det VMAF-baserade perceptuella läget i HWEncoderX.
@@ -95,7 +95,7 @@ plugins:
             Inicio: Start
             Modo perceptual: Perceptuellt läge
             Guía de uso: Användarhandbok
-            Validación de GPU: GPU-tester
+            Validación de GPU: GPU-validering
   - search:
       lang: es
 

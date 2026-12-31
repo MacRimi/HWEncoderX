@@ -175,7 +175,7 @@ docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 Pause the queue and let the videos in progress finish. Updating keeps the settings, queue, accounts and videos. To return to an earlier image, restore the backup of `/config` made before the update.
 
 - **ProxMenux.** Open **Manage installed OCI applications**, select HWEncoderX and choose **Update the image with the saved configuration**. ProxMenux makes a backup first and restores it if the new version does not start.
-- **Docker Compose.** Back up `data/config`, then run `git pull`, `docker compose pull` and `docker compose up -d --no-build`.
+- **Docker Compose.** Back up `data/config`, then run `git pull`, `docker compose pull` and `docker compose up -d --no-build`. If you started HWEncoderX with the NVIDIA overlay, use `docker compose -f compose.yaml -f compose.nvidia.yaml` in both commands, or set `COMPOSE_FILE=compose.yaml:compose.nvidia.yaml` in `.env`.
 - **docker run.** Back up `data/config`, remove the container and run the same command again.
 
 <a name="upgrade-to-hwencoderx-40"></a>

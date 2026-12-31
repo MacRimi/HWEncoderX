@@ -1,7 +1,7 @@
 version: '3.3'
 services:
   hwencoderx:
-    image: macrimi/hwencoderx:latest
+    image: macrimi/hwencoderx:2.0
     container_name: hwencoderx
     restart: unless-stopped
     # deploy:     # Para usar NVENC (NVIDIA), descomenta las siguientes líneas:

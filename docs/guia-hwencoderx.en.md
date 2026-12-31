@@ -23,7 +23,7 @@ Input and output must be separate folders, and neither can be inside the other. 
 
 The interface works without a GPU. You can browse files, change settings and use the **Keep video** operation. Converting and recompressing require a GPU that supports Intel Quick Sync, NVIDIA NVENC or VAAPI.
 
-### ProxMenux · OCI manager Apps
+### ProxMenux OCI manager Apps
 
 HWEncoderX is an application in the catalog. The installer suggests every value and only asks for the folders, the network and the GPU.
 
@@ -149,9 +149,9 @@ In **Settings → Administrators**:
 
 - **Change password** sets a new password of at least 8 characters and signs that account out everywhere.
 - **Add administrator** creates another account with the same permissions.
-- **Delete administrator** removes an account and ends its sessions.
+- **Delete** removes an account and ends its sessions. It is not shown for the account you signed in with.
 
-The initial password is only used while `/config/admins.json` does not exist. Sessions end after 30 minutes of inactivity and last 12 hours at most.
+The initial password is only used while `/config/admins.json` does not exist. Sessions end 30 minutes after you close or hide the page and last 12 hours at most.
 
 ### HTTPS access
 
@@ -160,7 +160,7 @@ To sign in from outside the local network, publish the application through a rev
 - **ProxMenux.** Open **Manage installed OCI applications**, select HWEncoderX, then **Modify: edit resources, network, paths and GPU** and **Variables**.
 - **Docker Compose.** Add the variable to `.env` and run `docker compose up -d --no-build` again.
 
-`FORWARDED_ALLOW_IPS` holds the address of the proxy. It lets the application see each visitor’s real address when it limits sign-in attempts.
+`FORWARDED_ALLOW_IPS` holds the address of the proxy. With Docker, use the address the container sees: the gateway of its Docker network if the proxy runs on the server, or the IP address of the proxy container. It lets the application see each visitor’s real address when it limits sign-in attempts.
 
 <span id="first-job"></span>
 
@@ -189,7 +189,7 @@ Each file goes through the active rules from top to bottom and uses the first on
 
 A rule has two parts:
 
-1. **Files to process.** Input containers and codecs, dynamic range, size and bitrate. **Skip videos that already match the profile** avoids re-encoding files that already have the chosen format.
+1. **Files to process.** Input containers and codecs, dynamic range, size and bitrate. **Skip videos that already match the profile** avoids re-encoding files that already have the chosen format. It has no effect with perceptual mode or a compression target: in those cases, clear the codecs you do not want to process under **Input video codecs**.
 2. **What to do with them.** The operation, output format, quality, tracks and [GPUs](#several-gpus-at-once).
 
 | Operation | Result | Example |
@@ -198,7 +198,7 @@ A rule has two parts:
 | **Recompress video** | Re-encodes with the codec and properties of the original | 4K HEVC to 4K HEVC |
 | **Keep video** | Copies the video without re-encoding and applies the track and container selection | Remove audio tracks from an MKV |
 
-Changes apply to future jobs and retries. A video that is already in the queue keeps the rule and the GPUs it had when it was added. To apply the new ones, use **Cancel queued jobs** and then **Return to the queue** in **Issues**.
+Changes apply to future jobs and retries. A video that is already in the queue keeps the rule and the GPUs it had when it was added. For the titles of an ISO, the rule and the GPUs are chosen when they are extracted. To apply the new ones, use **Cancel queued jobs** and then **Return to the queue** in **Issues**.
 
 ### Example rules
 
@@ -238,7 +238,7 @@ A skipped video is not an error: the application has checked it and found that i
 | The output is larger, or exceeds the original’s video bitrate | The chosen quality is high for that file. Try **Prioritize compression** or perceptual mode. |
 | No setting meets the quality target and reduces the size | The original is already heavily compressed for that screen and distance |
 
-To process a file excluded by the rules, change the rule or the profile, select **Refresh** in **Files** and then **Process**. If the video has already been through the queue, the button is **Try again**.
+To process a file excluded by the rules, change the rule or the profile, select **Refresh** in **Files** and then **Process**. If the video was skipped after entering the queue, the button is **Try again**.
 
 ## Several GPUs at once
 
@@ -402,7 +402,7 @@ The result shows whether the target was reached.
 | --- | --- | --- |
 | HDR10 and HLG | With 10-bit HEVC and the original resolution | Convert to SDR |
 | HDR10+ and Dolby Vision 8.1 | With 10-bit HEVC, MKV and the original resolution | Convert to SDR or keep only HDR10 |
-| Dolby Vision 5 | Not available | Convert to SDR or **Keep video** |
+| Dolby Vision 5 and profiles 8 other than 8.1, such as 8.4 | Not available | Convert to SDR or **Keep video** |
 | Dolby Vision 7 and other profiles | Not available | **Keep video** |
 
 Each GPU is tested separately, and the options depend on the tests it passes. **GPU acceleration → Compatibility and diagnostics** shows the details.
@@ -443,10 +443,10 @@ Without a reliable match, the title stays pending in **Processed**. Open its det
 
 The catalog adds a title, description and artwork to each result, and can arrange the output folder for a media server. The data comes from TMDB. The official images include access, so you do not need an account or a key of your own. **Test connection**, in **Settings → Catalog and metadata**, confirms that it works.
 
-**Video identification after conversion** offers two options:
+**Video identification after conversion** offers two options. After choosing one, select **Save settings**:
 
 - **Automatic · Exact title and year.** This is the default option. If the match is reliable, it organizes the result and saves its details. Uncertain cases wait for review.
-- **Review in Processed.** You confirm each identification yourself.
+- **Review in Processed.** You confirm each identification yourself, except for ISO titles recognized with certainty and videos that already have an NFO file.
 
 To identify a video, open it in **Processed**, search for the title and check the year. For a series, also enter the season and episode. Once the title details are confirmed:
 
@@ -459,9 +459,9 @@ HWEncoderX uses the TMDB API but is not endorsed or certified by TMDB.
 
 ### AI assistance
 
-AI is optional and helps with difficult file names. It suggests a title and year to search for in TMDB, which provides the title details.
+AI is optional and helps with difficult file names. It suggests a title and year to search for in TMDB, which provides the title details. It is used to identify an ISO when the normal search fails, and in manual searches: in **Processed**, open the video, expand **Identify or change details** and select **AI assistance**. The automatic identification of other videos does not use it.
 
-In **Settings → AI assistance**, open **Set up the AI provider** and enter the URL, key and model of an HTTPS service compatible with Chat Completions. Select **Save provider**, then **Test AI**, and turn on **AI assistance**.
+In **Settings → AI assistance**, open **Set up the AI provider** and enter the URL, key and model of an HTTPS service compatible with Chat Completions. Select **Save provider** and then **Test AI**. After that, turn on **AI assistance** and select **Save settings** at the bottom of the page.
 
 Each request sends the file name to the provider. The video never leaves the server.
 
@@ -474,7 +474,7 @@ Notifications let you follow the queue without opening the application.
 3. Select the notifications: **Completed**, **Issues** and **Identification pending**.
 4. Turn on notifications, select **Save Telegram settings** and then **Send test**.
 
-The message for a completed video includes the formats, GPU, size and savings. A batch of titles from one ISO produces a single summary. **Issues** also reports when a GPU stops responding and when it recovers. These notifications are sent in Spanish. The welcome and test messages use the interface language.
+The message for a completed video includes the formats, GPU, size and savings. A batch of titles from one ISO produces a single summary. **Issues** also covers videos skipped after entering the queue, and reports when a GPU stops responding and when it recovers. These notifications are sent in Spanish. The welcome and test messages use the interface language.
 
 The welcome message contains the HWEncoderX logo, which you can use as the bot’s picture in @BotFather.
 
@@ -542,7 +542,7 @@ Errors are listed in **Activity → Issues**. **View details** shows the full me
 | The password is correct, but the sign-in page comes back | With `HWENCODERX_SECURE_COOKIES=1`, you can only sign in over HTTPS. |
 | The input folder is not available, or appears empty | Check the NAS mount and the [permissions](#folder-permissions). Then select **Refresh**. |
 | Recent file: wait at least 30 seconds after the last write | The file is still being copied. Wait for it to finish. |
-| Could not analyze | Check that the file plays and that the application can read it. Adding it by hand from **Files** analyzes it again. |
+| Could not analyze | Check that the file plays and that the application can read it. The analysis runs again when the file changes or one hour after the failure. Then select **Refresh** in **Files**. |
 
 ### Queue waiting
 

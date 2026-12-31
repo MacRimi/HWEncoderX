@@ -23,7 +23,7 @@ L’entrée et la sortie doivent être des dossiers indépendants : aucun ne pe
 
 L’interface fonctionne sans GPU et permet de consulter les fichiers, de modifier les paramètres et d’utiliser l’opération **Conserver la vidéo**. Pour convertir ou recomprimer, il faut un GPU compatible avec Intel Quick Sync, NVIDIA NVENC ou VAAPI.
 
-### ProxMenux · OCI manager Apps
+### ProxMenux OCI manager Apps
 
 HWEncoderX est une application du catalogue. L’assistant propose toutes les valeurs et ne demande que les dossiers, le réseau et le GPU.
 
@@ -149,9 +149,9 @@ Dans **Paramètres → Administrateurs** :
 
 - **Modifier le mot de passe** attribue un nouveau mot de passe, d’au moins 8 caractères, et ferme les sessions de ce compte.
 - **Ajouter un administrateur** crée un autre compte avec les mêmes droits.
-- **Supprimer l’administrateur** retire un compte et ferme ses sessions.
+- **Supprimer** retire un compte et ferme ses sessions. Le bouton n’apparaît pas pour le compte avec lequel vous êtes connecté.
 
-Le mot de passe initial ne sert que tant que `/config/admins.json` n’existe pas. La session se ferme après 30 minutes d’inactivité et, au plus tard, au bout de 12 heures.
+Le mot de passe initial ne sert que tant que `/config/admins.json` n’existe pas. La session se ferme 30 minutes après la fermeture ou le masquage de la page et, au plus tard, au bout de 12 heures.
 
 ### Accès en HTTPS
 
@@ -160,7 +160,7 @@ Pour se connecter depuis l’extérieur du réseau local, publiez l’applicatio
 - **ProxMenux.** Ouvrez **Gérer les applications OCI installées**, choisissez HWEncoderX, **Modifier : éditer les ressources, le réseau, les chemins et le GPU** puis **Variables**.
 - **Docker Compose.** Ajoutez la variable à `.env` et relancez `docker compose up -d --no-build`.
 
-`FORWARDED_ALLOW_IPS` indique l’adresse du proxy. L’application reconnaît ainsi l’adresse réelle de chaque visiteur lorsqu’elle limite les tentatives de connexion.
+`FORWARDED_ALLOW_IPS` indique l’adresse du proxy. Avec Docker, utilisez celle que voit le conteneur : la passerelle de son réseau Docker si le proxy se trouve sur le serveur, ou l’adresse IP du conteneur du proxy. L’application reconnaît ainsi l’adresse réelle de chaque visiteur lorsqu’elle limite les tentatives de connexion.
 
 <span id="première-tâche"></span>
 
@@ -189,7 +189,7 @@ Chaque fichier parcourt les règles actives de haut en bas et utilise la premiè
 
 Une règle comporte deux parties :
 
-1. **Fichiers à traiter.** Conteneurs et codecs d’entrée, plage dynamique, taille et débit. **Ignorer les vidéos qui correspondent déjà au profil** évite de réencoder ce qui est déjà au format choisi.
+1. **Fichiers à traiter.** Conteneurs et codecs d’entrée, plage dynamique, taille et débit. **Ignorer les vidéos qui correspondent déjà au profil** évite de réencoder ce qui est déjà au format choisi. Cette option n’agit ni avec le mode perceptuel ni avec un objectif de compression : dans ces cas, décochez dans **Codecs vidéo d’entrée** ceux que vous ne souhaitez pas traiter.
 2. **Traitement à appliquer.** L’opération, le format de sortie, la qualité, les pistes et les [GPU](#utiliser-plusieurs-gpu).
 
 | Opération | Résultat | Exemple |
@@ -198,7 +198,7 @@ Une règle comporte deux parties :
 | **Recomprimer la vidéo** | Encode à nouveau avec le codec et les caractéristiques de l’original | HEVC 4K vers HEVC 4K |
 | **Conserver la vidéo** | Copie la vidéo sans réencodage et applique la sélection de pistes et de conteneur | Supprimer des pistes audio d’un MKV |
 
-Les modifications s’appliquent aux prochaines tâches et aux nouvelles tentatives. Une vidéo déjà présente dans la file d’attente garde la règle et les GPU qu’elle avait lors de son ajout. Pour lui appliquer les nouveaux, utilisez **Annuler les tâches en attente**, puis **Remettre en file d’attente** dans **Incidents**.
+Les modifications s’appliquent aux prochaines tâches et aux nouvelles tentatives. Une vidéo déjà présente dans la file d’attente garde la règle et les GPU qu’elle avait lors de son ajout. Pour les titres d’une ISO, la règle et les GPU sont choisis au moment de leur extraction. Pour appliquer la nouvelle règle et les nouveaux GPU à une vidéo en attente, utilisez **Annuler les tâches en attente**, puis **Remettre en file d’attente** dans **Incidents**.
 
 ### Exemples de règles
 
@@ -238,7 +238,7 @@ Une vidéo ignorée n’est pas une erreur : l’application a déterminé qu�
 | La sortie est plus volumineuse ou dépasse le débit vidéo de l’original | La qualité choisie est élevée pour ce fichier. Essayez **Privilégier la compression** ou le mode perceptuel. |
 | Aucun réglage n’atteint l’objectif de qualité tout en réduisant la taille | L’original est déjà très compressé pour cet écran et cette distance |
 
-Pour traiter un fichier que les règles excluent, modifiez la règle ou le profil, cliquez sur **Actualiser** dans **Fichiers**, puis sur **Traiter**. Si la vidéo est déjà passée par la file d’attente, le bouton est **Réessayer**.
+Pour traiter un fichier que les règles excluent, modifiez la règle ou le profil, cliquez sur **Actualiser** dans **Fichiers**, puis sur **Traiter**. Si la vidéo a été ignorée après son entrée dans la file d’attente, le bouton est **Réessayer**.
 
 <span id="accélération-du-gpu-et-hdr"></span>
 
@@ -355,7 +355,7 @@ Les fichiers existants ne sont jamais écrasés, y compris sur les disques exFAT
 
 ## Qualité et taille
 
-L’objectif est de réduire la taille sans perte visible. Il existe trois façons de choisir la qualité, de la moins à la plus détaillée :
+L’objectif est de réduire la taille sans perte visible. Il existe trois façons de choisir la qualité, par ordre croissant de contrôle :
 
 | Méthode | Fonctionnement |
 | --- | --- |
@@ -402,7 +402,7 @@ Le résultat indique si l’objectif a été atteint.
 | --- | --- | --- |
 | HDR10 et HLG | Avec HEVC 10 bits et la résolution d’origine | Convertir en SDR |
 | HDR10+ et Dolby Vision 8.1 | Avec HEVC 10 bits, MKV et la résolution d’origine | Convertir en SDR ou ne garder que HDR10 |
-| Dolby Vision 5 | Non disponible | Convertir en SDR ou **Conserver la vidéo** |
+| Dolby Vision 5 et profils 8 autres que le 8.1, comme le 8.4 | Non disponible | Convertir en SDR ou **Conserver la vidéo** |
 | Dolby Vision 7 et autres profils | Non disponible | **Conserver la vidéo** |
 
 Chaque GPU est testé séparément, et les options dépendent des tests réussis. **Accélération GPU → Compatibilité et diagnostic** affiche le détail.
@@ -441,10 +441,10 @@ Sans correspondance sûre, le titre reste en attente dans **Vidéos traitées**.
 
 Le catalogue ajoute un titre, une description et une jaquette à chaque résultat, et peut organiser le dossier de sortie pour un serveur multimédia. Les données proviennent de TMDB. Les images officielles incluent l’accès, sans compte ni clé personnelle. **Tester la connexion**, dans **Paramètres → Catalogue et métadonnées**, confirme que tout fonctionne.
 
-**Identification des vidéos après conversion** offre deux options :
+**Identification des vidéos après conversion** offre deux options. Après avoir choisi, cliquez sur **Enregistrer les paramètres** :
 
 - **Automatique · Titre et année exacts.** C’est l’option par défaut. Si la correspondance est sûre, le résultat est organisé et sa fiche enregistrée. Les cas douteux restent à vérifier.
-- **Vérifier dans Vidéos traitées.** Chaque identification est confirmée à la main.
+- **Vérifier dans Vidéos traitées.** Chaque identification est confirmée à la main, sauf pour les titres d’une ISO reconnus avec certitude et les vidéos qui ont déjà un fichier NFO.
 
 Pour identifier une vidéo, ouvrez-la dans **Vidéos traitées**, cherchez le titre et vérifiez l’année. Pour une série, indiquez aussi la saison et l’épisode. Une fois la fiche confirmée :
 
@@ -459,9 +459,9 @@ HWEncoderX utilise l’API de TMDB, mais n’est ni certifié ni parrainé par T
 
 ### Assistance IA
 
-L’IA est facultative et aide à interpréter les noms de fichiers difficiles : elle propose un titre et une année à rechercher dans TMDB, qui fournit la fiche.
+L’IA est facultative et aide à interpréter les noms de fichiers difficiles : elle propose un titre et une année à rechercher dans TMDB, qui fournit la fiche. Elle sert à identifier une ISO, si la recherche normale échoue, et dans les recherches manuelles : dans **Vidéos traitées**, ouvrez la vidéo, dépliez **Identifier ou changer la fiche** et cliquez sur **Assistance IA**. L’identification automatique des autres vidéos ne l’utilise pas.
 
-Dans **Paramètres → Assistance IA**, ouvrez **Configurer le fournisseur d’IA** et indiquez l’URL, la clé et le modèle d’un service HTTPS compatible avec Chat Completions. Cliquez sur **Enregistrer le fournisseur**, puis sur **Tester l’IA**, et activez **Assistance IA**.
+Dans **Paramètres → Assistance IA**, ouvrez **Configurer le fournisseur d’IA** et indiquez l’URL, la clé et le modèle d’un service HTTPS compatible avec Chat Completions. Cliquez sur **Enregistrer le fournisseur**, puis sur **Tester l’IA**. Activez ensuite **Assistance IA** et cliquez sur **Enregistrer les paramètres**, en bas de la page.
 
 Chaque requête envoie le nom du fichier au fournisseur. La vidéo ne quitte pas le serveur.
 
@@ -474,7 +474,7 @@ Les notifications permettent de suivre la file d’attente sans ouvrir l’appli
 3. Cochez les notifications : **Terminées**, **Incidents** et **Identification en attente**.
 4. Activez les notifications, cliquez sur **Enregistrer Telegram**, puis sur **Envoyer un test**.
 
-La notification d’une vidéo terminée indique les formats, le GPU, la taille et l’économie. Un lot de titres d’une même ISO produit un seul résumé. **Incidents** prévient aussi lorsqu’un GPU cesse de répondre et lorsqu’il se rétablit. Les notifications sont envoyées en espagnol. Le message de bienvenue et celui de test utilisent la langue de l’interface.
+La notification d’une vidéo terminée indique les formats, le GPU, la taille et l’économie. Un lot de titres d’une même ISO produit un seul résumé. **Incidents** inclut aussi les vidéos ignorées après leur entrée dans la file d’attente, et prévient lorsqu’un GPU cesse de répondre et lorsqu’il se rétablit. Les notifications sont envoyées en espagnol. Le message de bienvenue et celui de test utilisent la langue de l’interface.
 
 Le message de bienvenue contient le logo de HWEncoderX, qui peut servir de photo du bot dans @BotFather.
 
@@ -544,9 +544,9 @@ Les erreurs se consultent dans **Activité → Incidents**. **Voir les détails*
 | Le mot de passe est correct, mais la page de connexion revient | Avec `HWENCODERX_SECURE_COOKIES=1`, la connexion n’est possible qu’en HTTPS. |
 | Le dossier d’entrée n’est pas disponible, ou apparaît vide | Vérifiez le montage du NAS et les [droits d’accès](#droits-daccès-aux-dossiers). Cliquez ensuite sur **Actualiser**. |
 | Fichier récent : attendez au moins 30 secondes après la dernière écriture | Le fichier est en cours de copie. Attendez la fin de l’opération. |
-| Analyse impossible | Vérifiez que le fichier peut être lu par un lecteur vidéo et que l’application y a accès. L’ajouter à la main depuis **Fichiers** relance l’analyse. |
+| Analyse impossible | Vérifiez que le fichier peut être lu par un lecteur vidéo et que l’application y a accès. L’analyse est relancée lorsque le fichier change ou une heure après l’échec. Cliquez alors sur **Actualiser** dans **Fichiers**. |
 
-### File d’attente à l’arrêt
+### La file d’attente patiente
 
 | Message | Solution |
 | --- | --- |
@@ -571,7 +571,7 @@ Les erreurs se consultent dans **Activité → Incidents**. **Voir les détails*
 | L’original a changé depuis son ajout à la file d’attente | Ajoutez de nouveau le fichier lorsqu’il ne change plus. |
 | La vidéo de sortie est incomplète | Vérifiez que l’original se lit jusqu’à la fin et réessayez. |
 | La sortie existe déjà. Elle ne sera pas remplacée | Un autre fichier porte ce nom dans la sortie. Déplacez-le ou renommez-le. |
-| La tâche nécessite plus d’espace que n’en a le dossier de sortie | Utilisez un disque plus grand pour `/output`. |
+| La tâche a besoin de … libres et le dossier de sortie dispose de … au total | Utilisez un disque plus grand pour `/output`. |
 | Conserver le HDR nécessite HEVC/H.265, 10 bits ou MKV | Ajustez le format de sortie selon [HDR et Dolby Vision](#hdr-et-dolby-vision). |
 | L’image est chiffrée | Utilisez une ISO non chiffrée. |
 | Un titre sélectionné utilise un codec désactivé pour les ISO | Cochez ce codec d’entrée dans la règle qui accepte les ISO. |

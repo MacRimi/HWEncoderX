@@ -30,7 +30,7 @@ Obrazovka s uhlopriečkou 65 palcov je vysoká asi 81 cm. Pri 3 m zodpovedá vzd
 
 **VMAF** (*Video Multi-Method Assessment Fusion*) je metrika vizuálnej kvality, ktorú Netflix vyvinul s výskumníkmi z univerzít a zverejnil ako [projekt s otvoreným zdrojovým kódom na GitHube](https://github.com/Netflix/vmaf). Jej modely spájajú merania obrazu a odhadujú, ako by kvalitu videa hodnotili diváci. Trénujú sa na hodnoteniach získaných v kontrolovaných podmienkach. Skóre môže znížiť textúra, ktorá stratí detaily, alebo obloha, na ktorej sa objavia farebné pásy.
 
-HWEncoderX vyberá model VMAF podľa cieľovej obrazovky a dynamického rozsahu videa (SDR alebo HDR). Od 48 snímok za sekundu používa variant pre vysokú snímkovú frekvenciu.
+HWEncoderX vyberá model VMAF podľa cieľovej obrazovky a dynamického rozsahu výsledku (SDR alebo HDR). Ak pravidlo konvertuje HDR na SDR, použijú sa model a limity pre SDR. Od 48 snímok za sekundu používa variant pre vysokú snímkovú frekvenciu.
 
 Z 90-minútového filmu HWEncoderX odoberie šesť vzoriek z rôznych častí videa. Zarovná snímky a porovná originál so sebou samým a s každou komprimovanou verziou. Pre televízor 4K sa oba obrazy počas analýzy zobrazujú v rozlíšení 3840 × 2160. Pri HDR10+ a Dolby Vision 8.1 meria kompatibilnú vrstvu HDR a metadáta kontroluje osobitne.
 
@@ -65,8 +65,8 @@ Ak video sledujete na televízore 4K z bežnej vzdialenosti, perceptuálny reži
 ## Nastavenie pravidla
 
 1. V časti **Profil konverzie** otvorte pravidlo s operáciou **Konvertovať video** alebo **Znova komprimovať video**.
-2. Zapnite **Perceptuálny režim** a vyberte položku **Cieľová obrazovka**: **Full HD · 1080p**, **4K · Bežná vzdialenosť**, **4K · Sledovanie zblízka** alebo **Vlastná**, pri ktorej sa zadáva uhlopriečka v palcoch a vzdialenosť.
-3. V položke **Výstupné rozlíšenie** ponechajte **Originál**. Film v 1080p určený pre televízor 4K zostane v 1080p a analýza simuluje jeho prehrávanie v 4K. Pri konverzii na SDR môže analýza s voľbou **Automatické · Podľa sledovania** vybrať aj nižšie rozlíšenie.
+2. Zapnite **Perceptuálny režim** a vyberte položku **Cieľová obrazovka**: **Full HD · 1080p**, **4K · Bežná vzdialenosť**, **4K · Sledovanie zblízka** alebo **Vlastná**, pri ktorej sa zadáva rozlíšenie obrazovky, uhlopriečka v palcoch a vzdialenosť.
+3. Pri operácii **Konvertovať video** ponechajte v položke **Výstupné rozlíšenie** hodnotu **Originál**. **Znova komprimovať video** túto položku nezobrazuje a rozlíšenie vždy zachová. Film v 1080p určený pre televízor 4K zostane v 1080p a analýza simuluje jeho prehrávanie v 4K. Pri konverzii na SDR môže analýza s voľbou **Automatické · Podľa sledovania** vybrať aj nižšie rozlíšenie.
 4. Uložte pravidlo a cez **Súbory → Vyskúšať nastavenia** preskúmajte jednu scénu, kým spracujete celé video.
 
 Analýza trvá najviac 90 sekúnd na video a potrebuje [dočasné miesto na disku kontajnera](guia-hwencoderx.md#voľné-miesto).
@@ -79,7 +79,7 @@ Analýza trvá najviac 90 sekúnd na video a potrebuje [dočasné miesto na disk
 | **Znova komprimovať video** v H.265 so zvukovým filtrom, ktorý odstraňuje stopy | Video sa skopíruje bez zmeny so zvolenými stopami. Výsledok sa uloží, iba ak zaberá menej miesta. |
 | Titul z ISO | Uloží sa najlepšia nameraná možnosť s upozornením. |
 
-Pri ISO má prednosť najmenší výsledok, ktorý spĺňa limity a šetrí miesto. Ak ich spĺňajú iba väčšie súbory, vyberie sa najmenší z nich. Ak limity nespĺňa žiadna možnosť, vyberie sa tá s najlepšou kvalitou spomedzi možností, ktoré šetria miesto, alebo, ak sú všetky väčšie, tá s najlepšou nameranou kvalitou. Ak sa analýza nedokončí včas, použije sa **Uprednostniť kvalitu**.
+Pri ISO má prednosť najmenší výsledok, ktorý spĺňa limity a šetrí miesto. Ak ich spĺňajú iba väčšie súbory, vyberie sa najmenší z nich. Ak limity nespĺňa žiadna možnosť, vyberie sa tá s najlepšou kvalitou spomedzi možností, ktoré šetria miesto, alebo, ak sú všetky väčšie, tá s najlepšou nameranou kvalitou. Ak čas na analýzu vyprší, vyberá sa z už nameraných možností. Ak nie je k dispozícii žiadne použiteľné meranie, použije sa **Uprednostniť kvalitu**.
 
 ## Zdroje a merania
 

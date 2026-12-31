@@ -30,7 +30,7 @@ En skärm på 65 tum är cirka 81 cm hög. På 3 m motsvarar avståndet 3,71 sk�
 
 **VMAF** (*Video Multi-Method Assessment Fusion*) är ett mått på visuell kvalitet som Netflix utvecklade tillsammans med universitetsforskare och publicerade som ett [projekt med öppen källkod på GitHub](https://github.com/Netflix/vmaf). Modellerna kombinerar mätningar av bilden för att uppskatta hur tittare skulle bedöma videokvaliteten. De tränas på omdömen som samlats in under kontrollerade förhållanden. En yta som förlorar detaljer eller en himmel där färgband uppstår kan ge lägre poäng.
 
-HWEncoderX väljer VMAF-modell efter målskärmen och videons dynamiska omfång (SDR eller HDR). Från 48 bildrutor per sekund används varianten för hög bildfrekvens.
+HWEncoderX väljer VMAF-modell efter målskärmen och resultatets dynamiska omfång (SDR eller HDR). Om en regel konverterar HDR till SDR gäller modellen och gränserna för SDR. Från 48 bildrutor per sekund används varianten för hög bildfrekvens.
 
 I en film på 90 minuter tar HWEncoderX sex testklipp från olika delar av videon. Bildrutorna synkroniseras och originalet jämförs med sig självt och med varje komprimerad version. För en 4K-TV visas båda bilderna i 3840 × 2160 under analysen. För HDR10+ och Dolby Vision 8.1 mäts det kompatibla HDR-lagret, och metadata kontrolleras separat.
 
@@ -69,8 +69,8 @@ Om du ser videon på en 4K-TV på normalt avstånd söker det perceptuella läge
 ## Så konfigurerar du en regel
 
 1. Öppna en regel med **Konvertera video** eller **Komprimera om video** i **Konverteringsprofil**.
-2. Aktivera **Perceptuellt läge** och välj **Målskärm**: **Full HD · 1080p**, **4K · Normalt avstånd**, **4K · Nära skärmen** eller **Anpassad**, där du anger antal tum och avstånd.
-3. Låt **Utdataupplösning** stå på **Original**. En film i 1080p för en 4K-TV förblir i 1080p, och analysen simulerar uppspelning i 4K. Vid konvertering till SDR kan analysen med **Automatisk · Efter visningsförhållanden** även välja en lägre upplösning.
+2. Aktivera **Perceptuellt läge** och välj **Målskärm**: **Full HD · 1080p**, **4K · Normalt avstånd**, **4K · Nära skärmen** eller **Anpassad**, där du anger skärmens upplösning, antal tum och avstånd.
+3. Låt **Utdataupplösning** stå på **Original** i **Konvertera video**. **Komprimera om video** visar inte det fältet och behåller alltid upplösningen. En film i 1080p för en 4K-TV förblir i 1080p, och analysen simulerar uppspelning i 4K. Vid konvertering till SDR kan analysen med **Automatisk · Efter visningsförhållanden** även välja en lägre upplösning.
 4. Spara regeln och använd **Filer → Testa inställningar** för att undersöka en scen innan hela videon bearbetas.
 
 Analysen tar upp till 90 sekunder per video och behöver [tillfälligt utrymme på containerns disk](guia-hwencoderx.md#ledigt-utrymme).
@@ -83,7 +83,7 @@ Analysen tar upp till 90 sekunder per video och behöver [tillfälligt utrymme p
 | **Komprimera om video** i H.265 med ett ljudfilter som tar bort spår | Videon kopieras oförändrad med de valda spåren. Resultatet sparas bara om det tar mindre plats. |
 | Titel i en ISO | Det bästa uppmätta alternativet sparas, med en varning. |
 
-För en ISO föredras det minsta resultat som klarar gränserna och sparar utrymme. Om de bara klaras med en större fil väljs den minsta av dem. Om inget alternativ klarar dem väljs det med bäst kvalitet bland dem som sparar utrymme eller, om alla blir större, det med bäst uppmätt kvalitet. När analysen inte hinner bli klar i tid används **Prioritera kvalitet**.
+För en ISO föredras det minsta resultat som klarar gränserna och sparar utrymme. Om de bara klaras med en större fil väljs den minsta av dem. Om inget alternativ klarar dem väljs det med bäst kvalitet bland dem som sparar utrymme eller, om alla blir större, det med bäst uppmätt kvalitet. Om tiden för analysen tar slut görs valet bland de alternativ som redan har mätts. När det inte finns någon användbar mätning används **Prioritera kvalitet**.
 
 ## Källor och mätningar
 

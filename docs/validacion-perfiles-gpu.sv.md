@@ -28,7 +28,7 @@ Testmiljön omfattade tre GPU:er i två datorer. I huvuddatorn testades NVIDIA Q
 
 ### Kvalitetsbedömning
 
-Varje test jämför synkroniserade bildrutor. Förlusten per bildruta är skillnaden mellan referensen och resultatet, dock lägst noll. Tabellerna visar de högsta värdena för medelvärde och P95 per scen. För 4K användes modellen 3H. HDR-verifieringen omfattar bassignalen och en oberoende kontroll av metadata.
+Varje test jämför synkroniserade bildrutor. Förlusten per bildruta är skillnaden mellan referensen och resultatet, dock lägst noll. Tabellerna visar de högsta värdena för medelvärde och P95 per scen. För 4K användes modellen 3H, utom i kolumnerna för 4K nära skärmen, som använder modellen 1,5H. Tabellen för testvideo 4 gäller en Full HD-skärm (3H). HDR-verifieringen omfattar bassignalen och en oberoende kontroll av metadata.
 
 ## Resultat för hela filmer
 
@@ -160,6 +160,8 @@ Klippresultaten gäller videon. CQ, ICQ och QP är skalor som hör till respekti
 
 ### Använda parametrar för de testade källorna med hög bithastighet
 
+SDR-värdena gäller fortfarande. Revision 27 ändrade värdena för HDR10 och Dolby Vision: de aktuella finns i [Valda värden och jämförelse med den tidigare profilen](#valda-värden-och-jämförelse-med-den-tidigare-profilen).
+
 | GPU / signal | Kvalitet | Standard | Komprimering |
 | --- | ---: | ---: | ---: |
 | NVIDIA SDR | CQ 20 | CQ 23 | CQ 26 |
@@ -171,6 +173,8 @@ Klippresultaten gäller videon. CQ, ICQ och QP är skalor som hör till respekti
 | AMD SDR | QP 15 | QP 18 | QP 22 |
 | AMD HDR10 | QP 14 | QP 16 | QP 18 |
 | AMD Dolby Vision | VBR 96 % | VBR 88 % | VBR 74 % |
+
+Intel-värdena gäller Quick Sync. När Dolby Vision behålls på Alder Lake-P med den automatiska motorn föredrar programmet VAAPI om den vägen klarar GPU-testet. I så fall komprimerar de automatiska lägena om källor med hög bithastighet från och med QP 16, 18 och 20.
 
 <span id="hd-avc-till-hevc-konvertering-testvideo-4"></span>
 

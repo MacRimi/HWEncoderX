@@ -28,7 +28,7 @@ Testovacia zostava obsahovala tri GPU v dvoch počítačoch. V hlavnom počíta�
 
 ### Hodnotenie kvality
 
-Každý test porovnáva zarovnané snímky. Strata snímky je rozdiel medzi referenciou a výsledkom, najmenej však nula. Tabuľky uvádzajú maximálne hodnoty priemeru a P95 v jednotlivých scénach. Pre 4K sa použil model 3H. Overenie HDR zahŕňa základný signál a nezávislú kontrolu metadát.
+Každý test porovnáva zarovnané snímky. Strata snímky je rozdiel medzi referenciou a výsledkom, najmenej však nula. Tabuľky uvádzajú maximálne hodnoty priemeru a P95 v jednotlivých scénach. Pre 4K sa použil model 3H okrem stĺpcov 4K zblízka, ktoré používajú model 1,5H. Tabuľka testovacieho videa 4 zodpovedá obrazovke Full HD (3H). Overenie HDR zahŕňa základný signál a nezávislú kontrolu metadát.
 
 ## Výsledky celých filmov
 
@@ -160,6 +160,8 @@ Výsledky úsekov sa týkajú videa. CQ, ICQ a QP sú stupnice jednotlivých eng
 
 ### Použité parametre pre testované zdroje s vysokým dátovým tokom
 
+Hodnoty SDR stále platia. Revízia 27 zmenila hodnoty pre HDR10 a Dolby Vision: aktuálne sú uvedené v časti [Vybrané hodnoty a porovnanie s predchádzajúcim profilom](#vybrané-hodnoty-a-porovnanie-s-predchádzajúcim-profilom).
+
 | GPU / signál | Kvalita | Štandard | Kompresia |
 | --- | ---: | ---: | ---: |
 | NVIDIA SDR | CQ 20 | CQ 23 | CQ 26 |
@@ -171,6 +173,8 @@ Výsledky úsekov sa týkajú videa. CQ, ICQ a QP sú stupnice jednotlivých eng
 | AMD SDR | QP 15 | QP 18 | QP 22 |
 | AMD HDR10 | QP 14 | QP 16 | QP 18 |
 | AMD Dolby Vision | VBR 96 % | VBR 88 % | VBR 74 % |
+
+Hodnoty Intel platia pre Quick Sync. Pri zachovaní Dolby Vision na Alder Lake-P s automatickým výberom enginu aplikácia uprednostní VAAPI, ak táto cesta prejde testom GPU. V takom prípade automatické režimy znova komprimujú zdroje s vysokým dátovým tokom od hodnôt QP 16, 18 a 20.
 
 <span id="hd-avc-na-hevc-konverziu-testovacie-video-4"></span>
 

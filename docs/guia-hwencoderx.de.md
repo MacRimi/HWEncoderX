@@ -23,7 +23,7 @@ Eingabe und Ausgabe müssen voneinander unabhängige Ordner sein: Keiner darf im
 
 Die Oberfläche funktioniert auch ohne GPU. Dateien lassen sich ansehen, Einstellungen ändern und Aufträge mit **Video beibehalten** ausführen. Zum Konvertieren und Neukomprimieren ist eine GPU erforderlich, die Intel Quick Sync, NVIDIA NVENC oder VAAPI unterstützt.
 
-### ProxMenux · OCI manager Apps
+### ProxMenux OCI manager Apps
 
 HWEncoderX ist eine Anwendung des Katalogs. Der Assistent schlägt alle Werte vor und fragt nur nach Ordnern, Netzwerk und GPU.
 
@@ -149,9 +149,9 @@ Unter **Einstellungen → Administratoren**:
 
 - **Passwort ändern** legt ein neues Passwort mit mindestens 8 Zeichen fest und beendet die Sitzungen dieses Kontos.
 - **Administrator hinzufügen** legt ein weiteres Konto mit denselben Rechten an.
-- **Administrator löschen** entfernt ein Konto und beendet seine Sitzungen.
+- **Löschen** entfernt ein Konto und beendet seine Sitzungen. Beim eigenen, gerade angemeldeten Konto erscheint die Schaltfläche nicht.
 
-Das Anfangspasswort gilt nur, solange `/config/admins.json` nicht existiert. Die Sitzung endet nach 30 Minuten ohne Aktivität, spätestens aber nach 12 Stunden.
+Das Anfangspasswort gilt nur, solange `/config/admins.json` nicht existiert. Die Sitzung endet 30 Minuten nach dem Schließen oder Ausblenden der Seite, spätestens aber nach 12 Stunden.
 
 ### Zugriff über HTTPS
 
@@ -160,7 +160,7 @@ Für den Zugriff von außerhalb des lokalen Netzwerks die Anwendung über einen 
 - **ProxMenux.** **Verwalten installierter OCI-Anwendungen** öffnen, HWEncoderX wählen und dann **Ändern: Ressourcen, Netzwerk, Pfade und GPU bearbeiten** und **Variablen**.
 - **Docker Compose.** Die Variable in `.env` eintragen und `docker compose up -d --no-build` erneut ausführen.
 
-`FORWARDED_ALLOW_IPS` gibt die Adresse des Proxys an. So erkennt die Anwendung beim Begrenzen der Anmeldeversuche die tatsächliche Adresse jedes Besuchers.
+`FORWARDED_ALLOW_IPS` gibt die Adresse des Proxys an. Bei Docker ist die Adresse anzugeben, die der Container sieht: das Gateway seines Docker-Netzwerks, wenn der Proxy auf dem Server läuft, oder die IP-Adresse des Proxy-Containers. So erkennt die Anwendung beim Begrenzen der Anmeldeversuche die tatsächliche Adresse jedes Besuchers.
 
 <span id="erster-auftrag"></span>
 
@@ -189,7 +189,7 @@ Jede Datei durchläuft die aktiven Regeln von oben nach unten und verwendet die 
 
 Eine Regel besteht aus zwei Teilen:
 
-1. **Zu verarbeitende Dateien.** Eingabecontainer und Eingabecodecs, Dynamikumfang, Größe und Bitrate. **Videos überspringen, die dem Profil bereits entsprechen** verhindert, dass Videos im gewählten Format noch einmal kodiert werden.
+1. **Zu verarbeitende Dateien.** Eingabecontainer und Eingabecodecs, Dynamikumfang, Größe und Bitrate. **Videos überspringen, die dem Profil bereits entsprechen** verhindert, dass Videos im gewählten Format noch einmal kodiert werden. Mit dem perzeptuellen Modus oder einem Kompressionsziel hat die Option keine Wirkung: In diesen Fällen unter **Videocodecs der Eingabe** die Codecs abwählen, die nicht verarbeitet werden sollen.
 2. **Verarbeitung.** Vorgang, Ausgabeformat, Qualität, Spuren und [GPUs](#mehrere-gpus-gleichzeitig).
 
 | Vorgang | Ergebnis | Beispiel |
@@ -198,7 +198,7 @@ Eine Regel besteht aus zwei Teilen:
 | **Video neu komprimieren** | Kodiert erneut mit dem Codec und den Eigenschaften des Originals | HEVC 4K in HEVC 4K |
 | **Video beibehalten** | Kopiert das Video ohne erneute Kodierung und wendet die Auswahl von Spuren und Container an | Audiospuren aus einer MKV entfernen |
 
-Änderungen gelten für künftige Aufträge und Wiederholungen. Ein Video, das bereits in der Warteschlange steht, behält die Regel und die GPUs, die beim Hinzufügen galten. Um die neuen zu übernehmen, zuerst **Wartende abbrechen** und danach **In die Warteschlange zurücksetzen** unter **Probleme** wählen.
+Änderungen gelten für künftige Aufträge und Wiederholungen. Ein Video, das bereits in der Warteschlange steht, behält die Regel und die GPUs, die beim Hinzufügen galten. Bei den Titeln einer ISO werden die Regel und die GPUs beim Extrahieren gewählt. Um die neuen zu übernehmen, zuerst **Wartende abbrechen** und danach **In die Warteschlange zurücksetzen** unter **Probleme** wählen.
 
 ### Beispielregeln
 
@@ -231,14 +231,14 @@ Ein übersprungenes Video ist kein Fehler: Die Anwendung hat festgestellt, dass 
 | Grund | Was zu prüfen ist |
 | --- | --- |
 | Container, Eingabecodec oder Dynamikumfang deaktiviert | **Zu verarbeitende Dateien** in der Regel oder im Profil |
-| Größe oder Bitrate der Eingabe außerhalb der Bedingung | Die Grenzen unter **Größe und Bitrate der Eingabe** |
+| Eingabegröße oder Videobitrate der Eingabe erfüllt die Bedingung nicht | Die Grenzen unter **Größe und Bitrate der Eingabe** |
 | Keine Regel trifft auf die Datei zu | **Wenn keine Regel zutrifft** |
-| Entspricht dem Ausgabeprofil bereits | **Videos überspringen, die dem Profil bereits entsprechen** |
+| Entspricht bereits dem Ausgabeprofil | **Videos überspringen, die dem Profil bereits entsprechen** |
 | Die Datei enthält bereits nur die gewählten Spuren | Es gibt keine Spuren zu entfernen |
 | Die Ausgabe ist größer oder überschreitet die Videobitrate des Originals | Die gewählte Qualität ist für diese Datei zu hoch. **Kompression bevorzugen** oder den perzeptuellen Modus testen. |
-| Keine Einstellung erreicht das Qualitätsziel und verringert die Größe | Das Original ist für diesen Bildschirm und Abstand bereits stark komprimiert |
+| Keine Einstellung erfüllt das Qualitätsziel und verkleinert die Datei | Das Original ist für diesen Bildschirm und Abstand bereits stark komprimiert |
 
-Um eine Datei zu verarbeiten, die von den Regeln ausgeschlossen wird, die Regel oder das Profil ändern, unter **Dateien** auf **Aktualisieren** klicken und danach **Verarbeiten** wählen. War das Video bereits in der Warteschlange, heißt die Schaltfläche **Erneut versuchen**.
+Um eine Datei zu verarbeiten, die von den Regeln ausgeschlossen wird, die Regel oder das Profil ändern, unter **Dateien** auf **Aktualisieren** klicken und danach **Verarbeiten** wählen. Wurde das Video erst nach der Aufnahme in die Warteschlange übersprungen, heißt die Schaltfläche **Erneut versuchen**.
 
 <span id="gpu-beschleunigung-und-hdr"></span>
 
@@ -404,7 +404,7 @@ Beim Ergebnis wird angegeben, ob das Ziel erreicht wurde.
 | --- | --- | --- |
 | HDR10 und HLG | Mit HEVC in 10 Bit und ursprünglicher Auflösung | In SDR konvertieren |
 | HDR10+ und Dolby Vision 8.1 | Mit HEVC in 10 Bit, MKV und ursprünglicher Auflösung | In SDR konvertieren oder nur HDR10 beibehalten |
-| Dolby Vision 5 | Nicht verfügbar | In SDR konvertieren oder **Video beibehalten** |
+| Dolby Vision 5 und Profile 8 außer 8.1, etwa 8.4 | Nicht verfügbar | In SDR konvertieren oder **Video beibehalten** |
 | Dolby Vision 7 und andere Profile | Nicht verfügbar | **Video beibehalten** |
 
 Jede GPU wird einzeln getestet, und die Optionen richten sich nach den bestandenen Tests. Einzelheiten zeigt **GPU-Beschleunigung → Kompatibilität und Diagnose**.
@@ -445,10 +445,10 @@ Ohne sichere Übereinstimmung bleibt der Titel unter **Verarbeitet** offen. Dann
 
 Der Katalog ergänzt jedes Ergebnis um Titel, Beschreibung und Cover und kann den Ausgabeordner für einen Medienserver ordnen. Die Daten stammen von TMDB. In den offiziellen Images ist der Zugang enthalten, ein eigenes Konto oder ein eigener Schlüssel ist nicht nötig. **Verbindung prüfen** unter **Einstellungen → Katalog und Metadaten** bestätigt, dass er funktioniert.
 
-**Identifizierung von Videos nach der Konvertierung** bietet zwei Optionen:
+**Identifizierung von Videos nach der Konvertierung** bietet zwei Optionen. Nach der Auswahl **Einstellungen speichern** wählen:
 
 - **Automatisch · Titel und Jahr exakt.** Dies ist die Standardeinstellung. Bei einer sicheren Übereinstimmung wird das Ergebnis einsortiert und mit seinen Titeldaten gespeichert. Zweifelsfälle bleiben zur Überprüfung offen.
-- **Unter „Verarbeitet“ überprüfen.** Jede Zuordnung wird von Hand bestätigt.
+- **Unter „Verarbeitet“ überprüfen.** Jede Zuordnung wird von Hand bestätigt, ausgenommen sicher erkannte Titel einer ISO und Videos, die bereits eine NFO-Datei haben.
 
 Um ein Video zu identifizieren, es unter **Verarbeitet** öffnen, den Titel suchen und das Jahr prüfen. Bei einer Serie auch Staffel und Episode angeben. Sind die Titeldaten bestätigt:
 
@@ -461,9 +461,9 @@ HWEncoderX verwendet die TMDB-API, wird aber von TMDB weder zertifiziert noch ge
 
 ### KI-Unterstützung
 
-Die KI ist optional und hilft bei schwierigen Dateinamen: Sie schlägt Titel und Jahr für die Suche in TMDB vor, das die Titeldaten liefert.
+Die KI ist optional und hilft bei schwierigen Dateinamen: Sie schlägt Titel und Jahr für die Suche in TMDB vor, das die Titeldaten liefert. Verwendet wird sie beim Identifizieren einer ISO, wenn die normale Suche fehlschlägt, und bei der manuellen Suche: unter **Verarbeitet** das Video öffnen, **Titeldaten zuordnen oder ändern** aufklappen und **KI-Unterstützung** wählen. Die automatische Identifizierung der übrigen Videos nutzt sie nicht.
 
-Unter **Einstellungen → KI-Unterstützung** den Bereich **KI-Anbieter einrichten** öffnen und URL, Schlüssel und Modell eines HTTPS-Dienstes angeben, der mit Chat Completions kompatibel ist. **Anbieter speichern** und **KI prüfen** wählen und **KI-Unterstützung** aktivieren.
+Unter **Einstellungen → KI-Unterstützung** den Bereich **KI-Anbieter einrichten** öffnen und URL, Schlüssel und Modell eines HTTPS-Dienstes angeben, der mit Chat Completions kompatibel ist. **Anbieter speichern** und **KI prüfen** wählen. Danach **KI-Unterstützung** aktivieren und am Ende der Seite **Einstellungen speichern** wählen.
 
 Bei jeder Anfrage wird der Dateiname an den Anbieter gesendet. Das Video verlässt den Server nicht.
 
@@ -476,7 +476,7 @@ Mit den Benachrichtigungen lässt sich die Warteschlange verfolgen, ohne die Anw
 3. Die Benachrichtigungen auswählen: **Abgeschlossen**, **Probleme** und **Identifizierung ausstehend**.
 4. Die Benachrichtigungen aktivieren, **Telegram speichern** und danach **Test senden** wählen.
 
-Die Benachrichtigung über ein abgeschlossenes Video enthält Formate, GPU, Größe und Einsparung. Mehrere Titel einer ISO ergeben eine gemeinsame Zusammenfassung. **Probleme** meldet auch, wenn eine GPU nicht mehr antwortet und wenn sie wieder verfügbar ist. Die Benachrichtigungen werden auf Spanisch gesendet. Für die Begrüßungsnachricht und die Testnachricht gilt die Sprache der Oberfläche.
+Die Benachrichtigung über ein abgeschlossenes Video enthält Formate, GPU, Größe und Einsparung. Mehrere Titel einer ISO ergeben eine gemeinsame Zusammenfassung. **Probleme** umfasst auch Videos, die erst nach der Aufnahme in die Warteschlange übersprungen werden, und meldet, wenn eine GPU nicht mehr antwortet und wenn sie wieder verfügbar ist. Die Benachrichtigungen werden auf Spanisch gesendet. Für die Begrüßungsnachricht und die Testnachricht gilt die Sprache der Oberfläche.
 
 Die Begrüßungsnachricht enthält das Logo von HWEncoderX, das sich in @BotFather als Bild des Bots verwenden lässt.
 
@@ -546,7 +546,7 @@ Fehler stehen unter **Aktivität → Probleme**. Bei langen Meldungen zeigt **De
 | Das Passwort stimmt, die Anmeldung erscheint aber erneut | Mit `HWENCODERX_SECURE_COOKIES=1` ist der Zugriff nur über HTTPS möglich. |
 | Der Eingabeordner ist nicht verfügbar oder erscheint leer | Die Einbindung des NAS und die [Berechtigungen](#ordnerberechtigungen) prüfen. Danach **Aktualisieren** wählen. |
 | Neue Datei: nach dem letzten Schreibvorgang mindestens 30 Sekunden warten | Die Datei wird noch kopiert. Warten, bis der Vorgang abgeschlossen ist. |
-| Analyse fehlgeschlagen | Prüfen, ob sich die Datei abspielen lässt und die Anwendung sie lesen kann. Wird sie unter **Dateien** von Hand hinzugefügt, wird sie neu analysiert. |
+| Analyse fehlgeschlagen | Prüfen, ob sich die Datei abspielen lässt und die Anwendung sie lesen kann. Die Analyse wird wiederholt, wenn sich die Datei ändert oder seit dem Fehler eine Stunde vergangen ist. Dann unter **Dateien** auf **Aktualisieren** klicken. |
 
 ### Wartende Warteschlange
 
@@ -573,7 +573,7 @@ Fehler stehen unter **Aktivität → Probleme**. Bei langen Meldungen zeigt **De
 | Das Original hat sich seit dem Hinzufügen zur Warteschlange geändert | Die Datei erneut hinzufügen, sobald sie sich nicht mehr ändert. |
 | Das Ausgabevideo ist unvollständig | Prüfen, ob sich das Original bis zum Ende abspielen lässt, und den Auftrag wiederholen. |
 | Die Ausgabe existiert bereits. Sie wird nicht überschrieben | In der Ausgabe gibt es bereits eine Datei mit diesem Namen. Sie verschieben oder umbenennen. |
-| Der Auftrag benötigt mehr Speicherplatz, als der Ausgabeordner bietet | Eine größere Festplatte für `/output` verwenden. |
+| Der Auftrag benötigt … freien Speicherplatz, der Ausgabeordner hat insgesamt … | Eine größere Festplatte für `/output` verwenden. |
 | Das Beibehalten von HDR erfordert HEVC/H.265, 10 Bit oder MKV | Das Ausgabeformat gemäß [HDR und Dolby Vision](#hdr-und-dolby-vision) anpassen. |
 | Das Abbild ist verschlüsselt | Eine unverschlüsselte ISO verwenden. |
 | Ein ausgewählter Titel verwendet einen Codec, der für ISO deaktiviert ist | Diesen Eingabecodec in der Regel markieren, die ISO zulässt. |

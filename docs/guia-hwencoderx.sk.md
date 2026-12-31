@@ -23,7 +23,7 @@ Vstup a výstup musia byť nezávislé priečinky: žiadny z nich nesmie byť vn
 
 Rozhranie funguje aj bez GPU. Umožňuje prezerať súbory, meniť nastavenia a používať operáciu **Zachovať video**. Na konverziu alebo opätovnú kompresiu je potrebná GPU kompatibilná s Intel Quick Sync, NVIDIA NVENC alebo VAAPI.
 
-### ProxMenux · OCI manager Apps
+### ProxMenux OCI manager Apps
 
 HWEncoderX je jednou z aplikácií katalógu. Sprievodca navrhne všetky hodnoty a pýta sa iba na priečinky, sieť a GPU.
 
@@ -149,9 +149,9 @@ V časti **Nastavenia → Správcovia**:
 
 - **Zmeniť heslo** nastaví nové heslo s dĺžkou aspoň 8 znakov a ukončí relácie daného účtu.
 - **Pridať správcu** vytvorí ďalší účet s rovnakými oprávneniami.
-- **Odstrániť správcu** odstráni účet a ukončí jeho relácie.
+- **Odstrániť** odstráni účet a ukončí jeho relácie. Pri účte, cez ktorý ste prihlásení, sa nezobrazuje.
 
-Počiatočné heslo sa používa, iba kým neexistuje `/config/admins.json`. Relácia sa ukončí po 30 minútach nečinnosti, najneskôr však po 12 hodinách.
+Počiatočné heslo sa používa, iba kým neexistuje `/config/admins.json`. Relácia sa ukončí 30 minút po zatvorení alebo skrytí stránky, najneskôr však po 12 hodinách.
 
 ### Prístup cez HTTPS
 
@@ -160,7 +160,7 @@ Ak sa chcete pripájať mimo lokálnej siete, sprístupnite aplikáciu cez rever
 - **ProxMenux.** Otvorte **Spravovať nainštalované aplikácie OCI**, vyberte HWEncoderX, **Upraviť: upraviť zdroje, sieť, cesty a GPU** a **Premenné**.
 - **Docker Compose.** Pridajte premennú do `.env` a znova spustite `docker compose up -d --no-build`.
 
-`FORWARDED_ALLOW_IPS` určuje adresu proxy servera. Aplikácia tak pri obmedzovaní pokusov o prihlásenie rozozná skutočnú adresu každého návštevníka.
+`FORWARDED_ALLOW_IPS` určuje adresu proxy servera. Pri Dockeri použite adresu, ktorú vidí kontajner: bránu jeho siete Docker, ak proxy beží na serveri, alebo IP adresu kontajnera s proxy. Aplikácia tak pri obmedzovaní pokusov o prihlásenie rozozná skutočnú adresu každého návštevníka.
 
 <span id="prvá-úloha"></span>
 
@@ -189,7 +189,7 @@ Každý súbor prechádza aktívnymi pravidlami zhora nadol a použije prvé, kt
 
 Pravidlo má dve časti:
 
-1. **Ktoré súbory spracovať.** Vstupné kontajnery a kodeky, dynamický rozsah, veľkosť a dátový tok. Voľba **Preskočiť videá, ktoré už zodpovedajú profilu** zabráni opätovnému kódovaniu videí, ktoré už majú zvolený formát.
+1. **Ktoré súbory spracovať.** Vstupné kontajnery a kodeky, dynamický rozsah, veľkosť a dátový tok. Voľba **Preskočiť videá, ktoré už zodpovedajú profilu** zabráni opätovnému kódovaniu videí, ktoré už majú zvolený formát. Neuplatní sa pri perceptuálnom režime ani pri cieli kompresie: v týchto prípadoch zrušte v položke **Vstupné kodeky videa** označenie kodekov, ktoré nechcete spracovať.
 2. **Čo s nimi urobiť.** Operácia, výstupný formát, kvalita, stopy a [GPU](#viac-gpu-naraz).
 
 | Operácia | Výsledok | Príklad |
@@ -198,7 +198,7 @@ Pravidlo má dve časti:
 | **Znova komprimovať video** | Kóduje znova s kodekom a vlastnosťami originálu | HEVC 4K na HEVC 4K |
 | **Zachovať video** | Skopíruje video bez opätovného kódovania a použije výber stôp a kontajnera | Odstránenie zvukových stôp z MKV |
 
-Zmeny platia pre ďalšie úlohy a opakované pokusy. Video, ktoré už je vo fronte, si ponechá pravidlo a GPU platné v čase pridania. Ak naň chcete použiť nové, zvoľte **Zrušiť čakajúce** a potom **Vrátiť do frontu** v časti **Problémy**.
+Zmeny platia pre ďalšie úlohy a opakované pokusy. Video, ktoré už je vo fronte, si ponechá pravidlo a GPU platné v čase pridania. Pri tituloch z ISO sa pravidlo a GPU vyberajú pri ich extrahovaní. Ak chcete na video použiť nové, zvoľte **Zrušiť čakajúce** a potom **Vrátiť do frontu** v časti **Problémy**.
 
 <span id="vzorové-pravidlá"></span>
 
@@ -211,7 +211,7 @@ Zmeny platia pre ďalšie úlohy a opakované pokusy. Video, ktoré už je vo fr
 | UHD | ISO alebo MKV s HEVC | **Znova komprimovať video**, dynamický rozsah zostane zachovaný |
 | Výber jazykov | MKV s ľubovoľným kodekom | **Zachovať video** a filtrovať stopy |
 
-**Výstupné rozlíšenie** je dostupné pri operácii **Konvertovať video**. **Originál** zachová rozmery a limity, napríklad 1080p, zachovajú pomer strán. Znížením rozlíšenia sa video HDR konvertuje na SDR. Pri televíznych záznamoch alebo DVD s vodorovnými čiarami v pohybe zapnite **Odstrániť prekladanie** a vyskúšajte krátky úsek.
+**Výstupné rozlíšenie** je dostupné pri operácii **Konvertovať video**. **Originál** zachová rozmery, zatiaľ čo limity ako 1080p zachovajú pomer strán. Znížením rozlíšenia sa video HDR konvertuje na SDR. Pri televíznych záznamoch alebo DVD s vodorovnými čiarami v pohybe zapnite **Odstrániť prekladanie** a vyskúšajte krátky úsek.
 
 ### Stopy a kontajnery
 
@@ -240,7 +240,7 @@ Preskočené video nie je chyba: aplikácia zistila, že sa nemá spracovať ale
 | Výstup je väčší alebo prekračuje dátový tok videa v origináli | Zvolená kvalita je pre tento súbor privysoká. Vyskúšajte **Uprednostniť kompresiu** alebo perceptuálny režim. |
 | Žiadne nastavenie nespĺňa cieľ kvality a zároveň nezmenšuje veľkosť | Originál je pre danú obrazovku a vzdialenosť už veľmi komprimovaný |
 
-Ak chcete spracovať súbor, ktorý pravidlá vylučujú, zmeňte pravidlo alebo profil, v časti **Súbory** kliknite na **Obnoviť** a potom na **Spracovať**. Ak video už prešlo frontom, tlačidlo má názov **Skúsiť znova**.
+Ak chcete spracovať súbor, ktorý pravidlá vylučujú, zmeňte pravidlo alebo profil, v časti **Súbory** kliknite na **Obnoviť** a potom na **Spracovať**. Ak sa video preskočilo až po zaradení do frontu, tlačidlo má názov **Skúsiť znova**.
 
 <span id="zrýchlenie-gpu-a-hdr"></span>
 
@@ -404,7 +404,7 @@ Pri výsledku sa uvádza, či sa cieľ dosiahol.
 | --- | --- | --- |
 | HDR10 a HLG | S 10-bitovým HEVC a pôvodným rozlíšením | Konverzia na SDR |
 | HDR10+ a Dolby Vision 8.1 | S 10-bitovým HEVC, MKV a pôvodným rozlíšením | Konverzia na SDR alebo ponechanie iba HDR10 |
-| Dolby Vision 5 | Nedostupné | Konverzia na SDR alebo **Zachovať video** |
+| Dolby Vision 5 a profily 8 okrem 8.1, napríklad 8.4 | Nedostupné | Konverzia na SDR alebo **Zachovať video** |
 | Dolby Vision 7 a iné profily | Nedostupné | **Zachovať video** |
 
 Každá GPU sa testuje samostatne a dostupné možnosti závisia od testov, ktorými prešla. Podrobnosti zobrazuje **Akcelerácia GPU → Kompatibilita a diagnostika**.
@@ -443,10 +443,10 @@ Bez spoľahlivej zhody zostane titul čakať v časti **Spracované**. Otvorte j
 
 Katalóg pridáva ku každému výsledku názov, opis a obal a dokáže usporiadať výstupný priečinok pre multimediálny server. Údaje pochádzajú z TMDB. Oficiálne obrazy už obsahujú prístup, takže netreba účet ani vlastný kľúč. **Overiť pripojenie** v časti **Nastavenia → Katalóg a metadáta** potvrdí, že funguje.
 
-**Identifikácia videí po konverzii** ponúka dve možnosti:
+**Identifikácia videí po konverzii** ponúka dve možnosti. Po výbere kliknite na **Uložiť nastavenia**:
 
 - **Automatická · Presný názov a rok.** Je to predvolená možnosť. Pri spoľahlivej zhode výsledok usporiada a uloží jeho údaje o titule. Nejasné prípady čakajú na kontrolu.
-- **Skontrolovať v časti Spracované.** Každá identifikácia sa potvrdzuje ručne.
+- **Skontrolovať v časti Spracované.** Každá identifikácia sa potvrdzuje ručne okrem spoľahlivo rozpoznaných titulov z ISO a videí, ktoré už majú súbor NFO.
 
 Ak chcete identifikovať video, otvorte ho v časti **Spracované**, vyhľadajte názov a skontrolujte rok. Pri seriáli zadajte aj sériu a epizódu. Po potvrdení údajov o titule:
 
@@ -461,9 +461,9 @@ HWEncoderX používa rozhranie API služby TMDB, ale TMDB ho necertifikuje ani n
 
 ### Pomoc AI
 
-AI je voliteľná a pomáha pri zložitých názvoch súborov: navrhne názov a rok na vyhľadanie v TMDB, ktoré poskytne údaje o titule.
+AI je voliteľná a pomáha pri zložitých názvoch súborov: navrhne názov a rok na vyhľadanie v TMDB, ktoré poskytne údaje o titule. Používa sa pri identifikácii ISO, ak bežné vyhľadávanie zlyhá, a pri ručnom vyhľadávaní: v časti **Spracované** otvorte video, rozbaľte **Identifikovať alebo zmeniť údaje o titule** a kliknite na **Pomoc AI**. Automatická identifikácia ostatných videí ju nepoužíva.
 
-V časti **Nastavenia → Pomoc AI** otvorte **Nastaviť poskytovateľa AI** a zadajte URL, kľúč a model služby HTTPS kompatibilnej s Chat Completions. Kliknite na **Uložiť poskytovateľa**, **Overiť AI** a zapnite **Pomoc AI**.
+V časti **Nastavenia → Pomoc AI** otvorte **Nastaviť poskytovateľa AI** a zadajte URL, kľúč a model služby HTTPS kompatibilnej s Chat Completions. Kliknite na **Uložiť poskytovateľa** a **Overiť AI**. Potom zapnite **Pomoc AI** a na konci stránky kliknite na **Uložiť nastavenia**.
 
 Pri každej požiadavke sa poskytovateľovi odošle názov súboru. Video server neopustí.
 
@@ -476,7 +476,7 @@ Oznámenia umožňujú sledovať front bez otvorenia aplikácie.
 3. Označte oznámenia: **Dokončené**, **Problémy** a **Čaká na identifikáciu**.
 4. Zapnite oznámenia, kliknite na **Uložiť Telegram** a potom na **Odoslať test**.
 
-Oznámenie o dokončenom videu obsahuje formáty, GPU, veľkosť a úsporu. Skupina titulov z jedného ISO vytvorí jediný súhrn. Voľba **Problémy** upozorní aj na to, že GPU prestala odpovedať a že je opäť v poriadku. Oznámenia sa odosielajú v španielčine. Uvítacia a testovacia správa používajú jazyk rozhrania.
+Oznámenie o dokončenom videu obsahuje formáty, GPU, veľkosť a úsporu. Skupina titulov z jedného ISO vytvorí jediný súhrn. Voľba **Problémy** zahŕňa aj videá preskočené až po zaradení do frontu a upozorní na to, že GPU prestala odpovedať a že je opäť v poriadku. Oznámenia sa odosielajú v španielčine. Uvítacia a testovacia správa používajú jazyk rozhrania.
 
 Uvítacia správa obsahuje logo HWEncoderX, ktoré možno v @BotFather použiť ako obrázok bota.
 
@@ -544,7 +544,7 @@ Chyby nájdete v časti **Aktivita → Problémy**. Pri dlhom hlásení zobrazí
 | Heslo je správne, ale prihlásenie sa zobrazí znova | S `HWENCODERX_SECURE_COOKIES=1` sa možno prihlásiť iba cez HTTPS. |
 | Vstupný priečinok nie je dostupný alebo sa zobrazuje prázdny | Skontrolujte pripojenie NAS a [oprávnenia](#oprávnenia-priečinkov). Potom kliknite na **Obnoviť**. |
 | Nový súbor: od posledného zápisu počkajte aspoň 30 sekúnd | Súbor sa kopíruje. Počkajte, kým sa kopírovanie dokončí. |
-| Analýza zlyhala | Skontrolujte, či sa súbor dá prehrať a či ho aplikácia môže čítať. Ak ho pridáte ručne z časti **Súbory**, analyzuje sa znova. |
+| Analýza zlyhala | Skontrolujte, či sa súbor dá prehrať a či ho aplikácia môže čítať. Analýza sa zopakuje, keď sa súbor zmení alebo keď od zlyhania uplynie hodina. Potom v časti **Súbory** kliknite na **Obnoviť**. |
 
 ### Čakajúci front
 
@@ -571,7 +571,7 @@ Chyby nájdete v časti **Aktivita → Problémy**. Pri dlhom hlásení zobrazí
 | Originál sa od pridania do frontu zmenil | Keď sa súbor prestane meniť, pridajte ho znova. |
 | Výstupné video je neúplné | Skontrolujte, či sa originál dá prehrať až do konca, a skúste to znova. |
 | Výstup už existuje. Neprepíše sa | Vo výstupe je iný súbor s týmto názvom. Presuňte ho alebo premenujte. |
-| Úloha potrebuje viac miesta, než má výstupný priečinok | Použite pre `/output` väčší disk. |
+| Úloha potrebuje … voľného miesta a výstupný priečinok má celkovo … | Použite pre `/output` väčší disk. |
 | Zachovanie HDR vyžaduje HEVC/H.265, 10 bitov alebo MKV | Upravte výstupný formát podľa časti [HDR a Dolby Vision](#hdr-a-dolby-vision). |
 | Obraz je zašifrovaný | Použite nezašifrované ISO. |
 | Niektorý z vybraných titulov používa kodek, ktorý je pre ISO vypnutý | Označte tento vstupný kodek v pravidle, ktoré prijíma ISO. |

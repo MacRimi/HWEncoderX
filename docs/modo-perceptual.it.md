@@ -30,7 +30,7 @@ Uno schermo da 65 pollici è alto circa 81 cm. A 3 m, la distanza equivale a 3,7
 
 **VMAF** (*Video Multi-Method Assessment Fusion*) è una metrica di qualità visiva che Netflix ha sviluppato con ricercatori universitari e pubblicato come [progetto open source su GitHub](https://github.com/Netflix/vmaf). I suoi modelli combinano misurazioni dell’immagine per stimare come gli spettatori giudicherebbero la qualità del video. Vengono addestrati con valutazioni raccolte in condizioni controllate. Una trama che perde dettaglio o un cielo in cui compaiono bande di colore possono abbassare il punteggio.
 
-HWEncoderX sceglie il modello VMAF in base allo schermo di destinazione e alla gamma dinamica del video (SDR o HDR). A partire da 48 fotogrammi al secondo usa la variante per le frequenze di fotogrammi elevate.
+HWEncoderX sceglie il modello VMAF in base allo schermo di destinazione e alla gamma dinamica del risultato (SDR o HDR). Se una regola converte l’HDR in SDR, si applicano il modello e i limiti SDR. A partire da 48 fotogrammi al secondo usa la variante per le frequenze di fotogrammi elevate.
 
 Per un film di 90 minuti, HWEncoderX preleva sei campioni distribuiti lungo il video. Allinea i fotogrammi e confronta l’originale con sé stesso e con ogni versione compressa. Per una TV 4K, durante l’analisi presenta entrambe le immagini a 3840 × 2160. In HDR10+ e Dolby Vision 8.1 misura il livello HDR compatibile e verifica i metadati separatamente.
 
@@ -65,8 +65,8 @@ Se il video viene visto su una TV 4K a distanza abituale, la modalità percettiv
 ## Configurare una regola
 
 1. In **Profilo di conversione**, apri una regola con **Converti video** o **Ricomprimi video**.
-2. Attiva **Modalità percettiva** e scegli lo **Schermo di destinazione**: **Full HD · 1080p**, **4K · Distanza abituale**, **4K · Visione ravvicinata** o **Personalizzato**, che richiede i pollici e la distanza.
-3. In **Risoluzione di output**, lascia **Originale**. Un film a 1080p destinato a una TV 4K resta a 1080p e l’analisi ne simula la riproduzione in 4K. Nella conversione in SDR, **Automatica · In base alla visione** permette all’analisi di scegliere anche una risoluzione inferiore.
+2. Attiva **Modalità percettiva** e scegli lo **Schermo di destinazione**: **Full HD · 1080p**, **4K · Distanza abituale**, **4K · Visione ravvicinata** o **Personalizzato**, che richiede la risoluzione dello schermo, i pollici e la distanza.
+3. In **Converti video**, lascia **Risoluzione di output** su **Originale**. **Ricomprimi video** non mostra questo campo e mantiene sempre la risoluzione. Un film a 1080p destinato a una TV 4K resta a 1080p e l’analisi ne simula la riproduzione in 4K. Nella conversione in SDR, **Automatica · In base alla visione** permette all’analisi di scegliere anche una risoluzione inferiore.
 4. Salva la regola e usa **File → Prova impostazioni** per esaminare una scena prima di elaborare il video completo.
 
 L’analisi dura fino a 90 secondi per video e richiede [spazio temporaneo sul disco del container](guia-hwencoderx.md#spazio-libero).
@@ -79,7 +79,7 @@ L’analisi dura fino a 90 secondi per video e richiede [spazio temporaneo sul d
 | **Ricomprimi video** in H.265 con un filtro audio che elimina tracce | Il video viene copiato intatto con le tracce scelte. Il risultato si salva solo se occupa meno spazio. |
 | Titolo di una ISO | Viene salvata la migliore opzione misurata, con un avviso. |
 
-Per una ISO si preferisce il risultato più piccolo che rispetta i limiti e risparmia spazio. Se i limiti vengono rispettati solo da file più grandi, si sceglie il più piccolo tra questi. Se nessuna opzione li rispetta, si sceglie quella di qualità migliore tra quelle che risparmiano spazio o, se tutte aumentano la dimensione, quella con la migliore qualità misurata. Quando l’analisi non termina in tempo, si applica **Privilegia la qualità**.
+Per una ISO si preferisce il risultato più piccolo che rispetta i limiti e risparmia spazio. Se i limiti vengono rispettati solo da file più grandi, si sceglie il più piccolo tra questi. Se nessuna opzione li rispetta, si sceglie quella di qualità migliore tra quelle che risparmiano spazio o, se tutte aumentano la dimensione, quella con la migliore qualità misurata. Se il tempo dell’analisi si esaurisce, si sceglie tra le opzioni già misurate. Quando non c’è nessuna misurazione utilizzabile, si applica **Privilegia la qualità**.
 
 ## Fonti e misurazioni
 

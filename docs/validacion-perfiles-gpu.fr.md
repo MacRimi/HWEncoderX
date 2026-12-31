@@ -30,7 +30,7 @@ Le banc d’essai réunissait trois GPU répartis sur deux machines. La machine 
 
 ### Évaluation de la qualité
 
-Chaque essai compare des images alignées. La perte par image est l’écart entre la référence et le résultat, avec un minimum de zéro. Les tableaux indiquent les maxima de la moyenne et du P95 par scène. En 4K, le modèle utilisé est 3H. La vérification du HDR porte sur le signal de base et comprend un contrôle distinct des métadonnées.
+Chaque essai compare des images alignées. La perte par image est l’écart entre la référence et le résultat, avec un minimum de zéro. Les tableaux indiquent les maxima de la moyenne et du P95 par scène. En 4K, le modèle utilisé est 3H, sauf dans les colonnes 4K rapprochée, qui utilisent le modèle 1,5H. Le tableau de la vidéo de test 4 correspond à un écran Full HD (3H). La vérification du HDR porte sur le signal de base et comprend un contrôle distinct des métadonnées.
 
 ## Résultats sur des films complets
 
@@ -160,6 +160,8 @@ Les résultats des extraits concernent la vidéo. CQ, ICQ et QP sont des échell
 
 ### Réglages appliqués aux sources à haut débit testées
 
+Les valeurs SDR restent en vigueur. La révision 27 a modifié celles de HDR10 et de Dolby Vision : les valeurs actuelles figurent dans [Valeurs retenues et comparaison avec le profil précédent](#valeurs-retenues-et-comparaison-avec-le-profil-précédent).
+
 | GPU / signal | Qualité | Standard | Compression |
 | --- | ---: | ---: | ---: |
 | NVIDIA SDR | CQ 20 | CQ 23 | CQ 26 |
@@ -171,6 +173,8 @@ Les résultats des extraits concernent la vidéo. CQ, ICQ et QP sont des échell
 | AMD SDR | QP 15 | QP 18 | QP 22 |
 | AMD HDR10 | QP 14 | QP 16 | QP 18 |
 | AMD Dolby Vision | VBR 96 % | VBR 88 % | VBR 74 % |
+
+Les valeurs d’Intel correspondent à Quick Sync. Pour conserver Dolby Vision sur Alder Lake-P avec le moteur automatique, l’application préfère VAAPI si cette chaîne réussit le test du GPU. Dans ce cas, les modes automatiques recompriment les sources à haut débit à partir de QP 16, 18 et 20.
 
 <span id="conversion-hd-avc-vers-hevc-vidéo-de-test-4"></span>
 

@@ -32,7 +32,7 @@ Un écran de 65 pouces mesure environ 81 cm de haut. À 3 m, la distance représ
 
 **VMAF** (*Video Multi-Method Assessment Fusion*) est une métrique de qualité visuelle que Netflix a développée avec des chercheurs universitaires et publiée comme [projet open source sur GitHub](https://github.com/Netflix/vmaf). Ses modèles combinent des mesures de l’image pour estimer la note que des spectateurs donneraient à la qualité de la vidéo. Ils sont entraînés avec des évaluations recueillies dans des conditions contrôlées. Une texture qui perd ses détails ou un ciel où apparaissent des bandes de couleur peuvent faire baisser le score.
 
-HWEncoderX choisit le modèle VMAF selon l’écran cible et la plage dynamique de la vidéo (SDR ou HDR). À partir de 48 images par seconde, il utilise la variante conçue pour les cadences élevées.
+HWEncoderX choisit le modèle VMAF selon l’écran cible et la plage dynamique du résultat (SDR ou HDR). Si une règle convertit le HDR en SDR, le modèle et les limites SDR s’appliquent. À partir de 48 images par seconde, il utilise la variante conçue pour les cadences élevées.
 
 Pour un film de 90 minutes, HWEncoderX prélève six échantillons répartis sur toute la vidéo. Il aligne les images et compare l’original à lui-même, puis à chaque version compressée. Pour un téléviseur 4K, les deux images sont présentées en 3840 × 2160 pendant l’analyse. En HDR10+ et en Dolby Vision 8.1, il mesure la couche HDR compatible et vérifie les métadonnées séparément.
 
@@ -69,8 +69,8 @@ Si la vidéo est regardée sur un téléviseur 4K à distance habituelle, le mod
 ## Configurer une règle
 
 1. Dans **Profil de conversion**, ouvrez une règle qui utilise **Convertir la vidéo** ou **Recomprimer la vidéo**.
-2. Activez **Mode perceptuel** et choisissez l’**Écran cible** : **Full HD · 1080p**, **4K · Distance habituelle**, **4K · Visionnage rapproché** ou **Personnalisé**, qui demande la taille en pouces et la distance.
-3. Dans **Résolution de sortie**, laissez **Original**. Un film 1080p destiné à un téléviseur 4K reste en 1080p, et l’analyse simule sa lecture en 4K. Lors d’une conversion en SDR, **Automatique · Selon le visionnage** permet à l’analyse de choisir aussi une résolution inférieure.
+2. Activez **Mode perceptuel** et choisissez l’**Écran cible** : **Full HD · 1080p**, **4K · Distance habituelle**, **4K · Visionnage rapproché** ou **Personnalisé**, qui demande la résolution de l’écran, sa taille en pouces et la distance.
+3. Dans **Convertir la vidéo**, laissez **Résolution de sortie** sur **Original**. **Recomprimer la vidéo** n’affiche pas ce champ et conserve toujours la résolution. Un film 1080p destiné à un téléviseur 4K reste en 1080p, et l’analyse simule sa lecture en 4K. Lors d’une conversion en SDR, **Automatique · Selon le visionnage** permet à l’analyse de choisir aussi une résolution inférieure.
 4. Enregistrez la règle et utilisez **Fichiers → Tester les réglages** pour examiner une scène avant de traiter la vidéo complète.
 
 L’analyse dure jusqu’à 90 secondes par vidéo et nécessite un [espace temporaire sur le disque du conteneur](guia-hwencoderx.md#espace-libre).
@@ -83,7 +83,7 @@ L’analyse dure jusqu’à 90 secondes par vidéo et nécessite un [espace temp
 | **Recomprimer la vidéo** en H.265 avec un filtre audio qui supprime des pistes | La vidéo est copiée intacte avec les pistes choisies. Le résultat n’est enregistré que s’il occupe moins d’espace. |
 | Titre d’une ISO | La meilleure option mesurée est enregistrée, avec un avertissement. |
 
-Pour une ISO, la priorité va au plus petit résultat qui respecte les limites et économise de l’espace. Si seuls des fichiers plus volumineux les respectent, le plus petit d’entre eux est retenu. Si aucune option ne les respecte, HWEncoderX retient celle de meilleure qualité parmi celles qui économisent de l’espace ou, si toutes augmentent la taille, celle dont la qualité mesurée est la meilleure. Lorsque l’analyse ne se termine pas à temps, **Privilégier la qualité** s’applique.
+Pour une ISO, la priorité va au plus petit résultat qui respecte les limites et économise de l’espace. Si seuls des fichiers plus volumineux les respectent, le plus petit d’entre eux est retenu. Si aucune option ne les respecte, HWEncoderX retient celle de meilleure qualité parmi celles qui économisent de l’espace ou, si toutes augmentent la taille, celle dont la qualité mesurée est la meilleure. Si le temps d’analyse est épuisé, le choix se fait parmi les options déjà mesurées. Lorsqu’aucune mesure n’est utilisable, **Privilégier la qualité** s’applique.
 
 ## Sources et mesures
 

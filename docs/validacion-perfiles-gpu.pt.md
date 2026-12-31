@@ -28,7 +28,7 @@ O banco de testes utilizou três GPU em dois equipamentos. No equipamento princi
 
 ### Avaliação da qualidade
 
-Cada teste compara fotogramas alinhados. A perda por fotograma é a diferença entre a referência e o resultado, com um mínimo de zero. As tabelas mostram os máximos da média e do P95 por cena. Em 4K foi usado o modelo 3H. A verificação do HDR inclui o sinal de base e um controlo independente dos metadados.
+Cada teste compara fotogramas alinhados. A perda por fotograma é a diferença entre a referência e o resultado, com um mínimo de zero. As tabelas mostram os máximos da média e do P95 por cena. Em 4K foi usado o modelo 3H, exceto nas colunas de 4K próxima, que usam o de 1,5H. A tabela do vídeo de teste 4 corresponde a um ecrã Full HD (3H). A verificação do HDR inclui o sinal de base e um controlo independente dos metadados.
 
 ## Resultados dos filmes completos
 
@@ -158,6 +158,8 @@ Os resultados dos excertos dizem respeito ao vídeo. CQ, ICQ e QP são escalas p
 
 ### Parâmetros aplicados às fontes de alta taxa de bits testadas
 
+Os valores SDR continuam em vigor. A revisão 27 alterou os de HDR10 e Dolby Vision: os atuais constam de [Valores selecionados e comparação com o perfil anterior](#valores-selecionados-e-comparação-com-o-perfil-anterior).
+
 | GPU / sinal | Qualidade | Padrão | Compressão |
 | --- | ---: | ---: | ---: |
 | NVIDIA SDR | CQ 20 | CQ 23 | CQ 26 |
@@ -169,6 +171,8 @@ Os resultados dos excertos dizem respeito ao vídeo. CQ, ICQ e QP são escalas p
 | AMD SDR | QP 15 | QP 18 | QP 22 |
 | AMD HDR10 | QP 14 | QP 16 | QP 18 |
 | AMD Dolby Vision | VBR 96% | VBR 88% | VBR 74% |
+
+Os valores da Intel correspondem ao Quick Sync. Ao conservar Dolby Vision em Alder Lake-P com o motor automático, a aplicação prefere VAAPI se esse percurso passar no teste da GPU. Nesse caso, os modos automáticos recomprimem as fontes de alta taxa de bits a partir de QP 16, 18 e 20.
 
 <span id="conversão-hd-avc-para-hevc-vídeo-de-teste-4"></span>
 

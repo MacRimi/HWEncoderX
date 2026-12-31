@@ -30,7 +30,7 @@ Una pantalla de 65 pulgadas mide unos 81 cm de alto. A 3 m, la distancia equival
 
 **VMAF** (*Video Multi-Method Assessment Fusion*) es una métrica de calidad visual que Netflix desarrolló con investigadores universitarios y publicó como [proyecto de código abierto en GitHub](https://github.com/Netflix/vmaf). Sus modelos combinan mediciones de imagen para estimar cómo valorarían los espectadores la calidad del vídeo. Se entrenan con valoraciones recogidas en condiciones controladas. Una textura que pierde detalle o un cielo donde aparecen bandas de color pueden reducir la puntuación.
 
-HWEncoderX selecciona el modelo VMAF según la pantalla de destino y el rango dinámico del vídeo (SDR o HDR). A partir de 48 fotogramas por segundo, utiliza la variante para altas tasas de fotogramas.
+HWEncoderX selecciona el modelo VMAF según la pantalla de destino y el rango dinámico del resultado (SDR o HDR). Si una regla convierte HDR a SDR, se aplican el modelo y los límites SDR. A partir de 48 fotogramas por segundo, utiliza la variante para altas tasas de fotogramas.
 
 En una película de 90 minutos, HWEncoderX toma seis muestras repartidas por el vídeo. Alinea los fotogramas y compara el original consigo mismo y con cada versión comprimida. Para una TV 4K, presenta ambas imágenes a 3840 × 2160 durante el análisis. En HDR10+ y Dolby Vision 8.1 mide la capa HDR compatible y comprueba los metadatos aparte.
 
@@ -63,8 +63,8 @@ Si ves el vídeo en una TV 4K a distancia habitual, el modo perceptual buscará 
 ## Cómo configurar una regla
 
 1. En **Perfil de conversión**, abre una regla con **Convertir vídeo** o **Recomprimir vídeo**.
-2. Activa **Modo perceptual** y elige la **Pantalla de destino**: **Full HD · 1080p**, **4K · Distancia habitual**, **4K · Visionado cercano** o **Personalizada**, que pide las pulgadas y la distancia.
-3. En **Resolución de salida**, deja **Original**. Una película 1080p para una TV 4K sigue en 1080p, y el análisis simula su reproducción en 4K. Al convertir a SDR, **Automática · Según visionado** permite que el análisis elija también una resolución menor.
+2. Activa **Modo perceptual** y elige la **Pantalla de destino**: **Full HD · 1080p**, **4K · Distancia habitual**, **4K · Visionado cercano** o **Personalizada**, que pide la resolución de la pantalla, las pulgadas y la distancia.
+3. En **Convertir vídeo**, deja **Resolución de salida** en **Original**. **Recomprimir vídeo** no muestra ese campo y siempre conserva la resolución. Una película 1080p para una TV 4K sigue en 1080p, y el análisis simula su reproducción en 4K. Al convertir a SDR, **Automática · Según visionado** permite que el análisis elija también una resolución menor.
 4. Guarda la regla y usa **Archivos → Probar ajustes** para explorar una escena antes de procesar el vídeo completo.
 
 El análisis dura hasta 90 segundos por vídeo y necesita [espacio temporal en el disco del contenedor](guia-hwencoderx.md#espacio-libre).
@@ -77,7 +77,7 @@ El análisis dura hasta 90 segundos por vídeo y necesita [espacio temporal en e
 | **Recomprimir vídeo** en H.265 con un filtro de audio que elimina pistas | Se copia el vídeo intacto con las pistas elegidas. El resultado se guarda solo si ocupa menos. |
 | Título de una ISO | Se guarda la mejor opción medida, con un aviso. |
 
-En una ISO se prefiere el resultado más pequeño que cumple los límites y ahorra espacio. Si solo se cumplen con un archivo mayor, se elige el más pequeño de ellos. Si ninguna opción los cumple, se elige la de mejor calidad entre las que ahorran espacio o, si todas crecen, la de mejor calidad medida. Cuando el análisis no termina a tiempo, se aplica **Priorizar calidad**.
+En una ISO se prefiere el resultado más pequeño que cumple los límites y ahorra espacio. Si solo se cumplen con un archivo mayor, se elige el más pequeño de ellos. Si ninguna opción los cumple, se elige la de mejor calidad entre las que ahorran espacio o, si todas crecen, la de mejor calidad medida. Si se agota el tiempo del análisis, se elige entre las opciones ya medidas. Cuando no hay ninguna medición utilizable, se aplica **Priorizar calidad**.
 
 ## Fuentes y mediciones
 

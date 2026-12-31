@@ -45,7 +45,9 @@ No personal videos were used or modified. Synthetic fixtures were generated in t
 - [Dolby public test-content repository](https://github.com/DolbyLaboratories/dolby-vision-contents) for additional future profile coverage.
 - [FFmpeg libplacebo filter documentation](https://ffmpeg.org/ffmpeg-filters.html#libplacebo) and [bitstream metadata filters](https://ffmpeg.org/ffmpeg-bitstream-filters.html#hevc_005fmetadata).
 
-## Remaining validation and implementation gaps
+## Remaining gaps in the first 4.0 alpha build
+
+This list describes the first build tested. Later sections record what was added afterwards. For current limits, see [Color support and limits](TECHNICAL.md#color-support-and-limits).
 
 - These short DV clips establish detection and a functioning conversion path. They do **not** establish colorimetric correctness, certification, all DV versions, full-film reliability or subjective quality.
 - Dolby Vision 7/FEL and other profiles remain blocked; enhancement-layer reconstruction is not implemented.
@@ -83,11 +85,11 @@ No personal videos were used or modified. Synthetic fixtures were generated in t
 - Added explicit GPU preference, total parallelism limit, assigned device/backend and timing columns, isolated per-job process handles, safe cancellation/retry, concurrent disk reservations, and single-flight manual GPU checks. Existing SQLite history/settings are migrated in place.
 - Local Python suite: **36 tests** after HDR-routing coverage, plus Node UI checks for hidden missing temperature, correctly labeled CPU-package temperature and a legitimate zero sensor value. These cover physical-card grouping, slot limits, pinning, cancellation isolation, actual i915 memory formats, AMD sysfs and engine counter rate calculations.
 
-### NVIDIA HDR investigation and current policy
+### NVIDIA HDR investigation and policy of that build
 
 The initial NVIDIA ICD could not load Vulkan because the image lacked dynamically loaded EGL/GL userspace. Adding `libegl1` and `libgl1` fixed Vulkan initialization. Explicitly selecting the CUDA context also permits a tiny combined Vulkan/NVENC test. However, the real 1080p Dolby Vision 5 clip still fails `OpenEncodeSessionEx` in this P1000 stack. Reducing encode buffers did not resolve it; no cause is claimed beyond the observed failure. No valid output from that failed path was published.
 
-NVENC HDR is therefore disabled by default rather than advertised as working. When automatic scheduling discovers HDR, it persists the analysis, releases an unsuitable slot and selects an enabled Intel QSV HDR route. A manual incompatible pin produces an explanatory error. Separately validated setups can opt into `NVENC_HDR_EXPERIMENTAL=1`. The original DV 7/FEL, HDR preservation and AMD HDR limitations remain.
+NVENC HDR was therefore disabled by default in that build rather than advertised as working. When automatic scheduling discovered HDR, it persisted the analysis, released an unsuitable slot and selected an enabled Intel QSV HDR route. A manual incompatible pin produced an explanatory error. Separately validated setups could opt into `NVENC_HDR_EXPERIMENTAL=1`. The restriction and the variable were later removed: see [P1000 HDR → SDR clarification and revalidation](#p1000-hdr--sdr-clarification-and-revalidation). The original DV 7/FEL, HDR preservation and AMD HDR limitations remained.
 
 - Final real check after the routing change: a fresh DV5 input in Auto mode completed on Intel QSV. A running Intel job reported **46.4 MiB** resident DRM memory through the new `system0` parser. The incompatible NVIDIA HDR route was not used.
 

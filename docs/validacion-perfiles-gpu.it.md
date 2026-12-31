@@ -28,7 +28,7 @@ Il banco di prova comprendeva tre GPU in due sistemi. Nel sistema principale son
 
 ### Valutazione della qualità
 
-Ogni prova confronta fotogrammi allineati. La perdita per fotogramma è la differenza tra il riferimento e il risultato, con un minimo di zero. Le tabelle riportano i valori massimi della media e del P95 per scena. In 4K è stato usato il modello 3H. La verifica dell’HDR comprende il segnale di base e un controllo separato dei metadati.
+Ogni prova confronta fotogrammi allineati. La perdita per fotogramma è la differenza tra il riferimento e il risultato, con un minimo di zero. Le tabelle riportano i valori massimi della media e del P95 per scena. In 4K è stato usato il modello 3H, tranne nelle colonne 4K ravvicinata, che usano il modello 1,5H. La tabella del video di prova 4 corrisponde a uno schermo Full HD (3H). La verifica dell’HDR comprende il segnale di base e un controllo separato dei metadati.
 
 ## Risultati sui film completi
 
@@ -158,6 +158,8 @@ I risultati degli estratti riguardano il video. CQ, ICQ e QP sono scale specific
 
 ### Impostazioni applicate alle sorgenti ad alto bitrate provate
 
+I valori SDR restano validi. La revisione 27 ha modificato quelli di HDR10 e Dolby Vision: i valori attuali sono riportati in [Valori selezionati e confronto con il profilo precedente](#valori-selezionati-e-confronto-con-il-profilo-precedente).
+
 | GPU / segnale | Qualità | Standard | Compressione |
 | --- | ---: | ---: | ---: |
 | NVIDIA SDR | CQ 20 | CQ 23 | CQ 26 |
@@ -169,6 +171,8 @@ I risultati degli estratti riguardano il video. CQ, ICQ e QP sono scale specific
 | AMD SDR | QP 15 | QP 18 | QP 22 |
 | AMD HDR10 | QP 14 | QP 16 | QP 18 |
 | AMD Dolby Vision | VBR 96% | VBR 88% | VBR 74% |
+
+I valori di Intel si riferiscono a Quick Sync. Per conservare Dolby Vision su Alder Lake-P con il motore automatico, l’applicazione preferisce VAAPI se quel percorso supera la prova della GPU. In questo caso, le modalità automatiche ricomprimono le sorgenti ad alto bitrate a partire da QP 16, 18 e 20.
 
 <span id="conversione-hd-avc-a-hevc-video-di-prova-4"></span>
 

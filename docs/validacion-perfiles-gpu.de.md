@@ -30,7 +30,7 @@ Der Prüfstand umfasste drei GPUs in zwei Rechnern. Im Hauptrechner wurden die N
 
 ### Bewertung der Qualität
 
-Jeder Test vergleicht einander zugeordnete Frames. Der Verlust pro Frame ist die Differenz zwischen Referenz und Ergebnis, mindestens jedoch null. Die Tabellen zeigen die Höchstwerte von Mittelwert und P95 je Szene. Für 4K wurde das Modell 3H verwendet. Die HDR-Prüfung umfasst das Basissignal und eine unabhängige Kontrolle der Metadaten.
+Jeder Test vergleicht einander zugeordnete Frames. Der Verlust pro Frame ist die Differenz zwischen Referenz und Ergebnis, mindestens jedoch null. Die Tabellen zeigen die Höchstwerte von Mittelwert und P95 je Szene. Für 4K wurde das Modell 3H verwendet, außer in den Spalten für 4K mit geringem Abstand, die das Modell für 1,5H nutzen. Die Tabelle zu Testvideo 4 gilt für einen Full-HD-Bildschirm (3H). Die HDR-Prüfung umfasst das Basissignal und eine unabhängige Kontrolle der Metadaten.
 
 <span id="ergebnisse-für-vollständige-filme"></span>
 
@@ -162,6 +162,8 @@ Die Ergebnisse der Ausschnitte beziehen sich auf das Video. CQ, ICQ und QP sind 
 
 ### Verwendete Parameter für die getesteten Quellen mit hoher Bitrate
 
+Die SDR-Werte gelten weiterhin. Revision 27 hat die Werte für HDR10 und Dolby Vision geändert: Die aktuellen stehen unter [Ausgewählte Werte und Vergleich mit dem früheren Profil](#ausgewählte-werte-und-vergleich-mit-dem-früheren-profil).
+
 | GPU / Signal | Qualität | Standard | Kompression |
 | --- | ---: | ---: | ---: |
 | NVIDIA SDR | CQ 20 | CQ 23 | CQ 26 |
@@ -173,6 +175,8 @@ Die Ergebnisse der Ausschnitte beziehen sich auf das Video. CQ, ICQ und QP sind 
 | AMD SDR | QP 15 | QP 18 | QP 22 |
 | AMD HDR10 | QP 14 | QP 16 | QP 18 |
 | AMD Dolby Vision | VBR 96 % | VBR 88 % | VBR 74 % |
+
+Die Intel-Werte beziehen sich auf Quick Sync. Wird Dolby Vision auf Alder Lake-P mit automatisch gewählter Engine beibehalten, bevorzugt die Anwendung VAAPI, wenn dieser Pfad den GPU-Test besteht. In diesem Fall komprimieren die automatischen Modi Quellen mit hoher Bitrate ab QP 16, 18 und 20 neu.
 
 <span id="hd-avc-zu-hevc-konvertierung-testvideo-4"></span>
 

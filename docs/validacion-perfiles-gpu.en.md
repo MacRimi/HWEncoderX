@@ -26,7 +26,7 @@ The test bench used three GPUs in two systems. The NVIDIA Quadro P1000 with NVEN
 
 ### Quality assessment
 
-Each test compares aligned frames. The loss for each frame is the difference between the reference and the result, with a minimum of zero. The tables show the highest mean and P95 per scene. The 3H model was used for 4K. HDR verification covers the base signal and a separate check of the metadata.
+Each test compares aligned frames. The loss for each frame is the difference between the reference and the result, with a minimum of zero. The tables show the highest mean and P95 per scene. The 3H model was used for 4K, except in the close-viewing 4K columns, which use the 1.5H model. The table for test video 4 is for a Full HD screen (3H). HDR verification covers the base signal and a separate check of the metadata.
 
 ## Full-length results
 
@@ -150,6 +150,8 @@ Clip results refer to the video. CQ, ICQ and QP are scales specific to each engi
 
 ### Settings for the high-bitrate sources tested
 
+The SDR values still apply. Revision 27 changed the HDR10 and Dolby Vision ones: the current values are in [Selected settings and comparison with the previous profile](#selected-settings-and-comparison-with-the-previous-profile).
+
 | GPU / signal | Quality | Standard | Compression |
 | --- | ---: | ---: | ---: |
 | NVIDIA SDR | CQ 20 | CQ 23 | CQ 26 |
@@ -161,6 +163,8 @@ Clip results refer to the video. CQ, ICQ and QP are scales specific to each engi
 | AMD SDR | QP 15 | QP 18 | QP 22 |
 | AMD HDR10 | QP 14 | QP 16 | QP 18 |
 | AMD Dolby Vision | VBR 96% | VBR 88% | VBR 74% |
+
+The Intel values are for Quick Sync. When preserving Dolby Vision on Alder Lake-P with the automatic engine, the application prefers VAAPI if that route passes the GPU check. In that case, the automatic modes recompress high-bitrate sources starting from QP 16, 18 and 20.
 
 ## HD AVC to HEVC conversion · Test video 4
 
