@@ -156,7 +156,7 @@ I risparmi dipendono dal materiale, dalla compressione precedente, dalla GPU e d
 
 ### Modalità percettiva
 
-La modalità percettiva di HWEncoderX adatta la compressione di ogni video allo schermo e alla distanza di visione. La GPU prova diverse impostazioni su alcune scene dell’originale. HWEncoderX cerca il file più piccolo entro i limiti di qualità.
+La modalità percettiva di HWEncoderX usa VMAF per adattare la conversione o la ricompressione allo schermo e alla distanza di visione. La GPU codifica alcune scene del video originale con diverse impostazioni. Il motore di codifica confronta i campioni e cerca l’impostazione che consente di risparmiare più spazio entro i limiti di qualità.
 
 **[Calcola la distanza e verifica i limiti di qualità](modo-perceptual.md)**
 

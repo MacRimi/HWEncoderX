@@ -156,7 +156,7 @@ Die Einsparungen hängen vom Material, der vorherigen Kompression, der GPU und d
 
 ### Perzeptueller Modus
 
-Der perzeptuelle Modus von HWEncoderX wählt die Kompression für jedes Video passend zum Bildschirm und zum Sitzabstand. Die GPU testet mehrere Einstellungen an ausgewählten Szenen. HWEncoderX sucht die kleinste Datei innerhalb der Qualitätsgrenzen.
+Der perzeptuelle Modus von HWEncoderX nutzt VMAF, um die Konvertierung oder erneute Komprimierung an deinen Bildschirm und Sitzabstand anzupassen. Die GPU codiert Szenen aus dem Original mit mehreren Einstellungen. Die Codierungsengine vergleicht die Ausschnitte und sucht die Einstellung, die innerhalb der Qualitätsgrenzen am meisten Speicherplatz spart.
 
 **[Sitzabstand berechnen und Qualitätsgrenzen prüfen](modo-perceptual.md)**
 

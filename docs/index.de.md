@@ -4,7 +4,7 @@
 
 <div class="intro-feature" markdown="1">
 
-HWEncoderX analysiert Szenen und sucht die kleinste Datei, die die Qualitätsgrenzen für deinen Bildschirm und Sitzabstand einhält.
+Beim Konvertieren oder erneuten Komprimieren vergleicht HWEncoderX Ausschnitte mit VMAF. Gesucht wird die Einstellung, die innerhalb der Qualitätsgrenzen für deinen Bildschirm und Sitzabstand am meisten Platz spart.
 
 [Perzeptueller Modus](modo-perceptual.md){ .md-button .md-button--primary }
 

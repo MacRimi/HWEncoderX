@@ -4,7 +4,7 @@
 
 <div class="intro-feature" markdown="1">
 
-HWEncoderX analyzuje scény z videa a hľadá najmenší súbor, ktorý spĺňa limity kvality pre vašu obrazovku a vzdialenosť sledovania.
+Pri konverzii alebo opätovnej kompresii HWEncoderX porovná ukážky pomocou VMAF a hľadá nastavenie, ktoré pri dodržaní limitov kvality pre vašu obrazovku a vzdialenosť sledovania ušetrí najviac miesta.
 
 [Perceptuálny režim](modo-perceptual.md){ .md-button .md-button--primary }
 

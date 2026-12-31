@@ -4,7 +4,7 @@
 
 <div class="intro-feature" markdown="1">
 
-HWEncoderX analiza escenas de tu vídeo y elige el ajuste que más espacio ahorra sin superar los límites de calidad de tu pantalla y distancia de visionado.
+Al convertir o recomprimir un vídeo, HWEncoderX usa VMAF para comparar escenas del original con sus versiones comprimidas. Así busca el mayor ahorro que respete los límites de calidad para tu pantalla y tu distancia de visionado.
 
 [Modo perceptual](modo-perceptual.md){ .md-button .md-button--primary }
 

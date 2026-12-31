@@ -156,7 +156,7 @@ Spar beror på materialet, tidigare komprimering, GPU och behållna spår. För 
 
 ### Perceptuellt läge
 
-HWEncoderX anpassar komprimeringen av varje video till skärmen och tittavståndet i det perceptuella läget. GPU:n testar flera inställningar på scener från originalet. HWEncoderX söker efter den minsta filen som klarar kvalitetsgränserna.
+Det perceptuella läget i HWEncoderX använder VMAF för att anpassa konvertering eller omkomprimering till din skärm och ditt tittavstånd. Grafikprocessorn kodar scener ur originalet med flera inställningar. Kodningsmotorn jämför klippen och söker efter den inställning som sparar mest utrymme inom kvalitetsgränserna.
 
 **[Beräkna avståndet och kontrollera kvalitetsgränserna](modo-perceptual.md)**
 

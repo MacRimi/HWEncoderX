@@ -156,7 +156,7 @@ Každá skladba je filtrovaná jeho deklarovaným jazykom. Stopy s neznámym jaz
 
 ### Perceptuálny režim
 
-Perceptuálny režim HWEncoderX prispôsobuje kompresiu každého videa obrazovke a vzdialenosti sledovania. GPU skúša rôzne nastavenia na scénach z originálu. HWEncoderX hľadá najmenší súbor, ktorý spĺňa limity kvality.
+Perceptuálny režim HWEncoderX využíva VMAF pri konverzii alebo opätovnej kompresii videa podľa vašej obrazovky a vzdialenosti sledovania. GPU zakóduje scény z pôvodného videa s rôznymi nastaveniami. Kódovací modul porovná ukážky a hľadá nastavenie, ktoré pri dodržaní limitov kvality ušetrí najviac miesta.
 
 **[Vypočítajte vzdialenosť a skontrolujte limity kvality](modo-perceptual.md)**
 

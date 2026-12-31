@@ -1,6 +1,6 @@
 # Mode perceptuel
 
-Le mode perceptuel de HWEncoderX adapte la compression de chaque vidéo à votre écran et à votre distance de visionnage. Le GPU teste plusieurs réglages sur des scènes de la vidéo originale. HWEncoderX recherche le fichier le plus petit qui respecte les limites de qualité.
+Le mode perceptuel de HWEncoderX s’appuie sur VMAF pour adapter la conversion ou la recompression à votre écran et à votre distance de visionnage. Le GPU encode des scènes de la vidéo originale avec plusieurs réglages. Le moteur d’encodage compare les extraits et recherche le réglage qui économise le plus d’espace dans les limites de qualité fixées.
 
 ## À quelle distance regardez-vous la télévision ?
 
@@ -28,11 +28,13 @@ Un écran de 65 pouces mesure environ 81 cm de haut. À 3 m, la distance représ
 
 ## Comment mesurer la perte de qualité ?
 
-**VMAF** est une métrique de qualité visuelle conçue par Netflix et des universités. Ses modèles relient les mesures de l’image aux évaluations de spectateurs dans des conditions contrôlées. Ils détectent notamment la perte de détail et les bandes dans les dégradés. HWEncoderX utilise des modèles distincts pour le SDR et le HDR et une variante à fréquence élevée dès 48 images/s.
+**VMAF** (*Video Multi-Method Assessment Fusion*) est une métrique de qualité visuelle développée par Netflix avec des chercheurs universitaires et publiée en [open source sur GitHub](https://github.com/Netflix/vmaf). Ses modèles combinent des mesures de l’image pour estimer la qualité que percevraient des spectateurs. Leur entraînement repose sur des notes recueillies dans des conditions contrôlées. Une texture qui perd ses détails ou des bandes de couleur qui apparaissent dans le ciel peuvent faire baisser le score.
+
+HWEncoderX choisit le modèle VMAF selon l’écran cible et la plage dynamique de la vidéo (SDR ou HDR). À partir de 48 images par seconde, il utilise la variante conçue pour les cadences élevées.
 
 Pour un film de 90 minutes, HWEncoderX prélève six échantillons répartis sur la vidéo. Il aligne les images et compare l’original à lui-même puis à chaque version compressée. Sur un téléviseur 4K, les deux images sont évaluées en 3840 × 2160. Pour HDR10+ et Dolby Vision 8.1, le logiciel mesure la couche HDR compatible et vérifie les métadonnées séparément.
 
-La perte par image est la différence entre le score de référence et le score obtenu. Une différence négative compte pour zéro. Passer de 98 à 94 représente une perte de 4 points. La **moyenne** résume la scène. Pour 95 % des images mesurées, la perte est inférieure ou égale au **95e percentile (P95)**. Celui-ci révèle les pertes élevées que la moyenne peut masquer.
+La perte par image est la différence entre le score de référence et le score obtenu. Une différence négative compte pour zéro. Passer de 98 à 94 représente une perte de 4 points. La **moyenne** résume la scène. Le **95e percentile (P95)** révèle des pertes que la moyenne peut masquer. Un P95 de 7 points signifie que la perte est de 7 points ou moins pour au moins 95 % des images mesurées.
 
 ## D’où viennent les seuils ?
 
@@ -66,6 +68,7 @@ Si aucun réglage ne réduit la taille de la vidéo H.265 dans les limites de qu
 
 ## Sources et mesures
 
+- [Toward a Better Quality Metric for the Video Community · Netflix](https://netflixtechblog.com/toward-a-better-quality-metric-for-the-video-community-7ed94e752a30)
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)
 - [VMAF · SDR / HDR · 1080p / 4K](https://github.com/Netflix/vmaf/blob/159f2da61118d3b9f20f0ae39cf6bfa7a6057a82/resource/doc/models_v1.md)
 - [HWEncoderX · Mode perceptuel](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/perceptual.py#L14-L24) · [D / H](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/profiles.py#L28-L43)

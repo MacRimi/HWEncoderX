@@ -4,7 +4,7 @@
 
 <div class="intro-feature" markdown="1">
 
-HWEncoderX analyse des scènes de la vidéo pour trouver le fichier le plus petit qui respecte les seuils de qualité de votre écran et de votre distance de visionnage.
+Pour convertir ou recompresser une vidéo, HWEncoderX compare des extraits avec VMAF et recherche le réglage qui économise le plus d’espace dans les limites de qualité associées à votre écran et à votre distance de visionnage.
 
 [Mode perceptuel](modo-perceptual.md){ .md-button .md-button--primary }
 

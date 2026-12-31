@@ -4,7 +4,7 @@
 
 <div class="intro-feature" markdown="1">
 
-HWEncoderX analizza alcune scene per trovare il file più piccolo che rispetta i limiti di qualità per il tuo schermo e la distanza di visione.
+Durante la conversione o la ricompressione, HWEncoderX confronta i campioni con VMAF e cerca l’impostazione che consente di risparmiare più spazio entro i limiti di qualità per il tuo schermo e la tua distanza di visione.
 
 [Modalità percettiva](modo-perceptual.md){ .md-button .md-button--primary }
 

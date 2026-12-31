@@ -4,7 +4,7 @@
 
 <div class="intro-feature" markdown="1">
 
-HWEncoderX tests scenes from your video to find the smallest output that meets the quality limits for your screen and viewing distance.
+When converting or recompressing video, HWEncoderX compares samples with VMAF to find the setting that saves the most space within the quality limits for your screen and viewing distance.
 
 [Perceptual mode](modo-perceptual.md){ .md-button .md-button--primary }
 

@@ -1,6 +1,6 @@
 # Perceptuálny režim
 
-Perceptuálny režim HWEncoderX prispôsobuje kompresiu každého videa obrazovke a vzdialenosti sledovania. GPU skúša rôzne nastavenia na scénach z originálu. HWEncoderX hľadá najmenší súbor, ktorý spĺňa limity kvality.
+Perceptuálny režim HWEncoderX využíva VMAF pri konverzii alebo opätovnej kompresii videa podľa vašej obrazovky a vzdialenosti sledovania. GPU zakóduje scény z pôvodného videa s rôznymi nastaveniami. Kódovací modul porovná ukážky a hľadá nastavenie, ktoré pri dodržaní limitov kvality ušetrí najviac miesta.
 
 ## Ako ďaleko sedíte od televízora?
 
@@ -28,11 +28,13 @@ Obrazovka s uhlopriečkou 65 palcov je vysoká asi 81 cm. Pri 3 m je vzdialenos�
 
 ## Ako sa meria strata kvality
 
-**VMAF** je metrika vizuálnej kvality, ktorú vyvinul Netflix spolu s univerzitami. Modely spájajú merania obrazu s hodnoteniami divákov v kontrolovaných podmienkach. Zachytávajú napríklad stratu detailov a pásy vo farebných prechodoch. HWEncoderX používa samostatné modely pre SDR a HDR a od 48 fps variant pre vysokú snímkovú frekvenciu.
+**VMAF** (*Video Multi-Method Assessment Fusion*) je metrika vizuálnej kvality, ktorú Netflix vyvinul v spolupráci s výskumníkmi z univerzít a zverejnil ako [projekt s otvoreným zdrojovým kódom na GitHube](https://github.com/Netflix/vmaf). Modely kombinujú merania obrazu a odhadujú, ako by kvalitu videa hodnotili diváci. Pri tréningu sa používajú hodnotenia získané v kontrolovaných podmienkach. Strata detailov v textúre alebo farebné pásy na oblohe môžu znížiť skóre.
+
+HWEncoderX vyberá model VMAF podľa cieľovej obrazovky a dynamického rozsahu videa (SDR alebo HDR). Pri 48 snímkach za sekundu a viac používa variant pre vysokú snímkovú frekvenciu.
 
 Pri 90-minútovom filme HWEncoderX vyberie šesť vzoriek z rôznych častí videa. Zarovná snímky a porovná originál so sebou samým aj s každou komprimovanou verziou. Pre 4K televízor vyhodnotí oba obrazy pri 3840 × 2160. Pri HDR10+ a Dolby Vision 8.1 meria kompatibilnú základnú vrstvu HDR a samostatne kontroluje metadáta.
 
-Strata snímky je rozdiel medzi referenčným skóre a výsledkom. Záporné hodnoty sa počítajú ako nula. Pokles z 98 na 94 je strata 4 bodov. **Priemer** opisuje scénu. **95. percentil (P95)** je hodnota, ktorú neprekročí 95 % meraných snímok. Ukazuje vysoké straty, ktoré môže priemer skryť.
+Strata snímky je rozdiel medzi referenčným skóre a výsledkom. Záporné hodnoty sa počítajú ako nula. Pokles z 98 na 94 je strata 4 bodov. **Priemer** opisuje scénu. **95. percentil (P95)** odhalí straty, ktoré môže priemer skryť. Ak je P95 na úrovni 7 bodov, aspoň 95 % hodnotených snímok stratilo najviac 7 bodov.
 
 ## Odkiaľ pochádzajú limity
 
@@ -66,6 +68,7 @@ Ak žiadne nastavenie nezmenší video H.265 pri dodržaní limitov kvality, HWE
 
 ## Zdroje a merania
 
+- [Toward a Better Quality Metric for the Video Community · Netflix](https://netflixtechblog.com/toward-a-better-quality-metric-for-the-video-community-7ed94e752a30)
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)
 - [VMAF · SDR / HDR · 1080p / 4K](https://github.com/Netflix/vmaf/blob/159f2da61118d3b9f20f0ae39cf6bfa7a6057a82/resource/doc/models_v1.md)
 - [HWEncoderX · Perceptuálny režim](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/perceptual.py#L14-L24) · [D / H](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/profiles.py#L28-L43)

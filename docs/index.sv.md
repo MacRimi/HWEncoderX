@@ -4,7 +4,7 @@
 
 <div class="intro-feature" markdown="1">
 
-HWEncoderX analyserar scener ur videon och väljer den minsta filen som klarar kvalitetsgränserna för din skärm och ditt tittavstånd.
+Vid konvertering eller omkomprimering jämför HWEncoderX provklipp med VMAF och söker efter den inställning som sparar mest utrymme inom kvalitetsgränserna för din skärm och ditt tittavstånd.
 
 [Perceptuellt läge](modo-perceptual.md){ .md-button .md-button--primary }
 

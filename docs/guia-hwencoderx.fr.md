@@ -156,7 +156,7 @@ Les économies dépendent du matériel, de la compression précédente, du GPU e
 
 ### Mode perceptuel
 
-Le mode perceptuel de HWEncoderX adapte la compression de chaque vidéo à votre écran et à votre distance de visionnage. Le GPU teste plusieurs réglages sur des scènes de la vidéo originale. HWEncoderX recherche le fichier le plus petit qui respecte les limites de qualité.
+Le mode perceptuel de HWEncoderX s’appuie sur VMAF pour adapter la conversion ou la recompression à votre écran et à votre distance de visionnage. Le GPU encode des scènes de la vidéo originale avec plusieurs réglages. Le moteur d’encodage compare les extraits et recherche le réglage qui économise le plus d’espace dans les limites de qualité fixées.
 
 **[Calculer la distance et vérifier les seuils de qualité](modo-perceptual.md)**
 

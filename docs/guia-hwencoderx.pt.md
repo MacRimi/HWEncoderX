@@ -156,7 +156,7 @@ As economias dependem do material, compressão anterior, GPU e faixas retidas. P
 
 ### Modo percetual
 
-O modo percetual do HWEncoderX ajusta a compressão de cada vídeo ao ecrã e à distância a que o vê. A GPU testa várias definições em cenas do original. O HWEncoderX procura o ficheiro mais pequeno dentro dos limites de qualidade.
+O modo percetual do HWEncoderX usa o VMAF para adaptar a conversão ou a recompressão de cada vídeo ao ecrã e à distância a que o vê. A GPU codifica cenas do original com várias definições. O motor de codificação compara as amostras e procura a definição que poupa mais espaço dentro dos limites de qualidade.
 
 **[Calcule a distância e verifique os limites de qualidade](modo-perceptual.md)**
 

@@ -1,6 +1,6 @@
 # Modo percetual
 
-O modo percetual do HWEncoderX ajusta a compressão de cada vídeo ao ecrã e à distância a que o vê. A GPU testa várias definições em cenas do original. O HWEncoderX procura o ficheiro mais pequeno dentro dos limites de qualidade.
+O modo percetual do HWEncoderX usa o VMAF para adaptar a conversão ou a recompressão de cada vídeo ao ecrã e à distância a que o vê. A GPU codifica cenas do original com várias definições. O motor de codificação compara as amostras e procura a definição que poupa mais espaço dentro dos limites de qualidade.
 
 ## A que distância vê televisão?
 
@@ -28,11 +28,13 @@ Um ecrã de 65 polegadas tem cerca de 81 cm de altura. A 3 m, a distância equiv
 
 ## Como se mede a perda de qualidade
 
-**VMAF** é uma métrica de qualidade visual desenvolvida pela Netflix com universidades. Os modelos relacionam medições da imagem com avaliações de espectadores em condições controladas. Detetam a perda de detalhe e as bandas em gradientes. O HWEncoderX usa modelos distintos para SDR e HDR e a variante de alta frequência a partir de 48 fps.
+**VMAF** (*Video Multi-Method Assessment Fusion*) é uma métrica de qualidade visual que a Netflix desenvolveu com investigadores universitários e publicou como [projeto de código aberto no GitHub](https://github.com/Netflix/vmaf). Os modelos combinam medições da imagem para estimar como os espectadores avaliariam a qualidade do vídeo. O treino baseia-se em avaliações recolhidas em condições controladas. Uma textura que perde detalhe ou um céu onde aparecem faixas de cor podem baixar a pontuação.
+
+O HWEncoderX escolhe o modelo VMAF em função do ecrã de destino e da gama dinâmica do vídeo (SDR ou HDR). A partir de 48 fotogramas por segundo, usa a variante para taxas de fotogramas elevadas.
 
 Num filme de 90 minutos, o HWEncoderX recolhe seis amostras distribuídas pelo vídeo. Alinha os fotogramas e compara o original consigo próprio e com cada versão comprimida. Para uma TV 4K, avalia ambas as imagens em 3840 × 2160. Em HDR10+ e Dolby Vision 8.1 mede a camada HDR compatível e verifica os metadados em separado.
 
-A perda por fotograma é a pontuação de referência menos a do resultado. As diferenças negativas contam como zero. Passar de 98 para 94 significa perder 4 pontos. A **média** resume a cena. O **percentil 95 (P95)** indica o valor que 95% dos fotogramas medidos não ultrapassam. Revela perdas elevadas que a média pode ocultar.
+A perda por fotograma é a pontuação de referência menos a do resultado. As diferenças negativas contam como zero. Passar de 98 para 94 significa perder 4 pontos. A **média** resume a cena. O **percentil 95 (P95)** revela perdas que a média pode ocultar. Um P95 de 7 pontos significa que pelo menos 95% dos fotogramas medidos perderam 7 pontos ou menos.
 
 ## Origem dos limites
 
@@ -66,6 +68,7 @@ Se nenhuma definição reduzir o vídeo H.265 dentro dos limites de qualidade, o
 
 ## Fontes e medições
 
+- [Toward a Better Quality Metric for the Video Community · Netflix](https://netflixtechblog.com/toward-a-better-quality-metric-for-the-video-community-7ed94e752a30)
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)
 - [VMAF · SDR / HDR · 1080p / 4K](https://github.com/Netflix/vmaf/blob/159f2da61118d3b9f20f0ae39cf6bfa7a6057a82/resource/doc/models_v1.md)
 - [HWEncoderX · Modo percetual](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/perceptual.py#L14-L24) · [D / H](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/profiles.py#L28-L43)

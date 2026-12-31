@@ -1,6 +1,6 @@
 # Perceptual mode
 
-HWEncoderX uses perceptual mode to choose how to compress each video based on your screen and viewing distance. The GPU tests several settings on scenes from the original. HWEncoderX looks for the smallest result within the quality limits.
+HWEncoderX uses VMAF in perceptual mode to tune video conversion or recompression for your screen and viewing distance. The GPU encodes scenes from the original at several settings. The encoding engine compares the samples to find the setting that saves the most space within the quality limits.
 
 ## How far do you sit from the TV?
 
@@ -28,11 +28,13 @@ A 65-inch screen is about 81 cm high. At 3 m, you sit 3.71 screen heights away. 
 
 ## How quality loss is measured
 
-**VMAF** is a visual quality metric developed by Netflix with university partners. Its models relate image measurements to viewer ratings under controlled conditions. They detect changes such as lost detail and banding in gradients like the sky. HWEncoderX uses separate SDR and HDR models and selects the high frame rate version from 48 fps.
+**VMAF** (*Video Multi-Method Assessment Fusion*) is a visual quality metric that Netflix developed with university researchers and released as an [open-source project on GitHub](https://github.com/Netflix/vmaf). Its models combine image measurements to estimate how viewers would rate video quality. They are trained on ratings collected under controlled conditions. A texture that loses detail or a sky that breaks into bands of colour can lower the score.
+
+HWEncoderX selects the VMAF model for the target display and the dynamic range of the video (SDR or HDR). At 48 frames per second and above, it uses the high-frame-rate variant.
 
 For a 90-minute film, HWEncoderX takes six samples across the video. It aligns frames and compares the original with itself and with each compressed version. For a 4K TV, both images are evaluated at 3840 × 2160. For HDR10+ and Dolby Vision 8.1, the app measures the compatible HDR base layer and checks metadata separately.
 
-Frame loss is the reference score minus the output score, with negative differences counted as zero. A change from 98 to 94 means a loss of 4 points. The **mean** summarizes the scene. The **95th percentile (P95)** is the loss at or below which 95% of the measured frames fall. It highlights large losses the mean can hide.
+Frame loss is the reference score minus the output score, with negative differences counted as zero. A change from 98 to 94 means a loss of 4 points. The **mean** summarizes the scene. The **95th percentile (P95)** helps reveal losses the mean can hide. A P95 of 7 points means that at least 95% of the measured frames lost 7 points or less.
 
 ## Where the limits come from
 
@@ -66,6 +68,7 @@ If no H.265 setting reduces video size within the quality limits, HWEncoderX che
 
 ## Sources and measurements
 
+- [Toward a Better Quality Metric for the Video Community · Netflix](https://netflixtechblog.com/toward-a-better-quality-metric-for-the-video-community-7ed94e752a30)
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)
 - [VMAF · SDR / HDR · 1080p / 4K](https://github.com/Netflix/vmaf/blob/159f2da61118d3b9f20f0ae39cf6bfa7a6057a82/resource/doc/models_v1.md)
 - [HWEncoderX · Perceptual mode](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/perceptual.py#L14-L24) · [D / H](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/profiles.py#L28-L43)

@@ -156,7 +156,7 @@ Savings depend on the material, previous compression, GPU and retained tracks. T
 
 ### Perceptual mode
 
-HWEncoderX uses perceptual mode to choose how to compress each video based on your screen and viewing distance. The GPU tests several settings on scenes from the original. HWEncoderX looks for the smallest result within the quality limits.
+HWEncoderX uses VMAF in perceptual mode to tune video conversion or recompression for your screen and viewing distance. The GPU encodes scenes from the original at several settings. The encoding engine compares the samples to find the setting that saves the most space within the quality limits.
 
 **[Calculate viewing distance and check the quality limits](modo-perceptual.md)**
 

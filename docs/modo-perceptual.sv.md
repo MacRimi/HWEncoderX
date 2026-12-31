@@ -1,6 +1,6 @@
 # Perceptuellt läge
 
-HWEncoderX anpassar komprimeringen av varje video till skärmen och tittavståndet i det perceptuella läget. GPU:n testar flera inställningar på scener från originalet. HWEncoderX söker efter den minsta filen som klarar kvalitetsgränserna.
+Det perceptuella läget i HWEncoderX använder VMAF för att anpassa konvertering eller omkomprimering till din skärm och ditt tittavstånd. Grafikprocessorn kodar scener ur originalet med flera inställningar. Kodningsmotorn jämför klippen och söker efter den inställning som sparar mest utrymme inom kvalitetsgränserna.
 
 ## Hur långt från TV:n sitter du?
 
@@ -28,11 +28,13 @@ En 65-tumsskärm är cirka 81 cm hög. Vid 3 m motsvarar avståndet 3,71 skärmh
 
 ## Så mäts kvalitetsförlusten
 
-**VMAF** är ett mått på bildkvalitet som Netflix har utvecklat tillsammans med universitet. Modellerna kopplar bildmätningar till tittarnas bedömningar under kontrollerade förhållanden. De upptäcker exempelvis förlust av detaljer och band i färgövergångar. HWEncoderX använder olika modeller för SDR och HDR samt en variant för hög bildfrekvens från 48 fps.
+**VMAF** (*Video Multi-Method Assessment Fusion*) är ett mått på visuell kvalitet som Netflix utvecklade tillsammans med universitetsforskare och publicerade som ett [projekt med öppen källkod på GitHub](https://github.com/Netflix/vmaf). Modellerna kombinerar mätningar av bilden för att uppskatta hur tittare skulle bedöma videokvaliteten. De tränas på omdömen som samlats in under kontrollerade förhållanden. En yta som förlorar detaljer eller en himmel där färgband uppstår kan ge ett lägre värde.
+
+HWEncoderX väljer VMAF-modell efter målskärmen och videons dynamiska omfång (SDR eller HDR). Från 48 bildrutor per sekund används varianten för hög bildfrekvens.
 
 För en 90 minuter lång film tar HWEncoderX sex prover från olika delar av videon. Programmet synkroniserar bildrutorna och jämför originalet med sig självt och med varje komprimerad version. För 4K bedöms båda bilderna i 3840 × 2160. För HDR10+ och Dolby Vision 8.1 mäts det kompatibla HDR-baslagret och metadata kontrolleras separat.
 
-Förlusten per bildruta är referenspoängen minus resultatets poäng. Negativa värden räknas som noll. En minskning från 98 till 94 ger en förlust på 4 poäng. **Medelvärdet** sammanfattar scenen. **95:e percentilen (P95)** är det värde som 95 % av de uppmätta bildrutorna ligger på eller under. Det visar stora förluster som medelvärdet kan dölja.
+Förlusten per bildruta är referenspoängen minus resultatets poäng. Negativa värden räknas som noll. En minskning från 98 till 94 ger en förlust på 4 poäng. **Medelvärdet** sammanfattar scenen. **95:e percentilen (P95)** visar förluster som medelvärdet kan dölja. Ett P95 på 7 poäng betyder att minst 95 % av de uppmätta bildrutorna förlorade högst 7 poäng.
 
 ## Varifrån kommer gränsvärdena?
 
@@ -66,6 +68,7 @@ Om ingen inställning minskar H.265-videon inom kvalitetsgränserna kontrollerar
 
 ## Källor och mätningar
 
+- [Toward a Better Quality Metric for the Video Community · Netflix](https://netflixtechblog.com/toward-a-better-quality-metric-for-the-video-community-7ed94e752a30)
 - [VMAF v1 · Netflix](https://netflixtechblog.com/vmaf-v1-good-is-not-good-enough-60d7e4244ea8)
 - [VMAF · SDR / HDR · 1080p / 4K](https://github.com/Netflix/vmaf/blob/159f2da61118d3b9f20f0ae39cf6bfa7a6057a82/resource/doc/models_v1.md)
 - [HWEncoderX · Perceptuellt läge](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/perceptual.py#L14-L24) · [D / H](https://github.com/MacRimi/HWEncoderX/blob/main/hwencoderx/profiles.py#L28-L43)
