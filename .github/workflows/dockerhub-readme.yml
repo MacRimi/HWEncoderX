@@ -1,0 +1,46 @@
+name: Sync README to Docker Hub
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dockerhub-readme
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A queued or retried run should publish the current README.
+          ref: main
+          persist-credentials: false
+
+      - name: Publish and verify the repository description
+        shell: bash
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          endpoint=https://hub.docker.com/v2/repositories/macrimi/hwencoderx/
+          request=(curl --silent --show-error --fail --retry 3)
+          bearer=$(
+            jq -n '{identifier: "macrimi", secret: env.DOCKERHUB_TOKEN}' |
+              "${request[@]}" --json @- https://hub.docker.com/v2/auth/token |
+              jq -er '.access_token'
+          )
+          echo "::add-mask::$bearer"
+          jq -n --rawfile readme README.md '{full_description: $readme}' |
+            "${request[@]}" --request PATCH --oauth2-bearer "$bearer" \
+              --json @- --output /dev/null "$endpoint"
+          "${request[@]}" "$endpoint" | jq -ej '.full_description' | cmp README.md -

@@ -216,6 +216,8 @@ python3 -m venv .venv
 node tests/test_gpu_ui.cjs
 ```
 
+Edits to this README on `main` are [published automatically to Docker Hub](https://github.com/MacRimi/HWEncoderX/actions/workflows/dockerhub-readme.yml).
+
 To preview the website, install `requirements-docs.txt` and run `python -m mkdocs serve`. The [Pages workflow](https://github.com/MacRimi/HWEncoderX/blob/main/.github/workflows/pages.yml) publishes the documentation. The [container workflow](https://github.com/MacRimi/HWEncoderX/blob/main/.github/workflows/container.yml) builds once and pushes the same image to GHCR and Docker Hub on changes to the runtime on `main`.
 
 ## License and credits
