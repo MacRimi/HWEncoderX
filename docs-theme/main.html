@@ -5,10 +5,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="{{ 'assets/apple-touch-icon.png' | url }}">
   {% if page and page.canonical_url %}
     {% set image = config.site_url.rstrip('/') ~ '/assets/social-preview.png' %}
+    {% set title = config.site_name if page.is_homepage or page.url.rstrip('/') == config.theme.language else page.title ~ ' · ' ~ config.site_name %}
+    {% set description = page.meta.description or config.site_description %}
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ config.site_name | e }}">
-    <meta property="og:title" content="{{ (page.title ~ ' · ' ~ config.site_name) | e }}">
-    <meta property="og:description" content="{{ (page.meta.description or config.site_description) | e }}">
+    <meta property="og:title" content="{{ title | e }}">
+    <meta property="og:description" content="{{ description | e }}">
     <meta property="og:url" content="{{ page.canonical_url | e }}">
     <meta property="og:image" content="{{ image | e }}">
     <meta property="og:image:type" content="image/png">
@@ -16,6 +18,8 @@
     <meta property="og:image:height" content="640">
     <meta property="og:image:alt" content="HWEncoderX">
     <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ title | e }}">
+    <meta name="twitter:description" content="{{ description | e }}">
     <meta name="twitter:image" content="{{ image | e }}">
     <meta name="twitter:image:alt" content="HWEncoderX">
   {% endif %}
