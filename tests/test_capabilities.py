@@ -47,7 +47,7 @@ class CapabilityTests(unittest.TestCase):
         total = next(item['total'] for item in events if 'total' in item)
         steps = {item['id']: item for item in events if 'id' in item}
         self.assertEqual(len(steps), total)
-        self.assertEqual(total, 13)
+        self.assertEqual(total, 14)
         self.assertTrue(all(item['state'] != 'running' for item in steps.values()))
         self.assertEqual(steps['pci:0000:01:00.0:nvenc:encode_av1']['state'], 'failed')
         self.assertEqual(steps['pci:0000:01:00.0:nvenc:depth10_av1']['state'], 'not_tested')

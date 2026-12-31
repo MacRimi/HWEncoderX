@@ -70,7 +70,7 @@ def choose_cases(sources, engine, defaults):
                 'perceptual':False, 'perceptual_trial':False, 'quality_mode':'balanced',
                 'limit_mode':'none', 'denoise':False, 'deinterlace':False, 'sharpen':'off',
                 'brightness':0, 'contrast':1, 'gamma':1, 'saturation':1,
-                'gpu':media.gpu_id(engine), 'backend':engine['id'], 'preview_group':'calibration',
+                'gpu':media.gpu_id(engine), 'gpus':[media.gpu_id(engine)], 'backend':engine['id'], 'preview_group':'calibration',
                 '_hdr_repacked':color != 'sdr' and source_kind(info) != 'sdr'}
 
     def add(source, label, color='preserve', target_codec=codec):
@@ -187,10 +187,7 @@ def prepare_clip(source, info, directory, run):
     target = directory / 'source.mkv'
     offset = min(info['duration'] - 4, max(0, info['duration'] * .37))
     duration = media.preview_cut_duration(source, info, offset, 3, run)
-    run([media.FFMPEG, '-nostdin', '-v', 'error', '-n', '-ss', str(offset), '-i', str(source),
-         '-map', f"0:{info['video_index']}", '-c:v', 'copy', '-an', '-sn', '-dn',
-         '-map_chapters', '-1', '-t', str(duration), '-avoid_negative_ts', 'make_zero',
-         '-f','matroska',str(target)])
+    run(media.scene_args(source, info, offset, duration, target, run))
     clip_info = {**media.probe(target), 'quality_basis':info}
     return target, clip_info
 
@@ -217,6 +214,8 @@ def calibrate_case(source, basis, settings, gpu, engine, run, cancelled):
         frames = min(24 if screen['analysis_height'] <= 1080 else 20, len(points)-2)
         if frames < 16:
             raise ValueError('Fragmento insuficiente para calibrar la calidad.')
+        width, height = perceptual.analysis_raster(screen)
+        perceptual.require_space(work, width * height * 3 * frames * 2 + clip.stat().st_size * 2)
         reference = work/'reference.yuv'
         target = work/'candidate.mkv'
         report = work/'reference.json'

@@ -1,5 +1,6 @@
 import http.client
 import json
+import re
 import time
 import os
 from contextlib import asynccontextmanager
@@ -12,13 +13,16 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import JSONResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 from .engine import Engine, metadata_output_mode
 from .auth import AdminStore
 from .session import COOKIE, LIFETIME, LoginLimiter, SessionStore
 from . import media, metadata, hardware, policy, quality, library, catalog, tracks, perceptual, providers, telegram
 
 ROOT = Path(__file__).parent
+HOST = re.compile(r'(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?')
+GPU_ID = r'pci:[0-9a-fA-F:.]+|drm:/dev/dri/renderD[0-9]+|cuda:[0-9]+'
+GpuId = Annotated[str, Field(max_length=128, pattern=f'^({GPU_ID})$')]
 
 
 @asynccontextmanager
@@ -42,21 +46,31 @@ app = FastAPI(title='HWEncoderX', version='4.0.0', lifespan=lifespan, docs_url=N
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request, exc):
-    if request.url.path == '/api/login' or request.url.path.startswith('/api/admins'):
+    path = request.scope['path']
+    if path == '/api/login' or path.startswith('/api/admins'):
         return JSONResponse({'detail': 'Revisa el usuario y la contraseña.'}, status_code=422)
-    if request.url.path.startswith('/api/providers/'):
+    if path.startswith('/api/providers/'):
         return JSONResponse({'detail': 'Revisa los datos del proveedor y el formato de la clave.'}, status_code=422)
     return await request_validation_exception_handler(request, exc)
 
 
 @app.middleware('http')
 async def access(request: Request, call_next):
-    if request.url.path.startswith('/api/'):
-        if request.method != 'GET':
-            origin = request.headers.get('origin')
-            if origin and urlsplit(origin).netloc != request.headers.get('host'):
-                return JSONResponse({'detail': 'Origen no autorizado'}, status_code=403)
-        if request.url.path != '/api/login':
+    # request.url is built from the Host header. Only the routed path decides access.
+    path = request.scope['path']
+    host = request.headers.get('host')
+    origin = request.headers.get('origin')
+    try:
+        origin_host = urlsplit(origin).netloc if origin else None
+        valid = not host or HOST.fullmatch(host)
+    except ValueError:
+        valid = False
+    if not valid:
+        return JSONResponse({'detail': 'Cabeceras de la petición no válidas'}, status_code=400)
+    if path.startswith('/api/'):
+        if request.method != 'GET' and origin and origin_host != host:
+            return JSONResponse({'detail': 'Origen no autorizado'}, status_code=403)
+        if path not in ('/api/login', '/api/health'):
             request.state.user = request.app.state.sessions.user(request.cookies.get(COOKIE))
             if not request.state.user:
                 return JSONResponse({'detail': 'Inicia sesión para continuar.'}, status_code=401,
@@ -65,15 +79,26 @@ async def access(request: Request, call_next):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'same-origin'
     response.headers['Content-Security-Policy'] = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"
-    if request.url.path.startswith('/api/'):
+    if path.startswith('/api/'):
         response.headers['Cache-Control'] = 'no-store'
-    elif request.url.path in ('/', '/index.html', '/style.css', '/app.js', '/i18n.js') or request.url.path.startswith('/locales/'):
+    elif path in ('/', '/index.html', '/style.css', '/app.js', '/i18n.js') or path.startswith('/locales/'):
         response.headers['Cache-Control'] = 'no-cache'
     return response
 
 
 def catalogue_language(request):
     return catalog.locale(getattr(request, 'headers', {}).get('X-HWEncoderX-Language'))
+
+
+def secure_cookies(request):
+    """Behind an HTTPS proxy the administrator states it; forwarded headers are not trusted by default."""
+    return request.url.scheme == 'https' or os.getenv('HWENCODERX_SECURE_COOKIES', '').strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+@app.get('/api/health')
+def health(request: Request):
+    ok = request.app.state.engine.alive()
+    return JSONResponse({'ok': ok}, status_code=200 if ok else 503)
 
 
 class Password(BaseModel):
@@ -101,7 +126,7 @@ def login(value: Login, request: Request):
         token = server.sessions.create(value.name)
     response = JSONResponse({'user': value.name})
     response.set_cookie(COOKIE, token, max_age=LIFETIME, httponly=True, samesite='strict',
-                        secure=request.url.scheme == 'https')
+                        secure=secure_cookies(request))
     response.delete_cookie('hwencoderx')
     return response
 
@@ -147,8 +172,10 @@ def remove_admin(name: str, request: Request):
 class Settings(BaseModel):
     model_config = ConfigDict(extra='forbid')
     automatic: bool = False
-    max_parallel: int = Field(default=2, ge=1, le=8)
-    gpu: str = Field(default='auto', max_length=128, pattern=r'^(auto|pci:[0-9a-fA-F:.]+|drm:/dev/dri/renderD[0-9]+|cuda:[0-9]+)$')
+    max_parallel: int = Field(default=0, ge=0, le=16)
+    # Accept the former single selection. An empty list means every enabled card.
+    gpu: str = Field(default='auto', max_length=128, pattern=f'^(auto|{GPU_ID})$')
+    gpus: list[GpuId] = Field(default_factory=list, max_length=16)
     operation: Literal['convert', 'recompress', 'copy'] = 'convert'
     codec: Literal['hevc', 'h264', 'av1'] = 'hevc'
     backend: Literal['auto', 'nvenc', 'qsv', 'vaapi'] = 'auto'
@@ -193,6 +220,8 @@ class Settings(BaseModel):
     @model_validator(mode='after')
     def compatible_depth(self):
         self.metadata_output = metadata_output_mode(self.metadata_mode)
+        selection = policy.select_gpus({}, policy.gpu_selection({'gpu': self.gpu, 'gpus': self.gpus}))
+        self.gpu, self.gpus = selection['gpu'], selection['gpus']
         if self.operation != 'convert':
             self.resolution = 'original'
         for kind in ('audio', 'subtitle'):
@@ -301,11 +330,16 @@ async def value_error(request, exc):
     return JSONResponse({'detail': str(exc)}, status_code=409)
 
 
+def editable_settings(settings):
+    """The profile as the form sends it back, without the values the server keeps for itself."""
+    return {key: value for key, value in settings.items() if not key.startswith('_')}
+
+
 @app.get('/api/state')
 def state(request: Request):
     e = request.app.state.engine
     return {'user': request.state.user, 'admins': request.app.state.admins.names(),
-            'settings': e.settings, 'routing': e.routing, 'perceptual_available': perceptual.available(), 'calibration':e.calibration_snapshot(), 'gpu': {**e.gpu, 'hardware': hardware.snapshot(), 'device': media.DEVICE, 'processes': hardware.sample_processes(e.process_snapshot())}, 'jobs': e.jobs(), 'job_counts': e.job_counts(), 'ai_configured': metadata.configured(e.providers),
+            'settings': editable_settings(e.settings), 'routing': e.routing, 'perceptual_available': perceptual.available(), 'calibration':e.calibration_snapshot(), 'gpu': {**e.gpu, 'hardware': hardware.snapshot(), 'device': media.DEVICE, 'processes': hardware.sample_processes(e.process_snapshot())}, 'gpu_slots': e.gpu_slots(), 'disabled_gpus': e.control['disabled_gpus'], 'queue': e.queue_snapshot(), 'jobs': e.jobs(), 'job_counts': e.job_counts(), 'ai_configured': metadata.configured(e.providers),
             'scan': e.scan_status, 'performance': {'live': e.performance_snapshot(), 'system': hardware.system_snapshot(), 'sampled_at': time.time()},
             'ai': {key: metadata.configuration(e.providers)[key] for key in ('model', 'base')},
             'telegram': telegram.status(e), 'catalog_configured': catalog.configured(), 'library_summary': library.summary(library.entries(e)),
@@ -314,7 +348,7 @@ def state(request: Request):
 
 @app.put('/api/settings')
 def settings(value: Settings, request: Request):
-    return request.app.state.engine.configure(value.model_dump())
+    return editable_settings(request.app.state.engine.configure(value.model_dump()))
 
 
 class AutomaticMode(BaseModel):
@@ -326,8 +360,8 @@ class AutomaticMode(BaseModel):
 def automatic_mode(value: AutomaticMode, request: Request):
     e = request.app.state.engine
     with e.lock:
-        if value.automatic and not e.gpu['ready']:
-            raise ValueError(e.gpu['error'])
+        if value.automatic:
+            e.require_gpu()
         updates = {'automatic': value.automatic}
         if value.automatic:
             updates['_catalog_language'] = catalogue_language(request)
@@ -395,6 +429,33 @@ def action(ident: str, action: Literal['cancel', 'retry', 'reconvert'], request:
     engine = request.app.state.engine
     getattr(engine, action)(ident)
     return {'ok': True}
+
+
+@app.post('/api/queue/pause')
+def pause_queue(request: Request):
+    request.app.state.engine.pause(True)
+    return {'paused': True}
+
+
+@app.post('/api/queue/resume')
+def resume_queue(request: Request):
+    request.app.state.engine.pause(False)
+    return {'paused': False}
+
+
+@app.post('/api/queue/cancel')
+def cancel_queue(request: Request):
+    return {'cancelled': request.app.state.engine.cancel_queued()}
+
+
+@app.post('/api/queue/retry')
+def retry_queue(request: Request):
+    return {'retried': request.app.state.engine.retry_failed()}
+
+
+@app.post('/api/queue/restore')
+def restore_queue(request: Request):
+    return {'restored': request.app.state.engine.restore_cancelled()}
 
 
 @app.get('/api/preview-source')
@@ -482,6 +543,17 @@ def original_preview_frame(ident: str, index: int, request: Request):
         raise HTTPException(404)
     path, _ = original_preview(request, ident, f'{index}.png')
     return FileResponse(path, media_type='image/png')
+
+
+class GpuAvailability(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    gpu_id: GpuId
+    enabled: bool
+
+
+@app.put('/api/gpu/enabled')
+def gpu_enabled(value: GpuAvailability, request: Request):
+    return {'disabled_gpus': request.app.state.engine.enable_gpu(value.gpu_id, value.enabled)}
 
 
 @app.get('/api/gpu/calibration')

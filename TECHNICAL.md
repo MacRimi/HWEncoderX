@@ -4,7 +4,7 @@
 
 ## Docker on Linux
 
-The web interface can start with Docker Compose alone. Video processing requires a supported GPU and its host driver. The image uses Ubuntu 24.04 and the official Jellyfin FFmpeg 7 package repository; its FFmpeg build includes libplacebo and Intel media drivers. Internet access is required during build. Python web dependencies are in `requirements.txt`.
+The web interface can start with the base Compose file alone. Converting and recompressing require a supported GPU and its host driver. The image uses Ubuntu 24.04 and the official Jellyfin FFmpeg 7 package repository; its FFmpeg build includes libplacebo and Intel media drivers. The build requires Internet access. Python web dependencies are in `requirements.txt`.
 
 ```sh
 cp .env.example .env
@@ -19,9 +19,9 @@ sudo chown -R 10001:10001 data/config data/output
 docker compose up -d --build
 ```
 
-Open `http://127.0.0.1:8098` and sign in as `admin` with the initial password. To use a LAN interface, set `BIND_ADDRESS` to that interface's IP. Use HTTPS through a reverse proxy on untrusted networks to protect the password and session.
+Open `http://127.0.0.1:8098` and sign in as `admin` with the initial password. To publish the port on a LAN interface, set `BIND_ADDRESS` to its IP address. Use HTTPS through a reverse proxy on untrusted networks to protect the password and session.
 
-Compose limits this app to 2 CPU cores and 2 GiB RAM. Tune these for large files. The application runs as UID/GID 10001 with the supplied device groups. Do not make a render device world-writable. The input volume is read-only and independent from the output volume. Configure different host bind mounts as needed; never point output into input.
+Compose limits the app to 2 CPU cores and 2 GiB of RAM. Raise these limits for large files or several GPUs. The application runs as UID/GID 10001 with the supplied device groups. Do not make a render device world-writable. The input volume is read-only and separate from the output volume. Change the host bind mounts as needed, but never place output inside input.
 
 For NVIDIA, use the optional [compose.nvidia.yaml](compose.nvidia.yaml) overlay in addition to the base Compose file. The Docker host needs NVIDIA Container Toolkit, matching driver userspace and a generated CDI specification:
 
@@ -34,27 +34,55 @@ docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 
 The overlay uses `runtime: nvidia` and the explicit CDI selector `NVIDIA_VISIBLE_DEVICES=nvidia.com/gpu=all`. Intel/AMD DRM devices remain available so both vendors can work concurrently. On an NVIDIA-only machine without `/dev/dri`, use the NVIDIA docker run example in the README. NVENC requires NVIDIA device access.
 
-In a Proxmox LXC, the host's installed toolkit does not automatically configure the LXC's own Docker daemon. The LXC also needs access to the NVIDIA character devices and driver userspace matching the host kernel module, plus its own toolkit/runtime/CDI setup. Do not reinstall or unload the host driver to prepare a container. The tested LXC received persistent Proxmox `dev0`–`dev4` mappings and userspace-only driver 580.173.02; no host driver or existing GPU service was changed. After a host driver update, align the LXC userspace and regenerate CDI.
+In a Proxmox LXC, the host's installed toolkit does not automatically configure the LXC's own Docker daemon. The LXC also needs access to the NVIDIA character devices and driver userspace matching the host kernel module, plus its own toolkit/runtime/CDI setup. Do not reinstall or unload the host driver to prepare a container. Map the devices with persistent Proxmox `dev` entries and install the driver userspace in the LXC without the kernel module. After a host driver update, align the LXC userspace and regenerate CDI.
 
-The image includes EGL/GL libraries because the NVIDIA Vulkan ICD loads EGL dynamically, even for headless tone mapping. NVIDIA SDR encoding is verified. The P1000's combined Vulkan/NVENC route passed real DV8.1 4K → SDR 1080p/4K and DV5 1080p → SDR tests with VRAM free. The former `NVENC_HDR_EXPERIMENTAL` opt-in is no longer required; per-device probe results determine availability. Preserving static HDR metadata remains a separate capability and still fails in this P1000/FFmpeg route.
+The image includes EGL/GL libraries because the NVIDIA Vulkan ICD loads EGL dynamically, even for headless tone mapping. Per-device probe results determine which conversions are available. Preserving static HDR metadata is a separate capability, described in [Capabilities per physical GPU and encoder](#capabilities-per-physical-gpu-and-encoder).
+
+### ProxMenux OCI manager Apps
+
+HWEncoderX is in the catalog of [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/) on Proxmox VE 9.1 or later. By default it creates an unprivileged LXC with 2 cores, 2 GiB of RAM, an 8 GB root disk, an 8 GB volume for `/config`, a read-only host directory for `/input`, and either a container volume or a host directory for `/output`. The installer generates the initial `admin` password and shows it at the end.
+
+Proxmox maps UID 10001 of an unprivileged container to UID 110001 on the host. Grant that user read access to the originals and write access to the output, for example with `setfacl`. The [user guide](docs/guia-hwencoderx.en.md#folder-permissions) lists the commands.
+
+The default installation passes every Intel/AMD card, every NVIDIA card or both. NVIDIA requires the host driver and NVIDIA Container Toolkit. **Modify** changes the GPUs, resources and variables of an installed container, and updating replaces its root disk while keeping `/config` and the media paths.
 
 ### Configuration
 
 | Variable | Default / purpose |
 | --- | --- |
 | `HWENCODERX_ADMIN_PASSWORD` | Initial password for `admin`, 8–256 characters. Required only when `/config/admins.json` is absent. |
+| `HWENCODERX_SECURE_COOKIES` | Set to `1` when an HTTPS proxy publishes the app, so the session cookie is always marked `Secure`. Signing in over plain HTTP then stops working. Empty by default, so the cookie follows the scheme of the request. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1`; comma-separated addresses of the proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` headers are accepted. Do not use `*` if clients can reach the port directly. |
+| `HWENCODERX_CPUS`, `HWENCODERX_MEMORY` | `2.0` and `2g`; Compose limits for the container. Raise them when several GPUs convert at once. |
 | `BIND_ADDRESS` | `127.0.0.1`; explicit interface for the published port. |
-| `GPU_DEVICE` | `/dev/dri/renderD128` for QSV/VAAPI. |
+| `GPU_DEVICE` | `/dev/dri/renderD128`; fallback node for QSV/VAAPI when no card can be identified. It does not limit the GPUs in use: every card available in the container is checked and used. To leave one out, omit its device from the container or select the other GPUs in HWEncoderX. |
 | `RENDER_GID`, `VIDEO_GID` | Numeric host device groups (defaults 993, 44; verify on your host). |
 | `INPUT_PATH`, `OUTPUT_PATH`, `MEDIA_GID` | Docker host bind mounts and optional media group. Input is read-only. |
 | `TMDB_API_KEY`, `TMDB_ACCESS_TOKEN` | Optional application environment variables for custom deployments. A key saved in Settings takes precedence. |
 | `INPUT_DIR`, `OUTPUT_DIR`, `DATA_DIR` | Server paths; Docker uses `/input`, `/output`, `/config`. |
 | `FFMPEG`, `FFPROBE` | Override executable paths outside the image. |
-| `VULKAN_DEVICE` | Optional hardware name passed to FFmpeg's Vulkan initializer; defaults depend on selected encoder. Add it to Compose environment if needed. |
+| `VULKAN_DEVICE` | Optional hardware name for FFmpeg's Vulkan initializer. Each job opens Vulkan on its own card, even with several identical GPUs; this name is only tried when that route fails the GPU check. |
 | `AI_API_KEY`, `AI_MODEL` | Enable optional AI provider; never returned by the state API. |
 | `AI_BASE_URL` | `https://api.openai.com/v1`; HTTPS Chat Completions API with JSON-object responses. |
 
-Use one Uvicorn process per queue/database. Its internal scheduler runs independent FFmpeg processes concurrently on separate physical GPUs. The image fixes CUDA device enumeration to PCI bus order, matching physical GPU assignment; custom `CUDA_VISIBLE_DEVICES` reordering is not supported (select the card in HWEncoderX or its CDI visibility). The default total limit is two; a single compatible GPU still runs only one job at a time. Existing running jobs finish if you lower the limit. File upload from the browser is not implemented: manual selection operates on mounted server files.
+Use one Uvicorn process per queue/database. Its internal scheduler runs independent FFmpeg processes concurrently on separate physical GPUs. The image sets CUDA device enumeration to PCI bus order, which matches the physical GPU assignment. The GPU check also reads the index of each visible card from CUDA itself, so a container that receives only some of the cards uses the right ones. The limit on parallel jobs is automatic by default: one video job on every enabled GPU. Set a number from 1 to 16 to run fewer. A physical GPU never runs two video jobs at a time, and running jobs finish if you lower the limit. File upload from the browser is not implemented: manual selection operates on mounted server files.
+
+### Queue and GPUs
+
+- **GPU selection.** The default profile and each rule can name the GPUs they may use. An empty selection means every enabled GPU. Idle GPUs take the oldest job they can run, so a job tied to a busy GPU does not hold back the others.
+- **Reserved GPUs.** A GPU can be excluded from new work without losing its settings. Its current job finishes. Jobs that can only use reserved GPUs wait. Samples, calibration and ISO titles follow the same rule.
+- **Unresponsive GPUs.** After a failure, the GPU is tested with a generated pattern. If it does not respond, the job returns to the queue and the GPU receives no more work. It is checked again every three minutes. Telegram reports the loss and the recovery when **Issues** notifications are enabled. On a working GPU, a failure while preparing or testing the route tries another compatible route, and a failure during the full conversion counts as failed.
+- **No GPU needed.** **Keep video** and ISO extraction run without a GPU, one at a time.
+- **Folders.** The whole queue waits while the input folder is empty or not available, or the output folder does not respond. It continues without intervention once both are available.
+- **Free space.** A job without enough space in `/output` waits while smaller jobs continue. It only fails when it needs more than the whole disk can hold. The estimate is 1.2 times the size of the original, or 3.5 times for HEVC in MKV that preserves HDR10, HDR10+ or Dolby Vision. Space reserved by running jobs is subtracted from the free space. An ISO title also needs room for its extracted copy.
+- **Analysis space.** Perceptual analysis stores raw reference frames in the temporary directory (`/tmp`, or `TMPDIR`): about 3 GB per analysis, up to 5 GB for 4K at 50 or 60 fps. One analysis runs at a time, so the amount does not grow with the number of GPUs.
+- **Queue controls.** Pausing lets running jobs finish and starts no others. Canceling the queue affects only waiting jobs. Retrying failed jobs covers failed and interrupted full conversions whose original has not changed. It does not include canceled jobs.
+- **Restarts.** Waiting jobs stay in the queue. In automatic mode, full conversions interrupted by a restart return to the queue, up to twice per job. With automatic mode off, they are listed under **Issues** until someone retries them. Partial files of earlier jobs are removed at startup. A paused queue stays paused.
+- **Results.** Before publishing, the end of the video and its packet count are compared with the original. Originals that share a name are numbered. Disks without hard links, such as exFAT and some network shares, are supported without overwriting existing files.
+- **File analysis.** Results are stored in the database and reused until a file changes. An unreadable file is tried again after an hour, or immediately when you add it by hand. A file dated in the future is accepted when it stops changing between two checks.
+- **New installations** skip videos that already match the conversion profile. Existing installations keep their choice.
+
+`GET /api/health` answers without signing in: `200` while the queue and notification workers run, `503` otherwise. The image uses it for its health check. Logs of completed jobs are deleted. Logs of failed jobs are kept for 30 days.
 
 ### Administrators and sessions
 
@@ -68,7 +96,7 @@ The [container workflow](.github/workflows/container.yml) builds the `distributi
 
 ## Local development
 
-Python 3.9+ for local development (the image uses Python 3.12). Install an appropriate FFmpeg build and GPU drivers separately.
+Local development requires Python 3.9 or later (the image uses Python 3.12). Install a suitable FFmpeg build and the GPU drivers separately.
 
 ```sh
 python3 -m venv .venv
@@ -80,7 +108,7 @@ INPUT_DIR="$PWD/.data/input" OUTPUT_DIR="$PWD/.data/output" \
   .venv/bin/python -m uvicorn hwencoderx.app:app --host 127.0.0.1 --port 8098
 ```
 
-All API requests except `POST /api/login` require a session, including loopback requests. Without a working GPU the diagnostic UI remains available, but scan/encoding are blocked. This allows hardware problems to be fixed from the interface.
+All API requests except `POST /api/login` require a session, including loopback requests. Without a working GPU the interface remains available and **Keep video** works. Converting and recompressing are blocked until a GPU passes the check.
 
 ## Validation
 
@@ -93,6 +121,22 @@ node tests/test_gpu_ui.cjs
 The unit tests cover no-GPU enforcement, unsafe paths/symlinks, queue deduplication, changing sources, profile snapshots, restart recovery, existing outputs, audio/subtitle preservation checks, unsupported DV profiles and safe NFO creation.
 
 `tests/generate_gpu_fixtures.sh` and `tests/remote_*` are lab scripts for the isolated LXC deployment, not a general installer. Most use synthetic fixtures; `remote_real_library.py` is an explicit opt-in real-media regression requiring the authorized dataset and earlier validation report. It is not a general-purpose scan script. See [VALIDATION.md](VALIDATION.md) for the validation results.
+
+## Interface languages
+
+Spanish is the source text of the interface. The language selector is in `hwencoderx/static/index.html`, and `i18n.js` loads the JSON dictionaries in `hwencoderx/static/locales/`. Dynamic values appear as markers such as `{v1}`. Keep every marker when editing a translation and check the accessible labels too.
+
+Requests carry the interface language in the `X-HWEncoderX-Language` header. `catalog.py` normalizes the code and maps it to a TMDB locale in `catalog.LANGUAGES` (`es-ES`, `en-US`, `de-DE`, `fr-FR`, `it-IT`, `pt-PT`, `sk-SK`, `sv-SE`). `library.py` keeps translated display records in the `localized_catalog` table, apart from the confirmed match. Translations download in the background, and temporary failures are retried after five minutes.
+
+To add a language:
+
+1. Add the option to the selector and create its JSON dictionary.
+2. Add the regional code to `catalog.LANGUAGES`.
+3. Check language switching, persistence, dynamic messages and the mobile layout.
+4. Test a movie and an episode with TMDB, and a local record.
+5. Run the checks in [Validation](#validation).
+
+The documentation uses one file per language with a suffix, such as `docs/index.en.md`. Spanish has no suffix. Register the new locale in `mkdocs.yml`.
 
 ## Color support and limits
 
@@ -107,21 +151,21 @@ The unit tests cover no-GPU enforcement, unsafe paths/symlinks, queue deduplicat
 | Preserve HDR10 / HLG | HEVC 10-bit with original resolution. Validated MKV routes restore missing or reordered HDR10 static SEI values; native HLG preservation remains subject to device/source verification. |
 | Preserve DV / dynamic HDR10+ | Verified real 4K HDR10+, DV 8.1 and hybrid DV 8.1 + HDR10+ on NVIDIA P1000, Intel Alder Lake and AMD Radeon 680M. Metadata is reinstated using dovi_tool and hdr10plus_tool, with exact RPU hashes, HDR10+ metadata comparison and matching presentation timestamps. |
 
-An operative GPU is required for the application. Video recompression and conversion decode, filter and encode through validated GPU paths. Some accelerator APIs require frame transfers through RAM. Direct packet copy and HDR metadata extraction/remux do not decode or encode the video and do not consume a GPU encoding slot. Unsupported operations are blocked before publication.
+Recompression and conversion require a working GPU. They decode, filter and encode through validated GPU paths. Some accelerator APIs require frame transfers through RAM. Direct packet copy and HDR metadata extraction/remux do not decode or encode the video and do not consume a GPU encoding slot. Unsupported operations are blocked before publication.
 
 The tested devices are Intel Alder Lake, NVIDIA Quadro P1000 and AMD Radeon 680M. Each installation probes codecs, bit depth, VBR, HDR-to-SDR, scaling and the HEVC Dolby Vision 8.1/HDR10+ restoration path. The synthetic four-frame hybrid fixture verifies metadata and timing, while real-file checks cover 4K sources. Dolby Vision profile 7 FEL was tested with compressed video packet hashes unchanged in copy mode. Profile 5/7/other profiles remain outside the verified dynamic-HDR recompression path.
 
 ## Input rules and automatic quality
 
-The conversion profile selects input containers, video codecs and dynamic ranges. An MKV container does not identify its video codec: content restrictions are checked with ffprobe. Rules apply to automatic discovery, manual scans and individual selection. Excluded files are not errors and can enter the queue after their format is enabled. Queued jobs recheck current input rules before encoding; running jobs finish. “Skip compliant videos” checks codec, resolution, depth, SDR and enabled filters, not perceptual quality.
+The conversion profile selects input containers, video codecs and dynamic ranges. An MKV container does not identify its video codec: content restrictions are checked with ffprobe. Rules apply to automatic discovery, manual scans and individual selection. Excluded files are not errors and can enter the queue after their format is enabled. Queued videos keep the rule and GPU selection they were added with, and their input conditions are checked again before encoding. Jobs added with no active rule are also checked against the current default profile. An ISO title takes the current rule once it is extracted. To apply changed rules to queued videos, cancel them and return them to the queue. Running jobs finish. **Skip videos that already match the profile** checks codec, resolution, depth, SDR and enabled filters, not perceptual quality.
 
-Quality offers Automatic standard, Quality priority, Compression priority and Manual. Automatic modes use independent initial profiles for NVENC, QSV and VAAPI, adjusted by codec, resolution and FPS. Real samples required a separate Quadro P1000 profile because the initial generic profile grew both tested files. Jobs record their actual quantizer and profile version. The ordinary HEVC 4K HDR preservation profiles for Quadro P1000, Alder Lake-P and Radeon 680M use independently calibrated quality values. On Alder Lake-P the automatic unconstrained Dolby Vision profile prefers the verified VAAPI route. Automatic P1000 HDR CQ uses the source video rate as a peak budget to prevent the implicit NVENC bitrate ceiling from making different quality modes behave identically. Selecting Disabled with perceptual mode off activates the bitrate-reduction control, which can be replaced by an explicit bitrate or size limit. These modes estimate an initial quality setting. Filters remain neutral unless explicitly enabled. An optional compression limit calculates a video budget before encoding, with a peak bitrate and buffer margin. The GPU uses validated capped-quality control where supported, or bounded VBR with automatic quality priorities. For HEVC VBR, Intel QSV also uses a 24-frame lookahead, external bitrate control and adaptive I/B-frame and macroblock decisions on codec/depth combinations that pass the device rate and timestamp tests. The ordinary VBR route is retried during planning if the adaptive path fails for the actual source. Two short scenes validate the planned rate for long videos before the full encode starts. For standalone videos, the engine measures the final bitrate and size. Outputs that grow or increase the video bitrate are skipped. The ISO policy is described below. Full-file recoding is not repeated automatically. The size limit includes all retained tracks and muxing overhead (1 GB = 1024³ bytes). Scene samples use the selected scene bitrate or the full-file average video budget for a size limit. Full-file size is checked on the actual complete result.
+**Quality mode** offers **Automatic · Standard**, **Automatic · Prioritize quality**, **Automatic · Prioritize compression** and **Manual · Quality control**. Automatic modes use independent initial profiles for NVENC, QSV and VAAPI, adjusted by codec, resolution and FPS. The Quadro P1000 has its own NVENC profile. Jobs record their actual quantizer and profile version. The ordinary HEVC 4K HDR preservation profiles for Quadro P1000, Alder Lake-P and Radeon 680M use independently calibrated quality values. On Alder Lake-P the automatic unconstrained Dolby Vision profile prefers the verified VAAPI route. Automatic P1000 HDR CQ uses the source video rate as a peak budget to prevent the implicit NVENC bitrate ceiling from making different quality modes behave identically. Selecting **Off** while perceptual mode is off activates the bitrate-reduction control, which can be replaced by an explicit bitrate or size limit. These modes estimate an initial quality setting. Filters remain neutral unless explicitly enabled. An optional compression limit calculates a video budget before encoding, with a peak bitrate and buffer margin. The GPU uses validated capped-quality control where supported, or bounded VBR with automatic quality priorities. For HEVC VBR, Intel QSV also uses a 24-frame lookahead, external bitrate control and adaptive I/B-frame and macroblock decisions on codec/depth combinations that pass the device rate and timestamp tests. The ordinary VBR route is retried during planning if the adaptive path fails for the actual source. Two short scenes validate the planned rate for long videos before the full encode starts. For standalone videos, the engine measures the final bitrate and size. Outputs that grow or increase the video bitrate are skipped. The ISO policy is described below. Full-file recoding is not repeated automatically. The size limit includes all retained tracks and muxing overhead (1 GB = 1024³ bytes). Scene samples use the selected scene bitrate or the full-file average video budget for a size limit. Full-file size is checked on the actual complete result.
 
 ### Automatic quality preservation targets
 
 The automatic presets use calibrated initial values by codec, resolution and GPU. These loss limits guide calibration. Per-video scene testing requires perceptual mode. A candidate may cost more space when the stricter quality target requires it. Each pair below gives the maximum mean and 95th-percentile score loss from aligned original reference frames.
 
-| Video class | Quality priority | Standard | Compression priority |
+| Video class | Prioritize quality | Standard | Prioritize compression |
 | --- | --- | --- | --- |
 | HD SDR · H.264 to HEVC | 2 / 4 | 4.5 / 8 | 6 / 10 |
 | HD SDR · Other routes | 2 / 4 | 3.5 / 7 | 4.5 / 8 |
@@ -139,21 +183,21 @@ Saved calibration trials are reevaluated against these limits. When a reference 
 
 For standalone HEVC recompression, if perceptual analysis finds no smaller candidate within the loss limits, HWEncoderX checks the audio selection. When the filter removes at least one audio track, it copies the original video and selected tracks, verifies the retained packets and timestamps, and publishes the result only if the whole file is smaller. Otherwise the job is skipped. Job settings retain the requested rule and the result records the actual copy.
 
-Enable perceptual mode within a conversion profile or individual rule and select Full HD, living-room 4K, close-viewed 4K, or a custom display. Each GPU has a starting profile for the search. Before encoding a complete file, the optimizer tests short scenes distributed over its duration. Coverage ranges from one sample for clips shorter than 12 seconds to six for videos of at least 90 minutes. Each accepted candidate is evaluated across all sampled scenes, with shorter windows on longer files to constrain analysis time. For complete-file conversion, the optimizer prioritizes scenes with the largest measured quality deficit and stops testing a candidate as soon as one scene fails, reusing the failed quality bound to guide the next trial. The optimizer adjusts quality in either direction to reach the display's perceptual target while reducing storage. The objective is the loss from the actual aligned original reference, including its full score on the extended 4K@3H scale. The mean and 95th-percentile loss limits within each sampled scene are 3.5/7 for Full HD SDR and 5/9 for Full HD HDR, 6/9 for living-room 4K SDR and 7.5/11 for living-room 4K HDR, and 3/6 for close-viewed 4K SDR and 4/8 for close-viewed 4K HDR. These are operational quality targets for local libraries, not predictions of an individual viewer’s detection threshold. When perceptual mode is active, it chooses its own initial setting. The interface disables the separate quality and compression controls. For independent perceptual analysis on a 4K display, HWEncoderX simulates playback at 4K even for a 1080p source. This only changes the analysis raster. The original resolution setting keeps the video at its source dimensions. Recompression and HDR preservation retain original resolution.
+Enable perceptual mode within a conversion profile or individual rule and select **Full HD · 1080p**, **4K · Usual distance**, **4K · Close viewing** or **Custom**. Each GPU has a starting profile for the search. Before encoding a complete file, the optimizer tests short scenes distributed over its duration. Coverage ranges from one sample for clips shorter than 12 seconds to six for videos of at least 90 minutes. Each accepted candidate is evaluated across all sampled scenes, with shorter windows on longer files to constrain analysis time. For complete-file conversion, the optimizer prioritizes scenes with the largest measured quality deficit and stops testing a candidate as soon as one scene fails, reusing the failed quality bound to guide the next trial. The optimizer adjusts quality in either direction to reach the display's perceptual target while reducing storage. The objective is the loss from the actual aligned original reference, including its full score on the extended 4K@3H scale. The mean and 95th-percentile loss limits within each sampled scene are 3.5/7 for Full HD SDR and 5/9 for Full HD HDR, 6/9 for 4K SDR and 7.5/11 for 4K HDR at the usual distance, and 3/6 for 4K SDR and 4/8 for 4K HDR up close. These are operational quality targets for local libraries, not predictions of an individual viewer’s detection threshold. When perceptual mode is active, it chooses its own initial setting. The interface disables the separate quality and compression controls. For independent perceptual analysis on a 4K display, HWEncoderX simulates playback at 4K even for a 1080p source. This only changes the analysis raster. The original resolution setting keeps the video at its source dimensions. Recompression and HDR preservation retain original resolution.
 
-Open a file and choose **Probar ajustes** to compare an original video-only fragment against one editable output profile. Both clips are downloadable. Optional analysis tests hardware-specific quality on short scenes within a 90-second budget. The score is measured against aligned reference frames and is an estimate. Candidate encodes are measured across the complete selected fragment. NVENC CQ trials without an explicit user compression limit use the reference video bitrate as a peak ceiling to prevent the driver from silently imposing a preset ceiling. The measured ceiling is reused when applying a preview. For a preview, the optimizer first looks for candidates that save space and reach the quality target, then prefers the best measured saving candidate if the target cannot be reached. The comparator can show a larger sample when no tested candidate saves space. The result reports the measured savings and quality separately. The user can apply the measured setting to the full conversion without repeating the analysis. For standalone videos, automatic perceptual conversions require both the quality target and a smaller output.
+Open a file and choose **Test settings** to compare an original video-only fragment against one editable output profile. Both clips are downloadable. Optional analysis tests hardware-specific quality on short scenes within a 90-second budget. The score is measured against aligned reference frames and is an estimate. Candidate encodes are measured across the complete selected fragment. NVENC CQ trials without an explicit user compression limit use the reference video bitrate as a peak ceiling to prevent the driver from silently imposing a preset ceiling. The measured ceiling is reused when applying a preview. For a preview, the optimizer first looks for candidates that save space and reach the quality target, then prefers the best measured saving candidate if the target cannot be reached. The comparator can show a larger sample when no tested candidate saves space. The result reports the measured savings and quality separately. The user can apply the measured setting to the full conversion without repeating the analysis. For standalone videos, automatic perceptual conversions require both the quality target and a smaller output.
 
-For Blu-ray and UHD ISO titles, the first matching profile controls the operation. Convert encodes the selected codec, Recompress re-encodes with the original codec, and Keep video copies the original video with the selected tracks. A verified ISO encode is published even when it exceeds the original size or misses a quality or compression target. The job reports the actual outcome. Perceptual analysis prefers a smaller result that meets the quality target, then a result meeting the target without savings. When none meets the target, it selects the best measured quality among smaller candidates, or among all measured candidates if none saves space.
+For Blu-ray and UHD ISO titles, the first matching profile controls the operation. **Convert video** encodes with the selected codec, **Recompress video** re-encodes with the original codec, and **Keep video** copies the original video with the selected tracks. A verified ISO encode is published even when it exceeds the original size or misses a quality or compression target. The job reports the actual outcome. Perceptual analysis prefers a smaller result that meets the quality target, then a result meeting the target without savings. When none meets the target, it selects the best measured quality among smaller candidates, or among all measured candidates if none saves space.
 
 The Docker image builds a SHA-256-pinned VMAF revision (`159f2da61118d3b9f20f0ae39cf6bfa7a6057a82`) with SDR and HDR v1 models. HDR preservation compares the compatible HDR base signal and retains the existing separate metadata and timing verification. Dolby Vision 8.1 and HDR10+ preservation still require a verified HEVC/MKV route; DV-to-SDR compares the selected GPU-rendered SDR rendition. The interface disables quality and compression controls during independent perceptual analysis. Fixed-profile measurements use a source-limited comparison canvas. Both reference and candidate use the same analysis raster. Lower-resolution candidates are fitted to the same canvas to assess detail loss. The SDR 4K 3H model has a score range up to 110. For each frame, HWEncoderX subtracts the candidate score from the full reference score and floors negative differences at zero. Each scene must meet both the mean and the 95th-percentile limits. The result records the viewing model, analysis raster, sample score, reference score, quality target, selected resolution, quantizer and analysis duration.
 
 Automatic depth retains 10-bit precision for high-depth HEVC/AV1 sources only on GPUs that pass an actual p010le encode. H.264 uses 8 bits. An incompatible path is blocked; encoding never falls back to CPU.
 
-In Files, generate a sample of up to 45 seconds in the output folder. Samples have separate records and are excluded from savings totals. Review representative dark, grainy and high-motion content before processing a whole collection.
+In **Files**, generate a sample of 3 to 45 seconds. The comparison opens with the settings of the rule or profile that applies to the file. Samples are temporary, have separate records and are excluded from savings totals. Review representative dark, grainy and high-motion content before processing a whole collection.
 
-## Processed media and catalogue
+## Processed media and catalog
 
-Processed includes poster/list views, search, series/season groups, technical details, result downloads, retained versions and catalogue matching. Without a catalogue it uses parsed filenames and local video thumbnails. Each sample remains separate. Re-encoding creates an exclusive filename and preserves previous results.
+Processed includes poster/list views, search, series/season groups, technical details, result downloads, retained versions and catalog matching. Without a catalog it uses parsed filenames and local video thumbnails. Each sample remains separate. Re-encoding creates an exclusive filename and preserves previous results.
 
 The dashboard reports **net size reduction**, not freed disk space. It counts one available complete result per original. Samples, retries, earlier versions and missing outputs do not inflate totals. Growing files subtract from the total; a negative total is labeled **Net increase**. Missing results have a separate filter. Originals are always preserved, and Docker mounts input read-only.
 
@@ -163,9 +207,9 @@ Select the language from the top bar. The browser remembers the choice, and TMDB
 
 In review mode, confirm a match and choose when to export NFO and artwork or organize the output. Automatic identification uses verified IDs or a unique exact normalized title and year. It organizes confirmed matches and exports sidecars. Ambiguous results require review. Episode NFO uses `episodedetails` with season, episode, show title and episode ID. Compatible media libraries can read the local NFO and images alongside the video.
 
-AI is optional and disabled by default. A configured Chat Completions provider can interpret difficult filenames for a TMDB search; catalogue details and artwork come from the verified match. AI/catalogue failures do not invalidate a verified video.
+AI is optional and disabled by default. A configured Chat Completions provider can interpret difficult filenames for a TMDB search; catalog details and artwork come from the verified match. AI or catalog failures do not invalidate a verified video.
 
-The model selector requests the provider’s HTTPS `/models` catalogue when the AI settings open or the user refreshes the list. The server reuses the saved key only for the same base URL. Listing models sends no filenames and leaves the saved provider intact. Manual entry remains available for providers without a catalogue.
+The model selector requests the provider’s HTTPS `/models` list when the AI settings open or the user refreshes the list. The server reuses the saved key only for the same base URL. Listing models sends no filenames and leaves the saved provider intact. Manual entry remains available for providers without a model list.
 
 Example Docker host folders:
 
@@ -179,7 +223,7 @@ The configured group needs write access to output. There is no need to change pe
 
 ## Output container and range
 
-Output video now separates container (MKV/MP4), codec, dynamic range and maximum resolution. MP4 accepts copied AAC/AC3/EAC3/MP3/ALAC and mov_text subtitles in the validated policy. An incompatible audio/subtitle track produces a request to use MKV; the application never converts or discards audio to force MP4. MP4 HEVC uses hvc1 and faststart.
+Output settings separate container (MKV/MP4), codec, dynamic range and maximum resolution. MP4 accepts copied AAC/AC3/EAC3/MP3/ALAC and mov_text subtitles in the validated policy. An incompatible audio/subtitle track produces a request to use MKV; the application never converts or discards audio to force MP4. For MKV, retained tracks are copied with two exceptions: Blu-ray and DVD LPCM is stored as standard PCM without loss, and MP4 text subtitles (`mov_text`) are stored as SubRip. MKV cannot hold teletext, CEA-608, TTML or XSUB subtitles, so a job that retains one of them stops and names the track. MP4 HEVC uses hvc1 and faststart.
 
 Color modes are SDR conversion; preserve SDR/HDR10/HLG and validated Dolby Vision 8.1/HDR10+ in MKV; and explicit HDR10 extraction from HDR10/HDR10+ or a Dolby Vision 8.1 HDR10-compatible base without an enhancement layer. The explicit HDR10 mode drops DV/HDR10+ dynamic metadata and verifies static HDR metadata, PQ/BT.2020 and 10 bits. DV 5, DV 7, other 8.x compatibility IDs and unknown-profile DV cannot use this HDR10 extraction route.
 
@@ -187,9 +231,11 @@ Selecting a resolution cap enables only SDR. The UI selects SDR and disables pre
 
 NVENC admission uses reported free VRAM and a conservative surface estimate to avoid assigning large/10-bit jobs to a busy NVIDIA card when another GPU can perform them. Estimates are not an allocation guarantee; output verification remains mandatory. No external GPU workload is stopped by the application.
 
-## Catalogue access
+<a name="catalogue-access"></a>
 
-Both official images include the HWEncoderX application key for catalogue searches, metadata and artwork lookup. The server queries TMDB in the selected language and caches images and translated records. The API reports whether TMDB is configured without returning the key. Administrators can override the default through the environment.
+## Catalog access
+
+Both official images include the HWEncoderX application key for catalog searches, metadata and artwork. The server queries TMDB in the selected language and caches images and translated records. The API reports whether TMDB is configured without returning the key. Administrators can override the default through the environment.
 
 The shared key is public to anyone who can download the image. It belongs to the project and is separate from individual credentials. The release build uses a BuildKit secret to provide the key without storing its value in Git. The default local build omits the key. Release maintainers can build the official image with the project key stored outside the source tree.
 
@@ -215,9 +261,9 @@ See the [TMDB application authentication guide](https://developer.themoviedb.org
 
 ## Capabilities per physical GPU and encoder
 
-Supported features are measured per device and encoder route, not assumed from NVIDIA/Intel/AMD branding. Eight/ten-bit codec probes are followed by a packaged, generated four-frame HDR10 fixture: the output must preserve static HDR metadata or correctly produce SDR. A passing NVIDIA route can enable HDR preservation automatically; an Intel route that fails the same check is disabled. Driver/FFmpeg changes are picked up on startup or “Comprobar GPU”.
+Supported features are measured per device and encoder route, not assumed from NVIDIA/Intel/AMD branding. Eight/ten-bit codec probes are followed by a packaged, generated four-frame HDR10 fixture: the output must preserve static HDR metadata or correctly produce SDR. A passing NVIDIA route can enable HDR preservation automatically; an Intel route that fails the same check is disabled. Driver/FFmpeg changes are picked up at startup or with **Check GPUs**.
 
-The GPU disclosure distinguishes Compatible, Route failed, Temporarily unavailable, Not validated, Disabled by policy and Not implemented. An out-of-memory result does not mark the GPU permanently incompatible; loss of HDR metadata is explained as a route/software result. Dolby Vision 8.1/HDR10+ preservation is independently tested on each device. The native static HDR probe is distinct from verified MKV metadata restoration.
+The GPU details distinguish **Supported**, **Test failed**, **Not available now**, **Not validated**, **Off** and **Not implemented**. An out-of-memory result does not mark the GPU permanently incompatible; loss of HDR metadata is explained as a route/software result. Dolby Vision 8.1/HDR10+ preservation is independently tested on each device. The native static HDR probe is distinct from verified MKV metadata restoration.
 
 Profile codec, ten-bit and HDR choices follow the selected GPU/backend. Automatic mode offers the union of compatible devices and schedules by each source's requirements; pinning a device restricts the controls accordingly. The UI retains disabled choices with explanations and does not silently replace a saved HDR choice with SDR. The explicit resolution-to-SDR product rule still applies.
 

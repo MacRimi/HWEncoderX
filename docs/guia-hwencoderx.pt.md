@@ -1,201 +1,439 @@
-# HWEncoderX · Guia de usuário e administrador
+# HWEncoderX · Guia de utilização e administração
 
-HWEncoderX processa vídeos e imagens Blu-ray ou UHD ISO na pasta de entrada. Ele mantém o original, verifica o resultado e armazena-o na pasta de saída. Use o navegador para gerenciar a fila e revisar vídeos processados.
+O HWEncoderX converte vídeos e imagens ISO de Blu-ray e UHD com a GPU do servidor. Lê os originais de uma pasta, verifica cada resultado e guarda-o noutra. Os originais nunca são modificados nem eliminados.
 
-[Preparar o servidor](#preparar-o-servidor) · [Atualizar o HWEncoderX](#atualizar-o-hwencoderx) · [Idiomas](#idiomas) · [Regras de conversão](#regras-de-conversão) · [Qualidade e tamanho](#qualidade-e-tamanho) · [Imagens ISO](#imagens-iso) · [Catálogo e metadados](#catálogo-e-metadados) · [Resolução de problemas](#resolução-de-problemas)
+O guia segue a ordem de utilização: instalar a aplicação, converter o primeiro vídeo, criar regras e deixar a fila a trabalhar com uma ou várias GPU. Para resolver uma mensagem específica, consulte [Resolução de problemas](#resolução-de-problemas).
 
 ## Preparar o servidor
 
-O HWEncoderX está disponível para Linux amd64 no [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) e no [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Use o Docker Compose ou instale um LXC nativo com o **OCI manager Apps do ProxMenux** no Proxmox VE 9.1 ou posterior.
+No final desta secção, a aplicação responde na porta 8098, lê os originais e pode guardar os resultados. Há duas formas de a instalar:
 
-Os dois registos publicam a mesma imagem. Os exemplos usam `macrimi/hwencoderx:latest`. Para usar o GitHub, substitua por `ghcr.io/macrimi/hwencoderx:latest`. A interface web inicia sem GPU e permite consultar ficheiros e alterar as definições. Para processar vídeos, precisa de uma GPU compatível. Se usar um NAS, confirme a montagem antes de iniciar.
+- **No Proxmox VE 9.1 ou posterior**, a partir do catálogo do [OCI manager Apps do ProxMenux](#proxmenux-oci-manager-apps). É criado um contentor LXC, sem necessidade de Docker.
+- **Num servidor Linux amd64 com Docker**, através do [Docker Compose](#docker-compose).
 
-No primeiro arranque, o HWEncoderX cria a conta `admin` com a palavra-passe definida em `HWENCODERX_ADMIN_PASSWORD`. Use entre 8 e 256 caracteres. Pode gerar uma palavra-passe com `openssl rand -hex 32`.
+Em ambos os casos são usadas três pastas:
 
-| Função | Caminho no contentor | Exemplo no servidor |
+| Conteúdo | Caminho no contentor | Acesso |
 | --- | --- | --- |
-| Originais | `/input`, somente leitura | `./data/input` |
-| Resultados | `/output`, leitura e escrita | `./data/output` |
-| Configuração, fila e cache | `/config`, leitura e escrita | `./data/config` |
+| Originais | `/input` | Só leitura |
+| Resultados | `/output` | Leitura e escrita |
+| Configuração, fila, contas e capas | `/config` | Leitura e escrita |
 
-O utilizador da aplicação (UID 10001) precisa de acesso à GPU e das permissões indicadas na tabela. Mantenha `/config` ao atualizar. Contém a fila em `/config/queue.sqlite3`, as credenciais em `/config/providers.json` e as imagens em `/config/artwork`.
+A entrada e a saída têm de ser pastas independentes: nenhuma pode estar dentro da outra. A pasta `/config` mantém-se nas atualizações e convém incluí-la nas cópias de segurança.
 
-### Docker Compose
-
-Na pasta do projeto, copie [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) para `.env`. Defina `HWENCODERX_ADMIN_PASSWORD`, `INPUT_PATH`, `OUTPUT_PATH` e `HWENCODERX_IMAGE=macrimi/hwencoderx:latest`. Para aceder a partir de outro dispositivo, defina `BIND_ADDRESS` com o endereço IP local do servidor.
-
-Para Intel ou AMD, adicione `COMPOSE_FILE=compose.yaml:compose.dri.yaml` ao `.env` e defina os grupos video e render. Para iniciar apenas a interface web, utilize a configuração base.
-
-```bash
-docker compose pull
-docker compose up -d --no-build
-```
-
-Para NVIDIA, configure o NVIDIA Container Toolkit, o ambiente de execução NVIDIA e a especificação CDI no anfitrião. Inclua [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml).
-
-```bash
-docker compose -f compose.yaml -f compose.nvidia.yaml pull
-docker compose -f compose.yaml -f compose.nvidia.yaml up -d --no-build
-```
+A interface funciona sem GPU e permite consultar ficheiros, alterar definições e usar a operação **Manter vídeo**. Para converter ou recomprimir é necessária uma GPU compatível com Intel Quick Sync, NVIDIA NVENC ou VAAPI.
 
 ### ProxMenux · OCI manager Apps
 
-No nó Proxmox, abra o [OCI manager Apps](https://proxmenux.com/pt/docs/oci-manager/) e escolha instalar uma imagem fora do catálogo. Selecione a opção para colar um ficheiro Compose no terminal, cole este bloco e prima Ctrl+D.
+O HWEncoderX é uma aplicação do catálogo. O assistente propõe todos os valores e só pede as pastas, a rede e a GPU.
 
-```yaml
-services:
-  hwencoderx:
-    image: macrimi/hwencoderx:latest
-    user: "10001:10001"
-    ports:
-      - "8098:8098"
-    environment:
-      HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD}
+**Antes de começar**
+
+- A pasta dos vídeos tem de estar acessível no nó Proxmox. Se estiver num NAS, monte primeiro a partilha no nó.
+- Para usar placas NVIDIA, instale no nó o controlador e o NVIDIA Container Toolkit. O [instalador da NVIDIA do ProxMenux](https://proxmenux.com/pt/docs/oci-manager/hardware/) prepara ambos.
+
+**Instalação**
+
+1. No menu do ProxMenux, abra **OCI manager Apps (Technology Preview)** e escolha **Aplicações de pesquisa**. Escreva `HWEncoderX` e selecione a aplicação. Também está em **Todos os pedidos**, na categoria **Multimédia e streaming**. Se não aparecer, use **Atualizar catálogo**.
+2. Escolha **Instalar com as configurações padrão**.
+3. Responda às perguntas do assistente:
+
+    | Pergunta | O que indicar |
+    | --- | --- |
+    | **Armazenamento para o contêiner e seus dados** | O armazenamento do Proxmox onde é criado o contentor. Só aparece se houver vários. |
+    | **Localização da máquina para /input** | A pasta do nó com os originais. O valor proposto é `/mnt/oci-shared/hwencoderx/input`. É montada só para leitura. |
+    | **Onde conservar /output** | **Volume do recipiente (incluído em backups)** cria um disco de 128 GB, com o tamanho editável. **Diretório da máquina (não incluído nos backups do Proxmox)** guarda os resultados numa pasta do nó, por exemplo a do NAS. |
+    | Endereço IPv4 | DHCP ou um endereço fixo. |
+    | **GPU para processamento de vídeo** | As placas que o contentor recebe, de acordo com a tabela seguinte. |
+    | **Iniciar com Proxmox** e **Iniciar quando terminar** | Se o contentor arranca com o nó e no fim da instalação. |
+    | Monitorização | Se o ProxMenux reinicia a aplicação quando esta falha. |
+
+4. Se o assistente propuser dar acesso à pasta de saída, aceite. Se avisar que o HWEncoderX não consegue ler os originais, anote o caminho e aplique as [permissões das pastas](#permissões-das-pastas).
+5. Verifique o **Resumo da instalação** e confirme.
+
+No final são apresentados o endereço da aplicação, o utilizador `admin` e a respetiva **Senha**, gerada aleatoriamente. Guarde-a para o [primeiro acesso](#administradores).
+
+**Que GPU escolher**
+
+O assistente só apresenta as opções que o nó permite e propõe a mais completa.
+
+| Opção | Placas que o contentor recebe |
+| --- | --- |
+| **Intel Quick Sync / AMD VA-API** | Todas as Intel e AMD |
+| **NVIDIA NVENC** | Todas as NVIDIA do nó |
+| **Intel / AMD + NVIDIA** | Todas as anteriores |
+| **Apenas interface web (sem GPU)** | Nenhuma. Podem ser adicionadas mais tarde. |
+
+Se uma placa NVIDIA tiver de ficar livre para outra aplicação, [reserve-a no HWEncoderX](#reservar-uma-gpu).
+
+**Instalar com configurações avançadas** permite ainda escolher a palavra-passe inicial, os núcleos, a memória, o tamanho dos discos, a rede e que placas Intel ou AMD são atribuídas. Os valores predefinidos são um contentor sem privilégios com 2 núcleos, 2 GB de memória, 8 GB de disco para o sistema e um volume de 8 GB para `/config`.
+
+A mesma aplicação pode ser instalada a partir do separador **Menux** do ProxMenux Monitor.
+
+### Docker Compose
+
+A imagem é publicada no [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) como `macrimi/hwencoderx:latest` e no [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx) como `ghcr.io/macrimi/hwencoderx:latest`. É a mesma em ambos os registos.
+
+1. Transfira o projeto e prepare as pastas.
+
+    ```bash
+    git clone https://github.com/MacRimi/HWEncoderX.git
+    cd HWEncoderX
+    mkdir -p data/input data/output data/config
+    sudo chown 10001:10001 data/output data/config
+    cp .env.example .env
+    ```
+
+2. Edite `.env` com os valores do servidor.
+
+    | Variável | Valor |
+    | --- | --- |
+    | `HWENCODERX_IMAGE` | `macrimi/hwencoderx:latest` |
+    | `HWENCODERX_ADMIN_PASSWORD` | Palavra-passe inicial de `admin`, entre 8 e 256 caracteres |
+    | `BIND_ADDRESS` | Endereço IP do servidor na rede local. Com `127.0.0.1` só é possível aceder a partir do próprio servidor. |
+    | `INPUT_PATH`, `OUTPUT_PATH` | Pastas dos originais e dos resultados |
+    | `MEDIA_GID` | Grupo numérico que pode ler os originais |
+    | `RENDER_GID`, `VIDEO_GID` | Grupos numéricos dos dispositivos Intel e AMD, obtidos com `stat -c '%n %g' /dev/dri/*` |
+    | `COMPOSE_FILE` | Consoante a GPU: `compose.yaml:compose.dri.yaml` para Intel e AMD, `compose.yaml:compose.nvidia.yaml` para NVIDIA em conjunto com Intel ou AMD |
+
+3. Transfira a imagem e inicie a aplicação.
+
+    ```bash
+    docker compose pull
+    docker compose up -d --no-build
+    ```
+
+A NVIDIA requer o controlador, o NVIDIA Container Toolkit e a respetiva especificação CDI no servidor. Num equipamento que só tenha placas NVIDIA, sem `/dev/dri`, use o [comando `docker run` para NVIDIA](https://github.com/MacRimi/HWEncoderX#docker-run).
+
+O Compose limita a aplicação a 2 núcleos e 2 GB de memória. Com várias GPU, aumente `HWENCODERX_CPUS` e `HWENCODERX_MEMORY`.
+
+### Permissões das pastas
+
+O HWEncoderX é executado com um utilizador sem privilégios, que tem de poder ler os originais e escrever na saída. O número desse utilizador depende da instalação:
+
+| Instalação | Utilizador visto a partir do servidor |
+| --- | --- |
+| Docker | `10001` |
+| ProxMenux, contentor sem privilégios | `110001` |
+
+Num contentor sem privilégios, o Proxmox soma 100000 ao número de cada utilizador. Por isso, o utilizador 10001 da aplicação é o 110001 do nó.
+
+As regras ACL dão acesso a esse utilizador sem alterar o proprietário nem as permissões dos restantes. No nó Proxmox, substitua os caminhos e execute estes comandos. Se faltar `setfacl`, instale o pacote `acl`.
+
+```bash
+# Leitura dos originais
+setfacl -R -m u:110001:rX /mnt/videos
+setfacl -R -d -m u:110001:rX /mnt/videos
+
+# Leitura e escrita na saída
+setfacl -R -m u:110001:rwX /mnt/convertidos
+setfacl -R -d -m u:110001:rwX /mnt/convertidos
 ```
 
-1. Deixe o caminho de `.env` em branco e introduza a palavra-passe inicial quando o assistente pedir `HWENCODERX_ADMIN_PASSWORD`. Escolha a **instalação avançada**.
-2. Em **caminhos adicionais**, monte as pastas do nó em `/input` e `/output`. Defina `/input` como só de leitura. Crie um volume persistente para `/config`.
-3. Para iniciar apenas a interface web, ignore a atribuição de dispositivos. Em [dispositivos](https://proxmenux.com/pt/docs/oci-manager/hardware/), adicione o nó de renderização Intel ou AMD (por exemplo, `/dev/dri/renderD128`) ou selecione o ambiente NVIDIA com as bibliotecas do controlador do anfitrião. Reveja as permissões antes de criar o contentor LXC.
+A segunda linha de cada par aplica a mesma permissão aos ficheiros que forem adicionados depois. Com Docker, use `10001` em vez de `110001`.
 
-No navegador, abra a porta `8098` no endereço `BIND_ADDRESS` para Docker ou no IP do LXC para ProxMenux. Inicie sessão e verifique a GPU na secção de aceleração GPU. Para aceder de fora da rede local, use HTTPS com um proxy inverso.
+Tenha em conta estes casos:
+
+- **Pastas superiores.** O utilizador tem de poder atravessar todas as pastas do caminho. Se uma delas estiver fechada, adicione `setfacl -m u:110001:x` a essa pasta.
+- **Partilhas CIFS/SMB.** As permissões são definidas ao montar a partilha, com as opções `uid=110001,gid=110001` ou com `file_mode` e `dir_mode`.
+- **Partilhas NFS.** As permissões são atribuídas no NAS.
+- **ZFS.** O conjunto de dados precisa de `acltype=posixacl`.
+
+As pastas que o ProxMenux cria durante a instalação têm o proprietário correto.
 
 ### Administradores
 
-Inicie sessão como `admin` com a palavra-passe inicial. Em **Definições → Administradores**, selecione **Alterar palavra-passe** junto ao seu nome, introduza a nova palavra-passe duas vezes e guarde. Todas as sessões dessa conta serão encerradas. Inicie sessão com a nova palavra-passe.
+Abra `http://` seguido do endereço do servidor e da porta `8098`. Entre como `admin` com a palavra-passe inicial.
 
-Pode adicionar administradores e eliminar outras contas. Use **Terminar sessão** no menu lateral. Os hashes das palavras-passe ficam em `/config/admins.json`. Após a criação do ficheiro, pode retirar a palavra-passe inicial de `.env`.
+Em **Definições → Administradores**:
 
-## Atualizar o HWEncoderX
+- **Alterar palavra-passe** atribui outra palavra-passe, com pelo menos 8 caracteres, e fecha as sessões dessa conta.
+- **Adicionar administrador** cria outra conta com as mesmas permissões.
+- **Eliminar administrador** retira uma conta e fecha as respetivas sessões.
 
-<span id="atualizar-para-o-hwencoderx-40"></span>
+A palavra-passe inicial só é usada enquanto não existir `/config/admins.json`. A sessão fecha-se após 30 minutos sem atividade e, no máximo, ao fim de 12 horas.
 
-Para continuar a usar a versão 3, defina `macrimi/hwencoderx:3.0` na configuração anterior.
+### Acesso por HTTPS
 
-### A partir da versão 3
+Para entrar a partir do exterior da rede local, publique a aplicação através de um proxy inverso com HTTPS e defina `HWENCODERX_SECURE_COOKIES=1`. Com esta variável, o navegador só envia a sessão por ligações cifradas. Deixa de ser possível iniciar sessão no acesso direto por `http://`.
 
-1. Se usar `latest`, suspenda as atualizações automáticas. Guarde o ficheiro Compose ou o comando de arranque anterior e anote os caminhos de `/input` e `/output`. Aguarde a conclusão do trabalho em curso e pare a v3. `docker compose stop` (Compose) · `docker stop hwencoderx` (Docker).
-2. Instale a 4.0 numa nova pasta seguindo [Preparar o servidor](#preparar-o-servidor). Monte os originais em `/input` em modo de só leitura. Escolha uma pasta de saída separada, fora da pasta de entrada. Se os caminhos coincidiam, mantenha as cópias `_HEVC` fora da entrada para evitar processá-las novamente.
-3. Crie um volume persistente para `/config` e defina a palavra-passe inicial em `HWENCODERX_ADMIN_PASSWORD`. Com Compose, use os ficheiros da 4.0 e defina `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` em `.env`. Com [`docker run`](https://github.com/MacRimi/HWEncoderX#docker-run), escolha outro nome, como `hwencoderx-v4`, para manter o contentor anterior.
-4. Inicie sessão na porta `8098` e verifique a GPU. Volte a criar as regras no **perfil de conversão** e configure o Telegram nas **definições**. Teste um vídeo antes de ativar o modo automático.
+- **ProxMenux.** Abra **Gerenciar aplicativos OCI instalados**, escolha o HWEncoderX, **Modificar: editar recursos, rede, caminhos e GPU** e **Variáveis**.
+- **Docker Compose.** Adicione a variável a `.env` e repita `docker compose up -d --no-build`.
 
-Para voltar à v3, pare a 4.0 e reinicie o contentor anterior com `docker compose start` no projeto original ou com `docker start hwencoderx` se usou esse nome.
+`FORWARDED_ALLOW_IPS` indica o endereço do proxy. Assim, a aplicação reconhece o endereço real de cada visitante quando limita as tentativas de acesso.
 
-### A partir de uma imagem 4.0 anterior
+<span id="primeiro-trabalho"></span>
 
-Aguarde a conclusão dos trabalhos, pare o serviço e faça uma cópia de `/config`. Mantenha as montagens e as definições da GPU. Se `/config/admins.json` existir, mantenha as contas. Se usava a chave partilhada, substitua `HWENCODERX_TOKEN` por `HWENCODERX_ADMIN_PASSWORD` e defina uma nova palavra-passe antes de iniciar.
+## Processar o primeiro vídeo
 
-Use os ficheiros Compose atualizados e repita os comandos de transferência e arranque de [Preparar o servidor](#preparar-o-servidor). Com `docker run`, recrie o contentor com as mesmas montagens. No ProxMenux, edite o ambiente do LXC antes de atualizar a imagem.
+Este percurso converte um único ficheiro e permite avaliar o resultado antes de processar toda a biblioteca.
 
-## Idiomas
+1. Em **Aceleração GPU**, confirme que a placa aparece como **Livre**. **Verificar GPU** repete os testes, por exemplo depois de mudar o controlador.
+2. Em **Perfil de conversão**, reveja o perfil predefinido: codec de saída, qualidade e faixas. Prima **Guardar perfil** se alterar alguma coisa.
+3. Em **Ficheiros**, prima **Atualizar** e abra um vídeo.
+4. Prima **Testar definições** para [comparar uma cena](#comparador), ou **Processar** para converter o vídeo completo.
+5. Acompanhe o progresso em **Atividade**. No final, o vídeo passa para **Concluídos**.
+6. Em **Processados**, abra o resultado para ver a poupança, as faixas e a ficha. A partir daí é possível transferi-lo ou usar **Processar novamente**.
 
-Use o seletor na parte superior direita para alterar a linguagem da interface sem recarregar. O menu destaca a linguagem ativa. Use as setas para navegar, Enter para confirmar e Escapar para fechar. Datas, separadores decimais, nomes de países e nomes de línguas também se adaptam. O navegador lembra-se da escolha. Na sua primeira visita, o HWEncoderX utiliza o primeiro idioma de navegador suportado e volta para o espanhol.
+O ficheiro de saída indica o formato no nome, por exemplo `Filme_HEVC_SDR.mkv`. Se dois originais tiverem o mesmo nome, como `Filme.avi` e `Filme.mkv`, o segundo resultado é numerado. Uma nova versão também não substitui a anterior.
 
-| Língua | Código da interface | Localização do TMDB |
-| --- | --- | --- |
-| Español | es | es-ES |
-| English | en | en-US |
-| Deutsch | de | de-DE |
-| Français | fr | fr-FR |
-| Italiano | it | it-IT |
-| Português | pt | pt-PT |
-| Slovenčina | sk | sk-SK |
-| Svenska | sv | sv-SE |
+Se o título e o ano coincidirem exatamente com os do TMDB, o resultado é guardado na pasta do respetivo filme ou série com o nome do [catálogo](#catálogo-e-metadados).
 
-### O que muda quando você seleciona um idioma
-
-- **Interface.** Menus, controles e mensagens mudam quando as traduções estão disponíveis. Arquivo, regras e nomes de dispositivos são dados. Ferramentas externas podem retornar mensagens técnicas em sua língua original.
-- **Processado.** As pesquisas e metadados do TMDB usam o idioma do navegador. A biblioteca obtém correspondências confirmadas pelo ID do TMDB. Você pode ver o registro salvo enquanto a tradução é carregada. A cache evita consultas repetidas na atualização.
-- **Novas tarefas.** Seleções manuais e varreduras de navegador usam o idioma selecionado quando você adiciona o trabalho. As varreduras automáticas usam o idioma ativo quando você ativa o modo automático. Novos registros confirmados usam o idioma da consulta.
-- **Os ficheiros existentes.** A alteração da interface preserva os caminhos, as correspondências confirmadas, os ficheiros NFO e as obras de arte. Dois navegadores podem mostrar títulos diferentes para o mesmo filme. Os metadados pessoais e os ficheiros NFO locais mantêm o texto original.
-- **Áudio e legendas.** Cada regra seleciona estas faixas separadamente. Você pode usar a interface em inglês e manter apenas áudio espanhol.
-
-Se o TMDB não tiver uma tradução, o registro pode mostrar o título original, uma descrição vazia ou dados existentes. A disponibilidade varia por filme e episódio.
-
-## Primeiro trabalho
-
-1. Abra a aceleração da GPU e verifique se o cartão está pronto. Use a opção Verificar a GPU para repetir os testes após atualizar o driver ou a imagem.
-2. No perfil de conversão, crie uma regra e selecione os formatos de entrada e codecs. Defina a operação, qualidade e faixas.
-3. Vá para Arquivos e selecione Atualizar. Abra um vídeo para rever seus detalhes. Use as configurações de Teste para comparar um clipe ou Processo para filar o arquivo.
-4. Siga o trabalho em Atividade. Quando terminar, abra a linha em Concluído para ver os detalhes de registro e processamento.
-5. Em Processado, reveja o resultado, economia e status de identificação. Baixe o arquivo ou inicie uma nova versão.
-
-Analisar a pasta nas filas de Atividade arquivos elegíveis. Atualizar nos arquivos atualiza o inventário. Verificação automática do modo para novos arquivos a cada 30 segundos. Desligar isso para novas varreduras e permite que as tarefas em fila de espera terminem.
-
-A fila agrupa trabalhos em Active, Completed, Issues and Skipped. Os problemas mostram erros e cancelamentos. O Skiped inclui arquivos excluídos por regras ou critérios de economia.
+**Redução líquida** compara o tamanho dos resultados com o dos respetivos originais. O disco não ganha espaço enquanto ambos forem mantidos.
 
 ## Regras de conversão
 
-As regras activas são executadas de cima para baixo. A primeira regra correspondente ao formato de entrada, codec, faixa dinâmica, tamanho e limites de taxa de bits aplica-se. Se nenhum corresponder, o HWEncoderX usa o perfil padrão ou ignora o arquivo de acordo com sua preferência.
+As regras permitem tratar cada tipo de vídeo de forma diferente, por exemplo converter H.264 e deixar intacto o vídeo HEVC. São criadas em **Perfil de conversão** com **+ Nova regra**.
+
+Cada ficheiro percorre as regras ativas de cima para baixo e usa a primeira que corresponder. **Se nenhuma regra corresponder** decide o que acontece aos restantes: **Usar perfil predefinido** ou **Ignorar ficheiro**.
+
+Uma regra tem duas partes:
+
+1. **Ficheiros a processar.** Contentores e codecs de entrada, gama dinâmica, tamanho e taxa de bits. **Ignorar vídeos que já cumprem o perfil** evita recodificar o que já tem o formato escolhido.
+2. **O que fazer com eles.** A operação, o formato de saída, a qualidade, as faixas e as [GPU](#várias-gpu-em-simultâneo).
 
 | Operação | Resultado | Exemplo |
 | --- | --- | --- |
-| Converter vídeo | Codifique com o codec selecionado e configure filtros, resolução e cor | H.264 a H.265 |
-| Recomprimir o vídeo | Recodificar com as propriedades originais do codec e do vídeo | HEVC 4K a HEVC 4K |
-| Manter o vídeo | Copie o vídeo com as faixas e o recipiente selecionados | Remover faixas de áudio indesejadas de um arquivo MKV |
+| **Converter vídeo** | Codifica no codec escolhido e permite alterar a resolução, a cor e os filtros | H.264 para H.265 |
+| **Recomprimir vídeo** | Codifica de novo com o codec e as características do original | HEVC 4K para HEVC 4K |
+| **Manter vídeo** | Copia o vídeo sem recodificar e aplica a seleção de faixas e contentor | Eliminar faixas de áudio de um MKV |
 
-### Regras de exemplo
+As alterações aplicam-se aos próximos trabalhos e às novas tentativas. Um vídeo que já está na fila mantém a regra e as GPU que tinha quando foi adicionado. Para lhe aplicar as novas, use **Cancelar em fila** e depois **Voltar a pôr na fila** em **Ocorrências**.
 
-| Regra | Entrada | Operação |
+<span id="regras-de-exemplo"></span>
+
+### Exemplos de regras
+
+| Regra | Entrada | Operação e saída |
 | --- | --- | --- |
-| H.264 a H.265 | MKV com H.264 | Converter para HEVC em MKV na resolução original |
-| Blu-ray AVC | ISO com H.264 | Converter para HEVC em MKV com áudio e legendas selecionados |
-| UHD | ISO ou MKV com HEVC | Recomprimir e preservar o alcance dinâmico |
-| Escolher idiomas | MKV com o codec que deseja manter | Manter as faixas de vídeo e filtro |
+| H.264 para H.265 | MKV com H.264 | **Converter vídeo**, HEVC, MKV, resolução original |
+| Blu-ray | ISO com H.264 | **Converter vídeo**, HEVC, MKV, idiomas escolhidos |
+| UHD | ISO ou MKV com HEVC | **Recomprimir vídeo**, que conserva a gama dinâmica |
+| Selecionar idiomas | MKV com qualquer codec | **Manter vídeo** e filtrar faixas |
 
-Defina a resolução de saída em Converter vídeo. Mantenha original preserva as dimensões do vídeo. Limites de resolução respeitam a proporção de aspecto. Para o material entrelaçado, verifique desentrelaçamento e teste um clipe antes de processar a série.
+**Resolução de saída** está disponível em **Converter vídeo**. **Original** mantém as dimensões e os limites, como 1080p, respeitam a proporção. Reduzir a resolução de um vídeo HDR converte-o para SDR. Para gravações de televisão ou DVD com linhas horizontais nos movimentos, ative **Desentrelaçar** e teste um excerto.
 
 ### Faixas e contentores
 
-MKV suporta mais tipos de áudio e legendas. Uma pista MP4 incompatível pode exigir MKV. HWEncoderX copia faixas selecionadas em seus codecs originais. Se um filtro remove todas as faixas de áudio válidas, o aplicativo pede que você reveja a seleção.
+Em **Áudio e legendas**, é possível manter todas as faixas ou **Filtrar por idioma**. O filtro usa o idioma declarado no ficheiro e mantém sempre as faixas sem idioma conhecido. Se o áudio predefinido for excluído, é substituído pela primeira faixa de áudio mantida com idioma identificado.
 
-Cada faixa é filtrada pela sua língua declarada. As faixas com uma língua desconhecida são mantidas. Você pode adicionar códigos de linguagem no perfil. Se o áudio padrão estiver excluído, o primeiro áudio retido com uma língua conhecida pode tornar- se o padrão.
+As faixas mantidas são copiadas sem recodificar. O contentor determina quais são compatíveis:
+
+| Contentor | Áudio | Legendas |
+| --- | --- | --- |
+| **MKV** | Quase todos os formatos. O áudio LPCM de Blu-ray e DVD é guardado como PCM padrão, sem perdas. | As de texto e as gráficas de Blu-ray e DVD. As de texto de MP4 são guardadas como SRT. |
+| **MP4** | AAC, AC-3, E-AC-3, MP3 e ALAC | Texto de MP4 |
+
+O MKV não suporta teletexto, CEA-608, TTML nem XSUB. Se uma faixa escolhida não for compatível com o contentor, o trabalho não continua e a mensagem indica qual é. A solução é escolher MKV ou excluir o idioma dessa faixa.
+
+### Vídeos ignorados
+
+Um vídeo ignorado não é um erro: a aplicação verificou que não deve ou não convém processá-lo. Em **Ficheiros**, o filtro **Ignorados** mostra o motivo de cada um. **Atividade → Ignorados** contém apenas os que são excluídos depois de entrarem na fila, por exemplo porque a saída ocupa mais do que o original.
+
+| Motivo | O que verificar |
+| --- | --- |
+| Contentor, codec de entrada ou gama dinâmica desativados | **Ficheiros a processar**, na regra ou no perfil |
+| Tamanho ou taxa de bits de entrada fora da condição | Os limites de **Tamanho e taxa de bits de entrada** |
+| Nenhuma regra corresponde ao ficheiro | **Se nenhuma regra corresponder** |
+| Já cumpre o perfil de saída | **Ignorar vídeos que já cumprem o perfil** |
+| O ficheiro já contém apenas as faixas escolhidas | Não há faixas para eliminar |
+| A saída ocupa mais ou excede a taxa de bits de vídeo do original | A qualidade escolhida é alta para esse ficheiro. Experimente **Dar prioridade à compressão** ou o modo percetual. |
+| Nenhuma definição cumpre o objetivo de qualidade e reduz o tamanho | O original já está muito comprimido para esse ecrã e essa distância |
+
+Para processar um ficheiro que as regras excluem, altere a regra ou o perfil, prima **Atualizar** em **Ficheiros** e depois **Processar**. Se o vídeo já tiver passado pela fila, o botão é **Tentar novamente**.
+
+<span id="aceleração-da-gpu-e-hdr"></span>
+
+## Várias GPU em simultâneo
+
+Com várias placas, o HWEncoderX converte um vídeo em cada uma. Não é preciso configurar nada: **Aceleração GPU** deteta e testa todas as que o contentor recebe, mesmo que sejam de fabricantes diferentes.
+
+**Vídeos em simultâneo** aparece quando há mais do que uma placa. **Automático · Um por GPU** usa todas as que estão ativadas. Um número menor limita a carga do servidor. Cada GPU converte um só vídeo, pelo que um número superior ao de placas não acrescenta trabalhos.
+
+| Estado | Significado |
+| --- | --- |
+| **Livre** | Aguarda um trabalho compatível. |
+| **A converter** | Processa um vídeo. |
+| **Reservada** | Não recebe novos trabalhos. |
+| **Não disponível** | Não responde ou não passa no teste de codificação. |
+| **A verificar…** | As suas funções estão a ser testadas ou há uma calibração em curso. |
+
+A GPU que fica livre assume o trabalho mais antigo que consegue fazer. Um vídeo que precise de uma placa ocupada não detém os restantes. **Manter vídeo** e a extração de títulos ISO não usam a GPU e são processados um de cada vez.
+
+### Reservar uma GPU
+
+Reservar uma placa deixa-a livre para outra aplicação, como um servidor multimédia. Em **Aceleração GPU**, desligue o respetivo interruptor. Se estiver a converter, termina o vídeo em curso e não recebe mais.
+
+A reserva mantém-se até o interruptor voltar a ser ligado. Com todas as placas reservadas, a fila aguarda.
+
+### Escolher as GPU de um perfil
+
+Por predefinição, cada vídeo usa a primeira GPU livre e compatível. Para enviar um tipo de vídeo para placas específicas, abra a regra ou o perfil predefinido e mude **GPU de processamento** para **Escolher GPU**. Selecione uma ou várias.
+
+Um exemplo é enviar os vídeos HDR para a placa mais potente e deixar os restantes em **Automático · Qualquer GPU ativada**. Os vídeos de uma regra só usam as GPU selecionadas. Se estiverem reservadas ou não responderem, os vídeos aguardam.
+
+A opção aparece com duas ou mais placas e não é apresentada em **Manter vídeo**.
+
+### Se uma GPU deixar de responder
+
+Quando uma conversão falha, a aplicação testa a placa com um vídeo gerado:
+
+- **A placa não responde.** O trabalho volta à fila e continua noutra GPU compatível. A placa passa a **Não disponível**, é verificada a cada poucos minutos e volta a receber trabalhos assim que responde. O Telegram avisa de ambas as mudanças se **Ocorrências** estiver ativado.
+- **A placa funciona.** O problema está no ficheiro ou nas definições. Se falhar ao preparar a conversão, é tentado outro percurso compatível e, se nenhum servir, o vídeo passa para **Ocorrências**. Se falhar durante a conversão, passa diretamente para **Ocorrências**.
+
+Um mesmo trabalho volta à fila por este motivo duas vezes, no máximo.
+
+### Adicionar ou retirar placas
+
+Ao mudar as placas do servidor, atribua-as também ao contentor:
+
+- **ProxMenux.** Abra **Gerenciar aplicativos OCI instalados**, escolha o HWEncoderX e **Modificar: editar recursos, rede, caminhos e GPU**. Em **Aceleração**, selecione a opção adequada. Depois use **Rever e aplicar** e confirme. No mesmo ecrã, **Núcleos de CPU** e **RAM em MiB** permitem dar mais recursos a um contentor com várias GPU.
+- **Docker Compose.** Altere `COMPOSE_FILE` em `.env` e repita `docker compose up -d --no-build`.
+
+## Fila de trabalhos
+
+A fila guarda os vídeos pendentes e distribui-os pelas GPU. É controlada a partir de **Atividade**, que separa os trabalhos em **Ativos**, **Concluídos**, **Ocorrências** e **Ignorados**.
+
+### Adicionar vídeos
+
+| Forma | Quando convém |
+| --- | --- |
+| **Ficheiros → Processar** | Para um vídeo específico |
+| **Analisar pasta** | Para adicionar de uma só vez tudo o que corresponde às regras |
+| **Modo automático** | Para processar os vídeos novos sem intervenção. Procura a cada 30 segundos. |
+
+**Analisar pasta** abre uma janela de confirmação com a pasta, o número de ficheiros e os perfis que serão aplicados. **Adicionar à fila** inicia a análise. Os vídeos que já constam do histórico não são repetidos.
+
+Um ficheiro que esteja a ser copiado é adicionado após 30 segundos sem alterações. Desativar o modo automático interrompe a procura, e os trabalhos que já estão na fila continuam.
+
+### Pausar, cancelar e repetir
+
+- **Pausar fila.** Os vídeos em curso terminam e não começa mais nenhum. A pausa mantém-se após um reinício. **Retomar fila** continua o processamento. As comparações de **Testar definições** são geradas mesmo com a fila em pausa.
+- **Cancelar em fila.** Retira todos os trabalhos em espera, após confirmação. Os que estão em curso continuam. Para interromper um deles, use **Cancelar** na respetiva linha.
+- **Repetir falhados.** Em **Ocorrências**, volta a adicionar os trabalhos com erro ou interrompidos cujo original não mudou.
+- **Voltar a pôr na fila.** Em **Ocorrências**, recupera os trabalhos cancelados cujo original não mudou.
+
+### Trabalhos em espera
+
+Quando um trabalho não pode começar, **Atividade** mostra o aviso **A fila está à espera.** ou, se estiverem a ser convertidos outros vídeos, **Há vídeos em espera.** Por baixo aparece o motivo do primeiro trabalho que não pode começar: falta espaço, as GPU estão reservadas ou não respondem, ou a placa não tem memória livre. Os restantes continuam.
+
+Se a pasta de entrada estiver vazia ou não estiver disponível, ou se a de saída não responder, toda a fila aguarda. Em todos os casos, os trabalhos começam sozinhos quando o motivo desaparece.
+
+### Espaço livre
+
+Antes de começar, cada trabalho verifica o espaço da pasta de saída:
+
+| Trabalho | Espaço livre aproximado |
+| --- | --- |
+| Conversão habitual | 1,2 vezes o tamanho do original |
+| HEVC em MKV que conserva HDR10, HDR10+ ou Dolby Vision | 3,5 vezes o tamanho do original |
+| Título de uma ISO | O tamanho do título, além do indicado acima |
+
+O modo percetual também precisa de espaço temporário em `/tmp`, no disco do contentor: cerca de 3 GB por análise e até 5 GB em vídeos 4K de 50 ou 60 fotogramas por segundo. As análises são feitas uma de cada vez, pelo que esta quantidade não aumenta com o número de GPU. O disco de 8 GB proposto pelo ProxMenux tem em conta essa utilização.
+
+Se faltar espaço, o trabalho aguarda. Só falha quando precisa de mais do que cabe em todo o disco de saída.
+
+### Reinícios e falhas de energia
+
+Os trabalhos que aguardavam continuam na fila depois de reiniciar o contentor ou de uma falha de energia. O que acontece aos que estavam em curso depende do modo:
+
+| Modo automático | Conversão interrompida |
+| --- | --- |
+| Ativado | Volta à fila e começa do início, duas vezes no máximo |
+| Desativado | Passa para **Ocorrências**, onde se pode usar **Repetir falhados** |
+
+Os ficheiros incompletos são eliminados no arranque. Um resultado guardado antes da falha conta como concluído. As amostras de **Testar definições** não são retomadas.
+
+### Verificações antes de guardar
+
+Um resultado só aparece na pasta de saída quando está completo. Antes disso, é verificado que:
+
+- a duração, o final do vídeo e o número de fotogramas correspondem ao original;
+- estão presentes todas as faixas escolhidas;
+- os metadados HDR são conservados, se o perfil o pedir;
+- o original não mudou durante a conversão.
+
+Os ficheiros existentes nunca são substituídos, nem mesmo em discos exFAT ou partilhas de rede sem ligações físicas.
 
 ## Qualidade e tamanho
 
-**Automatic · Standard usa os valores iniciais para o tipo de codificador e vídeo**. Priorizar a qualidade favorece detalhes. Priorizar a compressão busca maiores economias. Manual permite que você escolha o valor do codificador. O mesmo número tem significados diferentes em Intel QSV, NVIDIA NVENC e AMD VAAPI.
+O objetivo é reduzir o tamanho sem uma perda visível. Há três formas de escolher a qualidade, da mais simples à que oferece mais controlo:
 
-As economias dependem do material, compressão anterior, GPU e faixas retidas. Para comparar os resultados, use uma cena representativa da mesma fonte.
+| Forma | O que faz |
+| --- | --- |
+| **Modo percetual** | Mede cenas de cada vídeo e procura a definição adequada ao ecrã indicado |
+| **Automático** | Aplica uma definição de partida consoante a GPU, o codec e a resolução. **Padrão** equilibra qualidade e tamanho, **Dar prioridade à qualidade** conserva mais detalhe e **Dar prioridade à compressão** reduz mais. |
+| **Manual · Controlo de qualidade** | Permite escolher o valor do codificador. O mesmo número tem efeitos diferentes em Intel, NVIDIA e AMD. |
 
-### Modo percetual
-
-O modo percetual do HWEncoderX usa o VMAF para adaptar a conversão ou a recompressão de cada vídeo ao ecrã e à distância a que o vê. A GPU codifica cenas do original com várias definições. O motor de codificação compara as amostras e procura a definição que poupa mais espaço dentro dos limites de qualidade.
-
-**[Calcule a distância e verifique os limites de qualidade](modo-perceptual.md)**
-
-Se nenhuma definição reduzir o vídeo H.265 dentro dos limites de qualidade, o HWEncoderX verifica o filtro de áudio. Se o filtro remover faixas, copia o vídeo original e guarda as faixas selecionadas apenas se o ficheiro final for menor. Se mantiver todas as faixas de áudio, ignora a tarefa.
-
-### Alvos de compressão
-
-- **Redução de taxa de bits original.** Uma redução de 25% em um vídeo de 20 Mbps define um alvo de vídeo de 15 Mbps.
-- **Taxa de bits média máxima.** Defina um alvo de vídeo em Mbps.
-- **Tamanho total máximo.** Inclui vídeo, faixas retidas e o recipiente.
-
-O motor mede o resultado e regista se o objetivo foi atingido. Para vídeos individuais, descarta o resultado se o tamanho ou a taxa de bits do vídeo aumentar. O modo percetual também exige um ficheiro mais pequeno e a qualidade pretendida nas amostras. Os títulos ISO seguem as regras da secção seguinte.
+A poupança depende do original, da sua compressão anterior, da GPU e das faixas mantidas. Um vídeo independente cujo resultado ocupe mais do que o original, ou aumente a taxa de bits de vídeo, é ignorado.
 
 ### Comparador
 
-Abra um vídeo em Arquivos e selecione as configurações de Teste. Escolha a cena, duração e operação. Ambas as versões usam o mesmo clipe somente de vídeo. O corte pode se alinhar com os quadros de chaves. Compare quadros, reproduza os clipes ou baixe- os. As economias para uma amostra podem diferir do filme completo.
+**Testar definições** permite ver o efeito de um perfil numa cena antes de processar o vídeo. O vídeo tem de durar pelo menos 3 segundos e é necessária uma GPU que não esteja reservada.
+
+1. Em **Ficheiros**, abra um vídeo e prima **Testar definições**. A janela abre com as definições da regra correspondente ou com as do perfil predefinido. **Começar do zero** limpa-as e **Voltar às definições guardadas** recupera-as. Com uma regra de **Manter vídeo**, é preciso escolher a operação.
+2. Escolha a **Cena** e uma duração de 3 a 45 segundos. As cenas escuras, com grão ou com muito movimento são as mais exigentes.
+3. Prima **Gerar comparação**. O original e o resultado são apresentados sobre o mesmo excerto, sem áudio.
+4. Se o resultado for satisfatório, **Processar** converte o vídeo completo com essas definições. Para testar outras, abra **Configurar o perfil de saída** e gere outra comparação. Se a amostra ocupar mais ou não alcançar o objetivo de qualidade, **Alterar definições** abre essa mesma secção.
+
+A poupança apresentada corresponde a essa cena e pode variar no vídeo completo. As amostras são temporárias e não contam para a poupança total.
+
+### Modo percetual
+
+O modo percetual responde a uma pergunta: até que ponto se pode comprimir este vídeo sem que se note num determinado ecrã e a uma determinada distância. Compara cenas do original com várias versões comprimidas através do VMAF e escolhe a mais pequena que respeita os limites de qualidade.
+
+Ative-o na regra e indique o **Ecrã de destino**. Enquanto está ativo, é o próprio modo que escolhe a qualidade, em substituição dos objetivos de compressão.
+
+A página [Modo percetual](modo-perceptual.md) permite calcular a distância, mostra os limites e explica o que acontece quando nenhuma definição os cumpre.
+
+<span id="alvos-de-compressão"></span>
+
+### Objetivos de compressão
+
+**Objetivo de compressão (opcional)** fixa um limite quando o tamanho importa mais do que a qualidade:
+
+- **Redução da taxa de bits de vídeo (%).** Uma redução de 25% num vídeo de 20 Mbps estabelece um objetivo de 15 Mbps.
+- **Taxa de bits média objetivo (Mbps).** Fixa a taxa de bits do vídeo.
+- **Tamanho total objetivo (GB).** Inclui o vídeo, as faixas mantidas e o contentor.
+
+O resultado indica se o objetivo foi alcançado.
+
+### HDR e Dolby Vision
+
+**Cor e gama dinâmica** decide se o HDR do original é conservado ou convertido para SDR, para ecrãs que não o suportem.
+
+| Original | Conservar ao converter ou recomprimir | Outras opções |
+| --- | --- | --- |
+| HDR10 e HLG | Com HEVC de 10 bits e resolução original | Converter para SDR |
+| HDR10+ e Dolby Vision 8.1 | Com HEVC de 10 bits, MKV e resolução original | Converter para SDR ou deixar apenas HDR10 |
+| Dolby Vision 5 | Não disponível | Converter para SDR ou **Manter vídeo** |
+| Dolby Vision 7 e outros perfis | Não disponível | **Manter vídeo** |
+
+Cada GPU é testada em separado e as opções dependem dos testes em que passa. **Aceleração GPU → Compatibilidade e diagnóstico** mostra os pormenores.
 
 ## Imagens ISO
 
-1. Coloque o Blu-ray ou UHD ISO na pasta de entrada e habilite o ISO na regra aplicável.
+Uma imagem ISO de Blu-ray ou UHD contém vários títulos: o filme, os episódios de uma série ou os extras. O HWEncoderX extrai os escolhidos e processa-os como vídeos independentes.
 
-    !!! note "Nota"
-        **HWEncoderX** só aceita imagens ISO não cifradas. Não decifra discos nem remove proteções contra cópia.
+!!! note "Nota"
+    O **HWEncoderX** só suporta imagens ISO não cifradas. Não decifra discos nem elimina proteções anticópia.
 
-2. Selecione os codecs de entrada a aceitar. Uma ISO HEVC requer uma regra aceitando HEVC.
-3. Abra a ISO não criptografada em Arquivos. Reveja os títulos, áudio e legendas sugeridos. Você também pode mostrar todos os títulos e escolher quais processar.
-4. Selecione o processo usando o perfil. A digitalização automática seleciona títulos sugeridos que correspondem aos codecs habilitados.
+1. Na regra ou no perfil, ative **ISO** nos contentores de entrada e selecione o codec dos títulos. Um UHD usa normalmente HEVC e um Blu-ray, H.264.
+2. Copie a ISO para a pasta de entrada. Em **Ficheiros**, clique no nome da ISO para abrir a janela **Analisar ISO**. O botão **Processar** da lista adiciona diretamente os títulos sugeridos.
+3. Reveja os títulos sugeridos, com a duração, as faixas de áudio e as legendas. **Mostrar os … títulos** apresenta também os restantes.
+4. Prima **Processar segundo o perfil**.
 
-O motor extrai cada título para um ficheiro temporário e aplica a primeira regra de correspondência. Mantenha as cópias de vídeo do fluxo original. Converta e Recomprima, produza uma codificação verificada, mesmo que a saída cresça ou não o alvo perceptivo. A tarefa reporta o aviso.
+A análise da pasta e o modo automático adicionam os títulos sugeridos cujo codec está ativado.
 
-A análise perceptual prefere a menor opção que atenda ao alvo e economiza espaço. Se apenas resultados maiores atenderem ao alvo, ele escolhe o menor deles. Se nenhum atender ao alvo, ele favorece a maior qualidade medida entre os resultados menores. Se todos crescerem, ele escolhe a melhor qualidade medida. Quando a análise se esgota, o trabalho relata que ele usou Priorize a qualidade.
+O resultado de uma ISO é guardado sempre que passa nas verificações, mesmo que ocupe mais do que o original ou não alcance o objetivo de qualidade. O trabalho mostra o aviso correspondente. Para copiar o vídeo sem recodificar, use **Manter vídeo**.
 
-### Identificação do episódio
+<span id="identificação-do-episódio"></span>
 
-O sistema interpreta o nome do disco, consulta o TMDB, lê os títulos na tela e pode usar um índice específico de edição. O índice corresponde à lista de reprodução, tamanho e duração a uma estação e episódio. A ordem de disco pode diferir da ordem de transmissão.
+### Identificação dos episódios
 
-Uma série identificada é organizada por show e temporada. Por exemplo
+No disco de uma série, a ordem dos títulos pode ser diferente da ordem de emissão. Para os relacionar, a aplicação usa o nome do disco, o TMDB, os textos apresentados no próprio vídeo e, se existir, um índice da edição guardado em `/config/disc-index/`.
+
+Os episódios identificados são organizados por série e temporada:
 
 ```text
 Series/Serie 01/
@@ -203,65 +441,157 @@ Series/Serie 01/
     Serie 01 S01E06.mkv
 ```
 
-Quando uma partida é incerta, o título aguarda identificação em Processed. Abra o registro e confirme o episódio. Os índices de edição são armazenados em `/config/disc-index/`.
+Sem uma correspondência segura, o título fica pendente em **Processados**. Abra a respetiva ficha e confirme o episódio.
 
 ## Catálogo e metadados
 
-As imagens oficiais dos dois registos incluem a chave de aplicação do HWEncoderX para o TMDB. Pode pesquisar filmes e episódios e obter fichas e capas sem uma conta TMDB ou chave pessoal. A chave do projeto é pública e pode ser extraída da imagem. O servidor consulta o TMDB no idioma selecionado e reutiliza as imagens em cache. Em **Definições → Catálogo e metadados**, pode ver o estado do TMDB e **Verificar ligação**. O campo da chave só aparece se o servidor não tiver acesso.
+O catálogo acrescenta título, descrição e capa a cada resultado e pode organizar a pasta de saída para um servidor multimédia. Os dados provêm do TMDB. As imagens oficiais incluem o acesso, sem necessidade de conta nem de chave própria. **Verificar ligação**, em **Definições → Catálogo e metadados**, confirma que funciona.
 
-- **Automático · Título e ano exatos.** Correspondências verificadas permitem a organização de saída e exportação de metadados. Resultados ambíguos requerem revisão.
-- **Revisão em Processado.** Abra o registro, procure pelo título, verifique o ano e especifique a estação e o episódio para uma série. Confirme a correspondência e escolha quando exportar ou organizar.
+**Identificação de vídeos após a conversão** oferece duas opções:
 
-Exportar metadados cria arquivos e imagens NFO ao lado do vídeo. Organizar grupos de saída o resultado pelo conteúdo e exportar o registro. Bibliotecas compatíveis podem ler esses arquivos separados.
+- **Automática · Título e ano exatos.** É a opção predefinida. Se a correspondência for segura, organiza o resultado e guarda a respetiva ficha. Os casos duvidosos ficam pendentes de revisão.
+- **Rever em Processados.** Cada identificação é confirmada manualmente.
 
-O aplicativo preserva arquivos e imagens NFO existentes. Ele armazena e reutiliza cartazes e fotos de episódios. Atualizar as buscas de metadados por correspondências pendentes e atualiza registros que precisam de uma nova revisão de catálogo.
+Para identificar um vídeo, abra-o em **Processados**, procure o título e verifique o ano. Numa série, indique também a temporada e o episódio. Com a ficha confirmada:
 
-Dados e obras de arte vêm do TMDB. O HWEncoderX usa a API TMDB e não é endossado ou certificado pelo TMDB.
+- **Exportar metadados** cria o ficheiro NFO e as imagens junto do vídeo.
+- **Organizar saída** coloca-o também na pasta do respetivo filme ou série.
 
-### Assistência com IA
+Os NFO e as imagens já existentes são mantidos. **Atualizar metadados** repete a pesquisa dos vídeos pendentes.
 
-AI é opcional. Em Configurações, configure um provedor de Completações de Chat HTTPS, seu modelo e chave de API. Salve as configurações, verifique a conexão e habilite a assistência de IA. Em **Modelo**, escolha um modelo do fornecedor. Se a lista estiver indisponível, introduza o nome manualmente.
+O HWEncoderX usa a API do TMDB, mas não é certificado nem patrocinado pelo TMDB.
 
-A IA sugere um título e ano a partir do nome do ficheiro. Ela ajuda as pesquisas manuais e a identificação ISO quando a pesquisa regular falha. O TMDB fornece o registo confirmado. O reconhecimento de texto no ecrã é executado localmente. A solicitação de IA envia o nome do ficheiro.
+<span id="assistência-com-ia"></span>
+
+### Ajuda com IA
+
+A IA é opcional e ajuda com os nomes de ficheiro difíceis: propõe um título e um ano para pesquisar no TMDB, que fornece a ficha.
+
+Em **Definições → Ajuda com IA**, abra **Configurar o fornecedor de IA** e indique o URL, a chave e o modelo de um serviço HTTPS compatível com Chat Completions. Prima **Guardar fornecedor**, **Verificar IA** e ative **Ajuda com IA**.
+
+Cada consulta envia ao fornecedor o nome do ficheiro. O vídeo não sai do servidor.
 
 ### Telegram
 
-Em Definições → notificações de Telegram, insira o token bot e o chat ou ID do canal. Selecione eventos, habilite notificações e salve. Ao ativar as notificações pela primeira vez, o bot envia uma mensagem de boas-vindas com o logótipo do HWEncoderX. Pode guardá-lo e usá-lo como foto de perfil do bot em @BotFather. Selecione **Enviar teste** para o receber novamente.
+As notificações permitem acompanhar a fila sem abrir a aplicação.
 
-Uma mensagem de conclusão pode incluir obras de arte, formatos, GPU, tamanhos de entrada e saída e a mudança de tamanho. Um lote de títulos ISO produz um resumo quando termina. As notificações usam os registros do servidor e as mensagens do Telegram estão em espanhol.
+1. Em **Definições → Notificações do Telegram**, abra **Configurar bot e notificações**.
+2. Introduza o **Token do bot** e o **ID do chat ou canal**.
+3. Selecione as notificações: **Concluídos**, **Ocorrências** e **Identificação pendente**.
+4. Ative as notificações, prima **Guardar Telegram** e depois **Enviar teste**.
 
-## Aceleração da GPU e HDR
+A notificação de um vídeo concluído inclui os formatos, a GPU, o tamanho e a poupança. Um lote de títulos de uma ISO gera um único resumo. **Ocorrências** avisa também quando uma GPU deixa de responder e quando recupera. As notificações são enviadas em espanhol. A mensagem de boas-vindas e a de teste usam o idioma da interface.
 
-O HWEncoderX testa cada GPU com o driver e codificador instalados. As opções disponíveis dependem do dispositivo e do arquivo. Em Configurações, escolha uma GPU ou use a atribuição automática. Cada GPU física pode processar um trabalho de vídeo de cada vez. Intel QSV e VAAPI podem compartilhar o mesmo cartão.
+A mensagem de boas-vindas contém o logótipo do HWEncoderX, que pode ser usado como fotografia do bot no @BotFather.
 
-A conversão requer decodificação, filtragem e codificação compatíveis. O modo de cópia retém o vídeo sem recodificação. A aceleração da GPU mostra atividade, recursos e detalhes de compatibilidade. A calibração opcional usa clipes da biblioteca.
+## Idiomas
 
-Para HDR10, HDR10+ e Dolby Vision, verifique o caminho de preservação disponível. Dolby Vision 8.1 e HDR10+ requerem HevC de 10 bits verificados em MKV. Perfis com camadas de realce podem exigir Manter o vídeo. Para conversão SDR, escolha um método de mapeamento de tom. Verifique o intervalo de saída nos detalhes do resultado.
+O seletor no canto superior direito muda o idioma da interface, das datas e das fichas do catálogo. A escolha é guardada em cada navegador. Na primeira visita é usado o primeiro idioma compatível do navegador ou, se não houver nenhum, o inglês.
+
+Os idiomas disponíveis são espanhol, inglês, alemão, francês, italiano, português, eslovaco e sueco.
+
+<span id="o-que-muda-quando-você-seleciona-um-idioma"></span>
+
+### O que muda ao escolher um idioma
+
+- **Interface.** Mudam os menus e as mensagens. Os nomes de ficheiros, regras e dispositivos mantêm-se, tal como algumas mensagens técnicas de ferramentas externas.
+- **Processados.** As fichas do TMDB são apresentadas no idioma escolhido. Se faltar a tradução, aparece o título original ou os dados disponíveis.
+- **Novos trabalhos.** As fichas são guardadas no idioma do navegador que adiciona o trabalho. O modo automático usa o idioma com que foi ativado.
+- **Ficheiros existentes.** Os caminhos, os NFO e as capas guardados não mudam.
+- **Áudio e legendas.** Dependem de cada regra, não do idioma da interface.
+
+## Atualizar o HWEncoderX
+
+A atualização substitui a aplicação e mantém a configuração, a fila, as contas e os vídeos. O contentor é parado durante o processo: prima primeiro **Pausar fila** e aguarde que terminem os vídeos em curso. Depois, **Retomar fila** continua com os restantes. Para voltar a uma imagem anterior, é necessário restaurar a cópia de segurança de `/config` feita antes da atualização.
+
+**Com o ProxMenux**
+
+1. Em **OCI manager Apps (Technology Preview)**, abra **Gerenciar aplicativos OCI instalados** e escolha o HWEncoderX.
+2. Selecione **Atualizar a imagem com a configuração salva** e confirme.
+
+O ProxMenux cria uma cópia de segurança, substitui o sistema do contentor e verifica se a aplicação arranca. Se falhar, restaura a versão anterior. As atualizações também aparecem no ProxMenux Monitor.
+
+**Com o Docker Compose**
+
+Guarde uma cópia de `data/config` e execute no diretório do projeto:
+
+```bash
+git pull
+docker compose pull
+docker compose up -d --no-build
+```
+
+<span id="atualizar-para-o-hwencoderx-40"></span>
+
+### A partir da versão 3
+
+A versão 4 é uma aplicação diferente, com interface web e configuração própria. É instalada à parte, pelo que a versão 3 continua disponível caso queira voltar a ela.
+
+1. Anote as pastas que a versão 3 usa e guarde o respetivo ficheiro Compose ou comando de arranque. Quando terminar o vídeo em curso, pare o contentor.
+2. Siga [Preparar o servidor](#preparar-o-servidor) num diretório novo. Use os mesmos originais e uma pasta de saída fora da entrada. Se a versão 3 guardava os ficheiros `_HEVC` junto dos originais, mova-os para fora da entrada para que não sejam processados de novo.
+3. Volte a criar as regras em **Perfil de conversão** e configure o Telegram em **Definições**. Teste um vídeo antes de ativar o **Modo automático**.
+
+Para voltar à versão 3, pare o contentor da versão 4 e inicie o anterior. Para a manter, fixe a imagem `macrimi/hwencoderx:3.0`.
+
+### A partir de uma imagem 4.0 anterior
+
+Atualize como em qualquer outra versão. Se a instalação usar a variável `HWENCODERX_TOKEN`, substitua-a primeiro por `HWENCODERX_ADMIN_PASSWORD` com uma palavra-passe de pelo menos 8 caracteres. As contas de `/config/admins.json` são mantidas.
 
 ## Resolução de problemas
 
-| Sintomas | Verificar |
+Os erros são consultados em **Atividade → Ocorrências**. **Ver detalhes** mostra a mensagem completa quando é longa.
+
+### Acesso e pastas
+
+| Mensagem ou sintoma | Solução |
 | --- | --- |
-| A pasta parece vazia | Verifique a montagem do NAS, o caminho de entrada e as permissões. Selecione Atualizar. |
-| Um vídeo não entra na fila | Reveja a primeira regra de correspondência, codecs, formatos, intervalo e limiares. |
-| Uma ISO não é processada | Verifique se a ISO e o codec para cada título estão habilitados. Revise os títulos sugeridos. |
-| O registro aparece em outra língua | Aguarde a tradução para carregar. Verifique TMDB e disponibilidade de dados para esse idioma. |
-| Um filme ainda precisa de identificação. | Confirmar o título e ano em Processed. Para uma série, também verifique a temporada e episódio. |
-| Falha ao preservar o HDR | Verifique o caminho e os detalhes de erro disponíveis em Problemas. |
-| As poupanças aparecem sem espaço livre adicional | A redução compara os tamanhos de saída com os originais retidos. |
-| Os gráficos mostram zero | Verifique se há trabalhos ativos. As métricas de transcodificação refletem a atividade atual. |
+| Nome de utilizador ou palavra-passe incorretos | Na primeira instalação, use `admin` e a palavra-passe inicial. Se existirem contas em `/config`, a palavra-passe inicial não tem efeito. |
+| Demasiadas tentativas. Aguarde antes de tentar novamente | Aguarde entre 1 e 15 minutos, consoante as tentativas. |
+| A palavra-passe está correta, mas o acesso volta a ser pedido | Com `HWENCODERX_SECURE_COOKIES=1` só é possível entrar por HTTPS. |
+| A pasta de entrada não está disponível, ou aparece vazia | Verifique a montagem do NAS e as [permissões](#permissões-das-pastas). Depois, prima **Atualizar**. |
+| Ficheiro recente: aguarde pelo menos 30 segundos após a última escrita | O ficheiro está a ser copiado. Aguarde que termine. |
+| Não foi possível analisar | Verifique se o ficheiro se reproduz e se a aplicação o consegue ler. Ao adicioná-lo manualmente a partir de **Ficheiros**, é analisado de novo. |
 
-## Manutenção dos idiomas
+### Fila em espera
 
-O seletor está em `hwencoderx/static/index.html`. O script `i18n.js` carrega os dicionários JSON de `static/locales/` e usa o espanhol como idioma de origem. Mantenha os marcadores como `{v1}` e verifique as etiquetas de acessibilidade.
+| Mensagem | Solução |
+| --- | --- |
+| A pasta de entrada está vazia ou não está disponível | Verifique a montagem do NAS e as [permissões](#permissões-das-pastas). A fila continua sozinha quando a pasta volta a mostrar os originais. |
+| A pasta de saída não está disponível | Verifique a montagem da saída. A fila continua sozinha quando a pasta responde. |
+| Não há espaço suficiente na pasta de saída | Liberte [espaço](#espaço-livre). A mensagem indica quanto é necessário. |
+| Não há espaço livre suficiente para a análise percetual | Liberte espaço no disco do contentor ou aumente-o. |
+| Todas as GPU estão reservadas, ou as compatíveis com o trabalho estão reservadas | Ligue o interruptor de uma placa em **Aceleração GPU**. Para usar outra, altere **GPU de processamento** na regra e [volte a pôr o vídeo na fila](#regras-de-conversão). |
+| As GPU escolhidas para o trabalho não são detetadas | A placa indicada na regra não está no contentor. [Atribua-a](#adicionar-ou-retirar-placas), ou escolha outra na regra e [volte a pôr o vídeo na fila](#regras-de-conversão). |
+| A GPU não responde. É verificada a cada poucos minutos | Se não recuperar, verifique o controlador no servidor e reinicie o contentor. |
+| A GPU não tem memória livre suficiente para o trabalho | Outra aplicação ocupa a memória da placa. O trabalho começa quando esta for libertada. |
 
-A API recebe `X-HWEncoderX-Language`. O módulo `catalog.py` associa o código de idioma à localização de TMDB. O módulo `library.py` guarda as traduções em `localized_catalog`, separadas das fichas confirmadas. A transferência decorre em segundo plano. Em caso de falha temporária, o sistema tenta novamente após cinco minutos.
+### Conversões com erro
 
-Para adicionar um idioma, crie uma opção, o dicionário JSON e uma entrada em `catalog.LANGUAGES`. Verifique a mudança de idioma, a memorização, as mensagens dinâmicas e a visualização móvel. Teste um filme e um episódio com TMDB e metadados locais.
+| Mensagem | Solução |
+| --- | --- |
+| É necessária uma GPU compatível para processar vídeos | Verifique se o contentor recebe a placa e use **Verificar GPU**. |
+| Nenhuma GPU passa no teste do percurso de vídeo completo | A placa não suporta essa combinação de formato, filtros e codec. Experimente outro codec de saída ou retire os filtros. |
+| Nenhuma faixa de áudio corresponde aos idiomas selecionados | Adicione na regra um dos idiomas do ficheiro. |
+| O MKV não suporta as legendas da faixa… | Exclua esse idioma de legendas na regra. |
+| MP4: a faixa de áudio… não está ativada | Escolha **MKV** como contentor. |
+| O original mudou desde que foi adicionado à fila | Volte a adicionar o ficheiro quando deixar de mudar. |
+| O vídeo de saída está incompleto | Verifique se o original se reproduz até ao fim e tente novamente. |
+| A saída já existe. Não será substituída | Há outro ficheiro com esse nome na saída. Mova-o ou mude-lhe o nome. |
+| O trabalho precisa de mais espaço do que a pasta de saída tem | Use um disco maior para `/output`. |
+| Conservar HDR requer HEVC/H.265, 10 bits ou MKV | Ajuste o formato de saída de acordo com [HDR e Dolby Vision](#hdr-e-dolby-vision). |
+| A imagem está cifrada | Use uma ISO não cifrada. |
+| Um dos títulos selecionados usa um codec desativado para ISO | Selecione esse codec de entrada na regra que aceita ISO. |
+| Interrompido ao reiniciar; pode tentar novamente | Use **Repetir falhados**. |
 
-```bash
-python -m unittest discover -s tests
-node tests/test_gpu_ui.cjs
-```
+### Catálogo
 
-A validação do perfil da GPU abrange testes e medições de qualidade. A referência técnica explica a implantação, dependências e variáveis de configuração. [Validação do perfil da GPU](validacion-perfiles-gpu.md) [Referência técnica](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md)
+| Sintoma | Solução |
+| --- | --- |
+| Um filme continua pendente de identificação | Confirme o título e o ano em **Processados**. Numa série, também a temporada e o episódio. |
+| A ficha aparece noutro idioma | Aguarde que a tradução seja carregada. O TMDB pode não a ter. |
+
+## Mais informações
+
+- [Modo percetual](modo-perceptual.md): distância, limites e medições.
+- [Validação das GPU](validacion-perfiles-gpu.md): resultados com três placas.
+- [Referência técnica](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md) (em inglês): variáveis, implementação e desenvolvimento.

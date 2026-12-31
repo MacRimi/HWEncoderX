@@ -18,6 +18,4 @@ def failure(exc):
         return {'state': 'failed', 'reason': 'El motor instalado pierde o modifica los metadatos HDR estáticos.'}
     if any(x in lower for x in ('driver', 'libcuda', 'libnvidia', 'libmfx', 'libvpl')):
         return {'state': 'failed', 'reason': 'El controlador o runtime instalado no permite completar esta ruta.'}
-    if 'varias gpu' in lower:
-        return {'state': 'not_tested', 'reason': 'Falta una selección Vulkan inequívoca para este dispositivo.'}
     return {'state': 'failed', 'reason': 'No supera la codificación/verificación con el motor y controlador instalados.', 'detail': message[-600:]}

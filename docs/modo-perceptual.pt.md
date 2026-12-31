@@ -1,14 +1,14 @@
 # Modo percetual
 
-O modo percetual do HWEncoderX usa o VMAF para adaptar a conversão ou a recompressão de cada vídeo ao ecrã e à distância a que o vê. A GPU codifica cenas do original com várias definições. O motor de codificação compara as amostras e procura a definição que poupa mais espaço dentro dos limites de qualidade.
+O modo percetual ajusta a compressão de cada vídeo ao ecrã em que é visto e à distância a partir do sofá. A GPU codifica cenas do original com várias definições. O HWEncoderX compara cada amostra com o original através do VMAF e procura a definição que mais espaço poupa dentro dos limites de qualidade.
 
 ## A que distância vê televisão?
 
-Meça a distância **D** entre o ecrã e os seus olhos quando está no sofá. O tamanho em polegadas indica a diagonal. O HWEncoderX calcula a altura **H** do ecrã e divide D por H. Mova os controlos para ver como muda o modelo.
+Meça a distância **D** entre o ecrã e os seus olhos quando está sentado no sofá. O tamanho em polegadas indica a diagonal. O HWEncoderX calcula a altura **H** do ecrã e divide D por H. Mova os controlos para ver como muda o modelo.
 
 <div class="viewing" data-viewing>
   <div class="diagram">
-    <img src="../../assets/viewing-distance.png" alt="Distância entre o televisor e os olhos de uma pessoa sentada no sofá" width="2172" height="724">
+    <img src="../../assets/viewing-distance.png" alt="Distância entre o ecrã e os olhos de uma pessoa sentada no sofá" width="2172" height="724">
     <span class="height">H = <b data-height>0,81</b> m</span>
     <span class="distance">D = <b data-distance>3,00</b> m</span>
   </div>
@@ -24,47 +24,62 @@ Meça a distância **D** entre o ecrã e os seus olhos quando está no sofá. O 
   <p>Exemplo para um ecrã 4K de 16:9. A ilustração é esquemática. O resultado mostra o modelo e os limites de perda média e P95 em SDR.</p>
 </div>
 
-Um ecrã de 65 polegadas tem cerca de 81 cm de altura. A 3 m, a distância equivale a 3,71 alturas do ecrã. A 1,5 m equivale a 1,85. De perto, os detalhes e os defeitos ocupam mais espaço no campo visual. Na opção personalizada, o HWEncoderX usa o modelo 4K 1,5H abaixo de 2,25H e o modelo 3H a partir desse valor. O Full HD usa 3H.
+Um ecrã de 65 polegadas tem cerca de 81 cm de altura. A 3 m, a distância equivale a 3,71 alturas do ecrã. A 1,5 m equivale a 1,85. De perto, os detalhes e os defeitos ocupam mais espaço no campo visual. Em **Personalizado**, o HWEncoderX usa o modelo 4K de 1,5H abaixo de 2,25H e o de 3H a partir desse valor. O Full HD usa 3H.
 
 ## Como se mede a perda de qualidade
 
-**VMAF** (*Video Multi-Method Assessment Fusion*) é uma métrica de qualidade visual que a Netflix desenvolveu com investigadores universitários e publicou como [projeto de código aberto no GitHub](https://github.com/Netflix/vmaf). Os modelos combinam medições da imagem para estimar como os espectadores avaliariam a qualidade do vídeo. O treino baseia-se em avaliações recolhidas em condições controladas. Uma textura que perde detalhe ou um céu onde aparecem faixas de cor podem baixar a pontuação.
+O **VMAF** (*Video Multi-Method Assessment Fusion*) é uma métrica de qualidade visual que a Netflix desenvolveu com investigadores universitários e publicou como [projeto de código aberto no GitHub](https://github.com/Netflix/vmaf). Os seus modelos combinam medições da imagem para estimar como os espectadores avaliariam a qualidade do vídeo. São treinados com avaliações recolhidas em condições controladas. Uma textura que perde detalhe ou um céu onde aparecem faixas de cor podem baixar a pontuação.
 
 O HWEncoderX escolhe o modelo VMAF em função do ecrã de destino e da gama dinâmica do vídeo (SDR ou HDR). A partir de 48 fotogramas por segundo, usa a variante para taxas de fotogramas elevadas.
 
-Num filme de 90 minutos, o HWEncoderX recolhe seis amostras distribuídas pelo vídeo. Alinha os fotogramas e compara o original consigo próprio e com cada versão comprimida. Para uma TV 4K, avalia ambas as imagens em 3840 × 2160. Em HDR10+ e Dolby Vision 8.1 mede a camada HDR compatível e verifica os metadados em separado.
+Num filme de 90 minutos, o HWEncoderX recolhe seis amostras distribuídas pelo vídeo. Alinha os fotogramas e compara o original consigo próprio e com cada versão comprimida. Para uma TV 4K, apresenta ambas as imagens a 3840 × 2160 durante a análise. Em HDR10+ e Dolby Vision 8.1, mede a camada HDR compatível e verifica os metadados em separado.
 
-A perda por fotograma é a pontuação de referência menos a do resultado. As diferenças negativas contam como zero. Passar de 98 para 94 significa perder 4 pontos. A **média** resume a cena. O **percentil 95 (P95)** revela perdas que a média pode ocultar. Um P95 de 7 pontos significa que pelo menos 95% dos fotogramas medidos perderam 7 pontos ou menos.
+A perda de cada fotograma é a pontuação de referência menos a do resultado. Se a diferença for negativa, conta como zero. Passar de 98 para 94 significa perder 4 pontos. A **média** resume a cena. O **percentil 95 (P95)** ajuda a detetar perdas que a média pode ocultar. Um P95 de 7 pontos significa que pelo menos 95% dos fotogramas medidos perderam 7 pontos ou menos.
 
 ## Origem dos limites
 
-O HWEncoderX definiu estes limites com base em testes de compressão com várias GPU. O VMAF fornece as pontuações. O projeto define a perda aceitável para cada condição de visualização. Ambos os limites aplicam-se a cada cena. Os valores máximos podem ocorrer em cenas diferentes. Os pontos VMAF não medem a poupança nem garantem imagens idênticas.
+O VMAF fornece as pontuações. O HWEncoderX fixa a perda aceitável com base em [testes de compressão com três GPU](validacion-perfiles-gpu.md). Em cada cena, a média e o P95 têm de ficar dentro dos respetivos limites. A pior média e o pior P95 podem surgir em cenas diferentes. Os valores são pontos VMAF e o seu cumprimento indica que as amostras passaram no teste.
 
-| Visualização / Modelo | Objectivo SDR | Alvo HDR |
+| Ecrã / Modelo | Objetivo SDR | Objetivo HDR |
 | --- | ---: | ---: |
 | Full HD · 3H | 3,5 / 7 | 5 / 9 |
-| 4K à distância normal de visão · 3H | 6 / 9 | 7,5 / 11 |
+| 4K à distância habitual · 3H | 6 / 9 | 7,5 / 11 |
 | 4K de perto · 1,5H | 3 / 6 | 4 / 8 |
 
-Em 4K à distância habitual, o limite de perda média em SDR é de 6 pontos. No vídeo 1 com NVIDIA, reduzir o limite para 4,5 pontos fez a poupança de vídeo do excerto passar de 94,67% para 91,04%. A perda média máxima desceu de 5,95 para 4,34 pontos.
+Em 4K à distância habitual, o limite de perda média em SDR é de 6 pontos. Com um limite de 4,5 pontos, testado com NVIDIA no vídeo de teste 1, a poupança de vídeo do excerto passou de 94,67% para 91,04%. A perda média máxima desceu de 5,95 para 4,34 pontos. Esta comparação mostra o espaço que custou conservar mais detalhe nesse excerto.
 
-## Um vídeo em três ecrãs
+<span id="um-vídeo-em-três-ecrãs"></span>
+
+## O mesmo vídeo em três condições de visualização
 
 Uma amostra H.264 de 1920 × 960 convertida para HEVC com Intel Quick Sync (ICQ 14) ocupou menos 30,69%.
 
-| Visualização / Modelo | Média / P95 | SDR | Resultado |
+| Ecrã / Modelo | Perda média / P95 | Limite SDR | Resultado |
 | --- | ---: | ---: | --- |
 | Full HD · 3H | 3,40 / 4,30 | 3,5 / 7 | Cumpre ambos |
-| 4K à distância normal de visão · 3H | 6,52 / 7,63 | 6 / 9 | Excede a média |
+| 4K à distância habitual · 3H | 6,52 / 7,63 | 6 / 9 | Excede o limite da média |
 | 4K de perto · 1,5H | 5,89 / 7,16 | 3 / 6 | Excede ambos |
+
+Se o vídeo for visto numa TV 4K à distância habitual, o modo percetual procura outra definição. Se escolher Full HD, esta definição cumpre os dois limites. A poupança no ficheiro completo depende das restantes cenas, das faixas de áudio e das legendas.
 
 ## Configurar uma regra
 
-No perfil de conversão, escolha converter ou recomprimir, ative o modo percetual e selecione o ecrã. Para um filme 1080p numa TV 4K, escolha a distância e mantenha a resolução original. A análise simula a reprodução em 4K e o ficheiro continua em 1080p.
+1. Em **Perfil de conversão**, abra uma regra com **Converter vídeo** ou **Recomprimir vídeo**.
+2. Ative **Modo percetual** e escolha o **Ecrã de destino**: **Full HD · 1080p**, **4K · Distância habitual**, **4K · Visualização próxima** ou **Personalizado**, que pede as polegadas e a distância.
+3. Em **Resolução de saída**, deixe **Original**. Um filme 1080p para uma TV 4K continua em 1080p, e a análise simula a sua reprodução em 4K. Na conversão para SDR, **Automática · Segundo a visualização** permite que a análise escolha também uma resolução inferior.
+4. Guarde a regra e use **Ficheiros → Testar definições** para examinar uma cena antes de processar o vídeo completo.
 
-A análise dura até 90 segundos. Para um vídeo independente, o HWEncoderX mantém o original se nenhuma definição poupar espaço e respeitar ambos os limites. Verifica também o tamanho e o débito do resultado. Numa ISO, a prioridade é concluir o título e indicar desvios. Em Ficheiros pode comparar uma cena.
+A análise dura até 90 segundos por vídeo e precisa de [espaço temporário no disco do contentor](guia-hwencoderx.md#espaço-livre).
 
-Se nenhuma definição reduzir o vídeo H.265 dentro dos limites de qualidade, o HWEncoderX verifica o filtro de áudio. Se o filtro remover faixas, copia o vídeo original e guarda as faixas selecionadas apenas se o ficheiro final for menor. Se mantiver todas as faixas de áudio, ignora a tarefa.
+### Se nenhuma definição cumprir os limites
+
+| Vídeo | Resultado |
+| --- | --- |
+| Vídeo independente | É ignorado e o original é mantido. |
+| **Recomprimir vídeo** em H.265 com um filtro de áudio que elimina faixas | O vídeo é copiado intacto com as faixas escolhidas. O resultado só é guardado se ocupar menos espaço. |
+| Título de uma ISO | É guardada a melhor opção medida, com um aviso. |
+
+Numa ISO, é preferido o resultado mais pequeno que cumpre os limites e poupa espaço. Se os limites só forem cumpridos com ficheiros maiores, é escolhido o mais pequeno deles. Se nenhuma opção os cumprir, é escolhida a de melhor qualidade entre as que poupam espaço ou, se todas aumentarem o tamanho, a de melhor qualidade medida. Quando a análise não termina a tempo, é aplicado **Dar prioridade à qualidade**.
 
 ## Fontes e medições
 

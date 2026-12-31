@@ -11,7 +11,7 @@ from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import media
+from . import media, tracks
 
 # libbluray 1.x public ABI (libbluray/bluray.h). Keep native parsing outside
 # the API process. The library owns the structures until bd_free_title_info.
@@ -179,9 +179,9 @@ def inspect(path):
     return json.loads(result.stdout)
 
 
-def stream_title(lib, handle, output):
+def stream_title(lib, handle, output, limit=None):
     buffer = c.create_string_buffer(192 * 4096)
-    while True:
+    while limit is None or output.tell() < limit:
         count = lib.bd_read(handle, buffer, len(buffer))
         if count < 0:
             raise ValueError('Error leyendo los bloques del título.')
@@ -239,12 +239,28 @@ def only_mpeg2_startup_warning(errors):
         rb'(?:\s+Last message repeated \d+ times)?', message)) and not errors.read(1)
 
 
+def lpcm_codecs(lib, handle, title, work):
+    """Matroska needs disc PCM with its samples reordered. Keep the bit depth found in the title."""
+    if not any(track['codec'] in tracks.LPCM for track in title['audio']):
+        return {}
+    start = Path(work) / 'start.m2ts'
+    with start.open('wb') as output:
+        stream_title(lib, handle, output, limit=32 * 1024**2)
+    if not lib.bd_select_playlist(handle, title['playlist']):
+        raise ValueError('No se pudo volver a abrir el título.')
+    streams = json.loads(media.run([media.FFPROBE, '-v', 'error', '-f', 'mpegts', '-probesize', '32M', '-analyzeduration', '20000000',
+                                    '-select_streams', 'a', '-show_entries', 'stream=id,codec_name,sample_fmt', '-of', 'json', str(start)]))['streams']
+    start.unlink()
+    return {int(stream['id'], 16): tracks.output_codec(stream) for stream in streams if tracks.converted(stream)}
+
+
 def extract(lib, handle, title, target):
     if not lib.bd_select_playlist(handle, title['playlist']):
         raise ValueError('No se pudo abrir el título seleccionado.')
     # Stream the actual playlist, including clip boundaries. FFmpeg's bluray
     # protocol applies a minimum duration and can reject short discs entirely.
     with tempfile.TemporaryDirectory() as work, tempfile.TemporaryFile() as errors:
+        lpcm = lpcm_codecs(lib, handle, title, work)
         metadata = Path(work) / 'chapters.ffmeta'
         chapters = title['chapters']
         end = round(title['duration'] * 90000)
@@ -261,6 +277,8 @@ def extract(lib, handle, title, target):
             for index, track in enumerate(title[kind]):
                 args.extend(['-map', f"0:i:{track['pid']}",
                              f'-metadata:s:{stream_type}:{index}', 'language=' + track['language']])
+                if track['codec'] in tracks.LPCM:
+                    args.extend([f'-c:{stream_type}:{index}', lpcm.get(track['pid'], 'pcm_s24le')])
         args.extend(['-f', 'matroska', str(target)])
         with subprocess.Popen(args, stdin=subprocess.PIPE, stderr=errors) as mux:
             try:

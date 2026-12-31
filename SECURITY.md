@@ -13,6 +13,6 @@ Include the affected version or image digest, deployment method, required access
 ## Deployment
 
 - The panel uses HTTP on port 8098. The sample Compose file binds to loopback by default. Restrict access to trusted clients and use an HTTPS reverse proxy for access over untrusted networks.
-- Administrators sign in with a username and password. The session cookie uses `HttpOnly` and `SameSite=Strict`. The app adds `Secure` when it sees HTTPS. See [administrator and session settings](TECHNICAL.md#administrators-and-sessions).
+- Administrators sign in with a username and password. The session cookie uses `HttpOnly` and `SameSite=Strict`. The app adds `Secure` when the request uses HTTPS, or in every case with `HWENCODERX_SECURE_COOKIES=1`. See [administrator and session settings](TECHNICAL.md#administrators-and-sessions).
 - Restrict access to `/config` and its backups. The directory contains password hashes, provider credentials and the job history. Keep input read-only and use separate writable output and configuration directories.
-- Review the external services you enable. Catalogue searches send title information to TMDB. Optional AI assistance sends filenames to the configured provider. Telegram notifications can include titles and artwork.
+- Review the external services you enable. Catalog searches send title information to TMDB. Optional AI assistance sends filenames to the configured provider. Telegram notifications can include titles and artwork.

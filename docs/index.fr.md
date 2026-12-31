@@ -1,10 +1,8 @@
 <div class="intro" markdown="1">
 
-# Documentation de HWEncoderX
-
 <div class="intro-feature" markdown="1">
 
-Pour convertir ou recompresser une vidéo, HWEncoderX compare des extraits avec VMAF et recherche le réglage qui économise le plus d’espace dans les limites de qualité associées à votre écran et à votre distance de visionnage.
+HWEncoderX convertit et recomprime des vidéos avec le GPU du serveur. Le mode perceptuel s’appuie sur VMAF pour comparer des scènes de l’original à leurs versions compressées et recherche la plus forte économie qui respecte les limites de qualité pour l’écran et la distance de visionnage.
 
 [Mode perceptuel](modo-perceptual.md){ .md-button .md-button--primary }
 
@@ -13,42 +11,52 @@ Pour convertir ou recompresser une vidéo, HWEncoderX compare des extraits avec 
 <div class="intro-links" markdown="1">
 
 - [Préparer le serveur](guia-hwencoderx.md#préparer-le-serveur)
+- [Traiter la première vidéo](guia-hwencoderx.md#traiter-la-première-vidéo)
 - [Mettre à jour HWEncoderX](guia-hwencoderx.md#mettre-à-jour-hwencoderx)
-- [Traiter votre première vidéo](guia-hwencoderx.md#première-tâche)
 
 </div>
 
 </div>
 
-## Que souhaitez-vous faire ?
+## Que souhaitez-vous faire ?
 
 <div class="grid cards" markdown="1">
 
--   **[Convertir H.264 en H.265](guia-hwencoderx.md#exemples-de-règles)**
+-   **[Convertir du H.264 en H.265](guia-hwencoderx.md#exemples-de-règles)**
 
-    Choisissez le codec de sortie, conservez la résolution originale et sélectionnez les pistes audio et sous-titres.
+    Choisir le codec de sortie, garder la résolution d’origine et sélectionner les pistes audio et les sous-titres.
 
--   **[Traiter une image ISO Blu-ray ou UHD](guia-hwencoderx.md#images-iso)**
+-   **[Utiliser plusieurs GPU](guia-hwencoderx.md#utiliser-plusieurs-gpu)**
 
-    Passez en revue les titres sur un disque non chiffré et voyez comment HWEncoderX identifie et organise les épisodes.
+    Convertir une vidéo sur chaque carte, en réserver une à une autre application et choisir celles qu’utilise chaque règle.
 
--   **[Calculer la distance et vérifier les seuils de qualité](modo-perceptual.md)**
+-   **[Gérer la file d’attente](guia-hwencoderx.md#file-dattente)**
 
-    Indiquez la taille du téléviseur et la distance depuis le canapé pour connaître le modèle VMAF utilisé.
+    Scanner le dossier, mettre en pause, annuler les tâches en attente et relancer les échecs.
 
--   **[Identifier les films et les épisodes](guia-hwencoderx.md#catalogue-et-métadonnées)**
+-   **[Calculer la distance et les limites de qualité](modo-perceptual.md)**
 
-    Configurez TMDB, examinez les correspondances et enregistrez les métadonnées et les affiches à côté de la vidéo.
+    Indiquer la taille du téléviseur en pouces et la distance depuis le canapé pour savoir quel modèle VMAF s’applique.
+
+-   **[Traiter une ISO Blu-ray ou UHD](guia-hwencoderx.md#images-iso)**
+
+    Choisir les titres d’un disque non chiffré et identifier les épisodes d’une série.
+
+-   **[Identifier des films et des épisodes](guia-hwencoderx.md#catalogue-et-métadonnées)**
+
+    Interroger TMDB, vérifier les correspondances et enregistrer les fiches et les jaquettes à côté de la vidéo.
 
 </div>
 
-## Tâches courantes
+## Questions fréquentes
 
-- [Modifier le langage de l'interface et des métadonnées](guia-hwencoderx.md#langues)
-- [Comparer l'original et le résultat](guia-hwencoderx.md#comparateur)
-- [Recevoir les notifications Telegram](guia-hwencoderx.md#telegram)
-- [Dépanner la file d'attente et GPU](guia-hwencoderx.md#dépannage)
+- [Donner accès aux dossiers](guia-hwencoderx.md#droits-daccès-aux-dossiers)
+- [Savoir pourquoi une vidéo est ignorée](guia-hwencoderx.md#vidéos-ignorées)
+- [Comparer l’original et le résultat](guia-hwencoderx.md#comparateur)
+- [Recevoir des notifications Telegram](guia-hwencoderx.md#telegram)
+- [Changer la langue de l’interface et des fiches](guia-hwencoderx.md#langues)
+- [Résoudre les incidents](guia-hwencoderx.md#dépannage)
 
-## Résultats des essais
+## Résultats des tests
 
-Le [rapport de validation](validacion-perfiles-gpu.md) présente les résultats de films complets et d’extraits testés sur trois GPU. Les essais ont porté sur la NVIDIA Quadro P1000, l’Intel Alder Lake-P GT1 (UHD Graphics) et l’AMD Rembrandt Radeon 680M.
+Le [rapport de validation](validacion-perfiles-gpu.md) réunit les résultats obtenus sur des films complets et des extraits avec trois GPU : une NVIDIA Quadro P1000, un Intel Alder Lake-P GT1 (UHD Graphics) et une AMD Rembrandt Radeon 680M.

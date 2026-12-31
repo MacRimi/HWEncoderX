@@ -1,10 +1,8 @@
 <div class="intro" markdown="1">
 
-# HWEncoderX documentation
-
 <div class="intro-feature" markdown="1">
 
-When converting or recompressing video, HWEncoderX compares samples with VMAF to find the setting that saves the most space within the quality limits for your screen and viewing distance.
+HWEncoderX converts and recompresses videos on the server’s GPU. Perceptual mode uses VMAF to compare scenes from the original with their compressed versions and finds the largest saving within the quality limits for your screen and viewing distance.
 
 [Perceptual mode](modo-perceptual.md){ .md-button .md-button--primary }
 
@@ -13,8 +11,8 @@ When converting or recompressing video, HWEncoderX compares samples with VMAF to
 <div class="intro-links" markdown="1">
 
 - [Set up the server](guia-hwencoderx.md#set-up-the-server)
-- [Update HWEncoderX](guia-hwencoderx.md#update-hwencoderx)
 - [Process your first video](guia-hwencoderx.md#first-job)
+- [Update HWEncoderX](guia-hwencoderx.md#update-hwencoderx)
 
 </div>
 
@@ -28,27 +26,37 @@ When converting or recompressing video, HWEncoderX compares samples with VMAF to
 
     Choose the output codec, keep the original resolution and select the audio and subtitle tracks.
 
--   **[Process a Blu-ray or UHD ISO](guia-hwencoderx.md#iso-images)**
+-   **[Work with several GPUs](guia-hwencoderx.md#several-gpus-at-once)**
 
-    Review the titles on an unencrypted disc and see how HWEncoderX identifies and organizes episodes.
+    Convert one video on each card, reserve a card for another application and choose which ones each rule uses.
+
+-   **[Control the queue](guia-hwencoderx.md#job-queue)**
+
+    Scan the folder, pause, cancel waiting jobs and retry the ones that failed.
 
 -   **[Calculate viewing distance and check the quality limits](modo-perceptual.md)**
 
     Enter your TV size and distance from the sofa to see which VMAF model applies.
 
--   **[Identify movies and episodes](guia-hwencoderx.md#catalogue-and-metadata)**
+-   **[Process a Blu-ray or UHD ISO](guia-hwencoderx.md#iso-images)**
 
-    Configure TMDB, review matches and save metadata and artwork alongside the video.
+    Choose titles from an unencrypted disc and identify the episodes of a series.
+
+-   **[Identify movies and episodes](guia-hwencoderx.md#catalog-and-metadata)**
+
+    Search TMDB, review the matches and save title details and artwork alongside the video.
 
 </div>
 
 ## Common tasks
 
-- [Change the interface and metadata language](guia-hwencoderx.md#languages)
+- [Set the folder permissions](guia-hwencoderx.md#folder-permissions)
+- [Find out why a video is skipped](guia-hwencoderx.md#skipped-videos)
 - [Compare the original and the result](guia-hwencoderx.md#comparison-tool)
 - [Receive Telegram notifications](guia-hwencoderx.md#telegram)
-- [Troubleshoot the queue and GPU](guia-hwencoderx.md#troubleshooting)
+- [Change the language of the interface and title details](guia-hwencoderx.md#languages)
+- [Troubleshoot a problem](guia-hwencoderx.md#troubleshooting)
 
 ## Test results
 
-The [validation report](validacion-perfiles-gpu.md) includes full-length movies and clips tested on three GPUs. The test bench used an NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) and an AMD Rembrandt Radeon 680M.
+The [validation report](validacion-perfiles-gpu.md) covers full-length movies and clips tested on three GPUs: an NVIDIA Quadro P1000, an Intel Alder Lake-P GT1 (UHD Graphics) and an AMD Rembrandt Radeon 680M.

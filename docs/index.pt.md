@@ -1,10 +1,8 @@
 <div class="intro" markdown="1">
 
-# Documentação do HWEncoderX
-
 <div class="intro-feature" markdown="1">
 
-Ao converter ou recomprimir um vídeo, o HWEncoderX compara amostras com o VMAF e procura a definição que poupa mais espaço dentro dos limites de qualidade para o seu ecrã e distância de visualização.
+O HWEncoderX converte e recomprime vídeos com a GPU do servidor. O modo percetual usa o VMAF para comparar cenas do original com as versões comprimidas e procura a maior poupança que respeita os limites de qualidade para o ecrã e a distância de visualização.
 
 [Modo percetual](modo-perceptual.md){ .md-button .md-button--primary }
 
@@ -13,8 +11,8 @@ Ao converter ou recomprimir um vídeo, o HWEncoderX compara amostras com o VMAF 
 <div class="intro-links" markdown="1">
 
 - [Preparar o servidor](guia-hwencoderx.md#preparar-o-servidor)
+- [Processar o primeiro vídeo](guia-hwencoderx.md#processar-o-primeiro-vídeo)
 - [Atualizar o HWEncoderX](guia-hwencoderx.md#atualizar-o-hwencoderx)
-- [Processar o primeiro vídeo](guia-hwencoderx.md#primeiro-trabalho)
 
 </div>
 
@@ -24,31 +22,41 @@ Ao converter ou recomprimir um vídeo, o HWEncoderX compara amostras com o VMAF 
 
 <div class="grid cards" markdown="1">
 
--   **[Converter H.264 em H.265](guia-hwencoderx.md#regras-de-exemplo)**
+-   **[Converter de H.264 para H.265](guia-hwencoderx.md#exemplos-de-regras)**
 
-    Escolha o codec de saída, mantenha a resolução original e selecione as faixas de áudio e legendas.
+    Escolher o codec de saída, manter a resolução original e selecionar as faixas de áudio e as legendas.
+
+-   **[Trabalhar com várias GPU](guia-hwencoderx.md#várias-gpu-em-simultâneo)**
+
+    Converter um vídeo em cada placa, reservar uma para outra aplicação e escolher as que cada regra utiliza.
+
+-   **[Controlar a fila](guia-hwencoderx.md#fila-de-trabalhos)**
+
+    Analisar a pasta, pausar, cancelar o que está em espera e repetir os trabalhos falhados.
+
+-   **[Calcular a distância e os limites de qualidade](modo-perceptual.md)**
+
+    Indicar as polegadas do televisor e a distância a partir do sofá para saber que modelo VMAF se aplica.
 
 -   **[Processar uma ISO de Blu-ray ou UHD](guia-hwencoderx.md#imagens-iso)**
 
-    Revise os títulos em um disco não criptografado e veja como o HWEncoderX identifica e organiza episódios.
-
--   **[Calcule a distância e verifique os limites de qualidade](modo-perceptual.md)**
-
-    Introduza o tamanho do televisor e a distância a partir do sofá para ver o modelo VMAF aplicado.
+    Escolher os títulos de um disco não cifrado e identificar os episódios de uma série.
 
 -   **[Identificar filmes e episódios](guia-hwencoderx.md#catálogo-e-metadados)**
 
-    Configure o TMDB, reveja correspondências e salve metadados e trabalhos de arte ao lado do vídeo.
+    Consultar o TMDB, rever as correspondências e guardar as fichas e as capas junto do vídeo.
 
 </div>
 
-## Tarefas comuns
+## Perguntas frequentes
 
-- [Alterar a linguagem de interface e metadados](guia-hwencoderx.md#idiomas)
-- [Compare o original e o resultado](guia-hwencoderx.md#comparador)
+- [Dar permissões às pastas](guia-hwencoderx.md#permissões-das-pastas)
+- [Saber por que motivo um vídeo é ignorado](guia-hwencoderx.md#vídeos-ignorados)
+- [Comparar o original e o resultado](guia-hwencoderx.md#comparador)
 - [Receber notificações do Telegram](guia-hwencoderx.md#telegram)
-- [Resolver problemas na fila e GPU](guia-hwencoderx.md#resolução-de-problemas)
+- [Mudar o idioma da interface e das fichas](guia-hwencoderx.md#idiomas)
+- [Resolver ocorrências](guia-hwencoderx.md#resolução-de-problemas)
 
-## Resultados dos ensaios
+## Resultados dos testes
 
-O [relatório de validação](validacion-perfiles-gpu.md) apresenta os resultados de filmes completos e excertos testados em três GPU. Os testes utilizaram NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) e AMD Rembrandt Radeon 680M.
+O [relatório de validação](validacion-perfiles-gpu.md) reúne os resultados de filmes completos e excertos em três GPU: uma NVIDIA Quadro P1000, uma Intel Alder Lake-P GT1 (UHD Graphics) e uma AMD Rembrandt Radeon 680M.

@@ -1,10 +1,8 @@
 <div class="intro" markdown="1">
 
-# HWEncoderX · Dokumentation
-
 <div class="intro-feature" markdown="1">
 
-Beim Konvertieren oder erneuten Komprimieren vergleicht HWEncoderX Ausschnitte mit VMAF. Gesucht wird die Einstellung, die innerhalb der Qualitätsgrenzen für deinen Bildschirm und Sitzabstand am meisten Platz spart.
+HWEncoderX konvertiert Videos und komprimiert sie mit der GPU des Servers neu. Der perzeptuelle Modus vergleicht mit VMAF Szenen des Originals mit ihren komprimierten Versionen und sucht die größte Einsparung, die die Qualitätsgrenzen für Bildschirm und Betrachtungsabstand einhält.
 
 [Perzeptueller Modus](modo-perceptual.md){ .md-button .md-button--primary }
 
@@ -13,8 +11,8 @@ Beim Konvertieren oder erneuten Komprimieren vergleicht HWEncoderX Ausschnitte m
 <div class="intro-links" markdown="1">
 
 - [Server einrichten](guia-hwencoderx.md#server-einrichten)
+- [Das erste Video verarbeiten](guia-hwencoderx.md#erster-auftrag)
 - [HWEncoderX aktualisieren](guia-hwencoderx.md#hwencoderx-aktualisieren)
-- [Erstes Video verarbeiten](guia-hwencoderx.md#erster-auftrag)
 
 </div>
 
@@ -24,31 +22,41 @@ Beim Konvertieren oder erneuten Komprimieren vergleicht HWEncoderX Ausschnitte m
 
 <div class="grid cards" markdown="1">
 
--   **[Konvertieren von H.264 in H.265](guia-hwencoderx.md#beispielregeln)**
+-   **[H.264 in H.265 konvertieren](guia-hwencoderx.md#beispielregeln)**
 
-    Wählen Sie den Ausgabecodec aus, behalten Sie die ursprüngliche Auflösung bei und wählen Sie die Audio- und Untertitelspuren aus.
+    Ausgabecodec wählen, die ursprüngliche Auflösung beibehalten und Audio- und Untertitelspuren auswählen.
+
+-   **[Mehrere GPUs nutzen](guia-hwencoderx.md#mehrere-gpus-gleichzeitig)**
+
+    Auf jeder Karte ein Video konvertieren, eine Karte für eine andere Anwendung reservieren und festlegen, welche Karten jede Regel verwendet.
+
+-   **[Warteschlange steuern](guia-hwencoderx.md#warteschlange)**
+
+    Ordner scannen, Warteschlange anhalten, wartende Aufträge abbrechen und fehlgeschlagene wiederholen.
+
+-   **[Abstand und Qualitätsgrenzen berechnen](modo-perceptual.md)**
+
+    Bildschirmgröße in Zoll und Abstand zum Sofa angeben und sehen, welches VMAF-Modell verwendet wird.
 
 -   **[Blu-ray- oder UHD-ISO verarbeiten](guia-hwencoderx.md#iso-abbilder)**
 
-    Überprüfen Sie die Titel auf einer unverschlüsselten Disc und sehen Sie, wie HWEncoderX Episoden identifiziert und organisiert.
-
--   **[Sitzabstand berechnen und Qualitätsgrenzen prüfen](modo-perceptual.md)**
-
-    Gib die Bildschirmgröße und den Sitzabstand ein, um das passende VMAF-Modell zu sehen.
+    Titel einer unverschlüsselten Disc auswählen und die Episoden einer Serie identifizieren.
 
 -   **[Filme und Episoden identifizieren](guia-hwencoderx.md#katalog-und-metadaten)**
 
-    Konfigurieren Sie TMDB, überprüfen Sie Übereinstimmungen und speichern Sie Metadaten und Grafiken neben dem Video.
+    TMDB abfragen, Treffer überprüfen und Titeldaten und Cover neben dem Video speichern.
 
 </div>
 
-## Häufige Aufgaben
+## Häufige Fragen
 
-- [Ändern der Schnittstelle und Metadatensprache](guia-hwencoderx.md#sprachen)
-- [Vergleichen Sie das Original und das Ergebnis](guia-hwencoderx.md#vergleich)
+- [Ordnern die nötigen Berechtigungen geben](guia-hwencoderx.md#ordnerberechtigungen)
+- [Herausfinden, warum ein Video übersprungen wird](guia-hwencoderx.md#übersprungene-videos)
+- [Original und Ergebnis vergleichen](guia-hwencoderx.md#vergleich)
 - [Telegram-Benachrichtigungen erhalten](guia-hwencoderx.md#telegram)
-- [Fehlersuche in der Warteschlange und GPU](guia-hwencoderx.md#fehlerbehebung)
+- [Sprache der Oberfläche und der Titeldaten ändern](guia-hwencoderx.md#sprachen)
+- [Probleme beheben](guia-hwencoderx.md#fehlerbehebung)
 
-## Prüfergebnisse
+## Testergebnisse
 
-Der [Validierungsbericht](validacion-perfiles-gpu.md) enthält Ergebnisse für ganze Filme und Ausschnitte auf drei GPUs. Getestet wurden NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) und AMD Rembrandt Radeon 680M.
+Der [Validierungsbericht](validacion-perfiles-gpu.md) enthält die Ergebnisse vollständiger Filme und Ausschnitte auf drei GPUs: einer NVIDIA Quadro P1000, einer Intel Alder Lake-P GT1 (UHD Graphics) und einer AMD Rembrandt Radeon 680M.

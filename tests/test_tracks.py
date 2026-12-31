@@ -34,6 +34,19 @@ class TrackSelectionTests(unittest.TestCase):
     def test_default_copies_all_tracks(self):
         self.assertEqual(tracks.mapping(INFO, DEFAULTS), ['-map', '0:a?', '-map', '0:s?'])
 
+    def test_an_empty_track_is_neither_mapped_nor_removed(self):
+        broadcast = {**INFO, 'deep_read': True, 'container': 'mpegts', 'streams': [
+            stream(0, 'video', 'hevc', width=1920), stream(1, 'audio', 'mp2', 'eng', sample_rate='48000'),
+            stream(2, 'audio', 'mp2', 'spa', sample_rate='0', disposition={'default': 1})]}
+        self.assertEqual(tracks.mapping(broadcast, DEFAULTS), ['-map', '0:1', '-map', '0:s?'])
+        self.assertFalse(tracks.removes_tracks(broadcast, DEFAULTS))
+        self.assertEqual([s['index'] for s in media.copy_streams(broadcast, DEFAULTS)], [0, 1])
+        self.assertEqual(tracks.expected_flags(broadcast, DEFAULTS, 'audio'), [(True, False)])
+        with self.assertRaisesRegex(ValueError, 'Ninguna pista de audio'):
+            tracks.mapping(broadcast, PROFILE)
+        # Only a complete read tells that a track is empty.
+        self.assertEqual(tracks.mapping({**broadcast, 'deep_read': False}, DEFAULTS), ['-map', '0:a?', '-map', '0:s?'])
+
     def test_plan_maps_only_selected_tracks_and_copies_their_codecs(self):
         args, _ = media.plan('input.mkv', 'output.mkv', INFO, PROFILE, GPU)
         indexes = [args[i + 1] for i, value in enumerate(args) if value == '-map']

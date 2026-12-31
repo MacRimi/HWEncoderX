@@ -1,10 +1,8 @@
 <div class="intro" markdown="1">
 
-# Dokumentácia HWEncoderX
-
 <div class="intro-feature" markdown="1">
 
-Pri konverzii alebo opätovnej kompresii HWEncoderX porovná ukážky pomocou VMAF a hľadá nastavenie, ktoré pri dodržaní limitov kvality pre vašu obrazovku a vzdialenosť sledovania ušetrí najviac miesta.
+HWEncoderX konvertuje videá a znova ich komprimuje pomocou GPU servera. Perceptuálny režim porovnáva pomocou VMAF scény originálu s ich komprimovanými verziami a hľadá najväčšiu úsporu, ktorá dodrží limity kvality pre danú obrazovku a vzdialenosť sledovania.
 
 [Perceptuálny režim](modo-perceptual.md){ .md-button .md-button--primary }
 
@@ -13,8 +11,8 @@ Pri konverzii alebo opätovnej kompresii HWEncoderX porovná ukážky pomocou VM
 <div class="intro-links" markdown="1">
 
 - [Nastavenie servera](guia-hwencoderx.md#nastavenie-servera)
-- [Aktualizácia HWEncoderX](guia-hwencoderx.md#aktualizácia-hwencoderx)
 - [Spracovanie prvého videa](guia-hwencoderx.md#prvá-úloha)
+- [Aktualizácia HWEncoderX](guia-hwencoderx.md#aktualizácia-hwencoderx)
 
 </div>
 
@@ -24,31 +22,41 @@ Pri konverzii alebo opätovnej kompresii HWEncoderX porovná ukážky pomocou VM
 
 <div class="grid cards" markdown="1">
 
--   **[Previesť H.264 na H.265](guia-hwencoderx.md#vzorové-pravidlá)**
+-   **[Konvertovať H.264 na H.265](guia-hwencoderx.md#príklady-pravidiel)**
 
-    Vyberte výstupný kodek, nechajte si pôvodné rozlíšenie a vyberte audio a titulkové stopy.
+    Vybrať výstupný kodek, zachovať pôvodné rozlíšenie a zvoliť zvukové stopy a titulky.
 
--   **[Spracovanie obrazu ISO Blu-ray alebo UHD](guia-hwencoderx.md#obrazy-iso)**
+-   **[Používať viac GPU](guia-hwencoderx.md#viac-gpu-naraz)**
 
-    Preskúmajte názvy na nešifrovanom disku a zistite, ako HWEncoderX identifikuje a organizuje epizódy.
+    Konvertovať na každej karte jedno video, rezervovať kartu pre inú aplikáciu a určiť, ktoré karty používa každé pravidlo.
 
--   **[Vypočítajte vzdialenosť a skontrolujte limity kvality](modo-perceptual.md)**
+-   **[Ovládať front](guia-hwencoderx.md#front-úloh)**
 
-    Zadajte veľkosť televízora a vzdialenosť od pohovky, aby ste zistili použitý model VMAF.
+    Skenovať priečinok, pozastaviť front, zrušiť čakajúce úlohy a zopakovať neúspešné.
+
+-   **[Vypočítať vzdialenosť a limity kvality](modo-perceptual.md)**
+
+    Zadať uhlopriečku televízora v palcoch a vzdialenosť od pohovky a zistiť, ktorý model VMAF sa použije.
+
+-   **[Spracovať ISO z disku Blu-ray alebo UHD](guia-hwencoderx.md#obrazy-iso)**
+
+    Vybrať tituly z nezašifrovaného disku a identifikovať epizódy seriálu.
 
 -   **[Identifikovať filmy a epizódy](guia-hwencoderx.md#katalóg-a-metadáta)**
 
-    Nastaviť TMDB, preskúmať zápasy a uložiť metaúdaje a umelecké diela vedľa videa.
+    Vyhľadať údaje v TMDB, skontrolovať zhody a uložiť údaje o titule a obaly k videu.
 
 </div>
 
-## Časté úlohy
+## Časté otázky
 
-- [Zmeniť jazyk rozhrania a metaúdajov](guia-hwencoderx.md#jazyky)
-- [Porovnajte originál a výsledok](guia-hwencoderx.md#porovnanie)
-- [Prijímanie upozornení cez Telegram](guia-hwencoderx.md#telegram)
-- [Riešenie problémov fronty a GPU](guia-hwencoderx.md#riešenie-problémov)
+- [Nastavenie oprávnení priečinkov](guia-hwencoderx.md#oprávnenia-priečinkov)
+- [Prečo sa video preskočilo](guia-hwencoderx.md#preskočené-videá)
+- [Porovnanie originálu a výsledku](guia-hwencoderx.md#porovnanie)
+- [Oznámenia cez Telegram](guia-hwencoderx.md#telegram)
+- [Zmena jazyka rozhrania a údajov o tituloch](guia-hwencoderx.md#jazyky)
+- [Riešenie problémov](guia-hwencoderx.md#riešenie-problémov)
 
-## Výsledky skúšky
+## Výsledky testov
 
-[Správa o overení](validacion-perfiles-gpu.md) obsahuje výsledky celých filmov a ukážok testovaných na troch GPU. Pri testoch sa použili NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) a AMD Rembrandt Radeon 680M.
+[Správa o overení](validacion-perfiles-gpu.md) obsahuje výsledky celých filmov a úsekov na troch GPU: NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) a AMD Rembrandt Radeon 680M.

@@ -9,6 +9,17 @@ INPUT_CONDITIONS = {'input_size_mode': 'any', 'input_size_gb': 30,
                     'input_bitrate_mode': 'any', 'input_bitrate_mbps': 10}
 
 
+def gpu_selection(settings):
+    """Physical cards allowed by a profile; an empty list means every enabled card."""
+    selected = list(dict.fromkeys(settings.get('gpus') or []))
+    single = settings.get('gpu', 'auto')
+    return selected or ([] if single == 'auto' else [single])
+
+
+def select_gpus(settings, selected):
+    return {**settings, 'gpus': list(selected), 'gpu': selected[0] if len(selected) == 1 else 'auto'}
+
+
 def matches_threshold(value, mode, threshold):
     return mode == 'any' or (value > threshold if mode == 'above' else value <= threshold)
 

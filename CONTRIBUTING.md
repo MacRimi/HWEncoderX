@@ -32,6 +32,6 @@ For documentation changes, install the documentation dependencies and check the 
 
 Target `main` and keep each change focused. Explain the behavior, include a regression test when applicable and list the checks you ran. For GPU changes, identify the hardware and drivers you tested. Use disposable input and output folders for integration checks.
 
-Update the seven translation catalogs in `hwencoderx/static/locales/` when changing the Spanish interface text. Keep the eight language guides in `docs/` in sync when a workflow changes.
+Update the seven translation catalogs in `hwencoderx/static/locales/` when changing the Spanish interface text. Keep the eight language guides in `docs/` in sync when a workflow changes. The [technical reference](TECHNICAL.md#interface-languages) explains how translations work and how to add a language.
 
 Keep credentials, session cookies, `.env`, generated `/config` data, private paths and personal media out of commits, logs and screenshots.

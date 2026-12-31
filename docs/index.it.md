@@ -1,10 +1,8 @@
 <div class="intro" markdown="1">
 
-# Documentazione di HWEncoderX
-
 <div class="intro-feature" markdown="1">
 
-Durante la conversione o la ricompressione, HWEncoderX confronta i campioni con VMAF e cerca l’impostazione che consente di risparmiare più spazio entro i limiti di qualità per il tuo schermo e la tua distanza di visione.
+HWEncoderX converte e ricomprime i video con la GPU del server. La modalità percettiva usa VMAF per confrontare alcune scene dell’originale con le versioni compresse e cerca il massimo risparmio che rispetta i limiti di qualità per lo schermo e la distanza di visione.
 
 [Modalità percettiva](modo-perceptual.md){ .md-button .md-button--primary }
 
@@ -13,8 +11,8 @@ Durante la conversione o la ricompressione, HWEncoderX confronta i campioni con 
 <div class="intro-links" markdown="1">
 
 - [Configurare il server](guia-hwencoderx.md#configurare-il-server)
+- [Elaborare il primo video](guia-hwencoderx.md#elaborare-il-primo-video)
 - [Aggiornare HWEncoderX](guia-hwencoderx.md#aggiornare-hwencoderx)
-- [Elaborare il primo video](guia-hwencoderx.md#primo-lavoro)
 
 </div>
 
@@ -24,31 +22,41 @@ Durante la conversione o la ricompressione, HWEncoderX confronta i campioni con 
 
 <div class="grid cards" markdown="1">
 
--   **[Convertire H.264 in H.265](guia-hwencoderx.md#regole-di-esempio)**
+-   **[Convertire da H.264 a H.265](guia-hwencoderx.md#esempi-di-regole)**
 
-    Scegliere il codec di uscita, mantenere la risoluzione originale e selezionare le tracce audio e sottotitolo.
+    Scegliere il codec di output, mantenere la risoluzione originale e selezionare le tracce audio e i sottotitoli.
+
+-   **[Usare più GPU](guia-hwencoderx.md#usare-più-gpu)**
+
+    Convertire un video su ogni scheda, riservarne una a un’altra applicazione e scegliere quali usa ogni regola.
+
+-   **[Gestire la coda](guia-hwencoderx.md#coda-dei-lavori)**
+
+    Scansionare la cartella, mettere in pausa, annullare i lavori in attesa e riprovare quelli non riusciti.
+
+-   **[Calcolare la distanza e i limiti di qualità](modo-perceptual.md)**
+
+    Indicare i pollici del televisore e la distanza dal divano per vedere quale modello VMAF si applica.
 
 -   **[Elaborare una ISO Blu-ray o UHD](guia-hwencoderx.md#immagini-iso)**
 
-    Rivedere i titoli su un disco non crittografato e vedere come HWEncoderX identifica e organizza episodi.
+    Scegliere i titoli di un disco non cifrato e identificare gli episodi di una serie.
 
--   **[Calcola la distanza e verifica i limiti di qualità](modo-perceptual.md)**
+-   **[Identificare film ed episodi](guia-hwencoderx.md#catalogo-e-metadati)**
 
-    Inserisci la diagonale del televisore e la distanza dal divano per vedere quale modello VMAF si applica.
-
--   **[Identificare film e episodi](guia-hwencoderx.md#catalogo-e-metadati)**
-
-    Configurare TMDB, verificare le corrispondenze e salvare metadati e copertine accanto al video.
+    Consultare TMDB, verificare le corrispondenze e salvare schede e locandine accanto al video.
 
 </div>
 
-## Attività comuni
+## Domande frequenti
 
-- [Cambiare l'interfaccia e la lingua dei metadati](guia-hwencoderx.md#lingue)
-- [Confrontare l'originale e il risultato](guia-hwencoderx.md#confronto)
-- [Ricevere notifiche Telegram](guia-hwencoderx.md#telegram)
-- [Risoluzione dei problemi e GPU](guia-hwencoderx.md#risoluzione-dei-problemi)
+- [Assegnare i permessi alle cartelle](guia-hwencoderx.md#permessi-delle-cartelle)
+- [Sapere perché un video viene ignorato](guia-hwencoderx.md#video-ignorati)
+- [Confrontare l’originale e il risultato](guia-hwencoderx.md#confronto)
+- [Ricevere le notifiche di Telegram](guia-hwencoderx.md#telegram)
+- [Cambiare la lingua dell’interfaccia e delle schede](guia-hwencoderx.md#lingue)
+- [Risolvere i problemi](guia-hwencoderx.md#risoluzione-dei-problemi)
 
-## Risultati dei test
+## Risultati delle prove
 
-Il [rapporto di convalida](validacion-perfiles-gpu.md) presenta i risultati di film completi e spezzoni provati su tre GPU. I test hanno utilizzato NVIDIA Quadro P1000, Intel Alder Lake-P GT1 (UHD Graphics) e AMD Rembrandt Radeon 680M.
+Il [rapporto di verifica](validacion-perfiles-gpu.md) raccoglie i risultati ottenuti su film completi ed estratti con tre GPU: una NVIDIA Quadro P1000, una Intel Alder Lake-P GT1 (UHD Graphics) e una AMD Rembrandt Radeon 680M.

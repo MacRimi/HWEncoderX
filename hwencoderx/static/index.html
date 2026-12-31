@@ -11,9 +11,9 @@
     <title>HWEncoderX · Control de vídeo</title>
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
-    <link rel="stylesheet" href="/style.css?v=gpu-80" />
-    <script src="/i18n.js?v=80" defer></script>
-    <script src="/app.js?v=gpu-80" defer></script>
+    <link rel="stylesheet" href="/style.css?v=gpu-81" />
+    <script src="/i18n.js?v=81" defer></script>
+    <script src="/app.js?v=gpu-81" defer></script>
   </head>
   <body>
     <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -197,7 +197,7 @@
               <div class="stat">
                 <span
                   >Completados<svg><use href="#check" /></svg></span
-                ><b id="stat-completed">0</b><small>En el historial</small>
+                ><b id="stat-completed">0</b><small>Vídeos en Procesados</small>
               </div>
               <div class="stat">
                 <span
@@ -216,7 +216,7 @@
                   </h2>
                   <p id="queue-routing-summary">Perfil predeterminado</p>
                 </div>
-                <button class="button primary" id="scan">
+                <button class="button primary" id="scan" type="button" aria-haspopup="dialog">
                   <svg><use href="#scan-icon" /></svg>Escanear carpeta
                 </button>
               </div>
@@ -230,6 +230,15 @@
                 ><button class="tab" data-filter="skipped">
                   Omitidos <span id="skipped-count">0</span>
                 </button>
+              </div>
+              <div class="queue-tools">
+                <p id="queue-notice" role="status" hidden><strong id="queue-notice-title"></strong> <span id="queue-notice-text"></span></p>
+                <div class="queue-actions">
+                  <button class="button secondary" type="button" id="queue-pause">Pausar cola</button>
+                  <button class="button secondary" type="button" id="queue-cancel" hidden>Cancelar los que esperan</button>
+                  <button class="button secondary" type="button" id="queue-restore" hidden>Volver a poner en cola</button>
+                  <button class="button secondary" type="button" id="queue-retry" hidden>Reintentar fallidos</button>
+                </div>
               </div>
               <nav
                 id="jobs-pagination"
@@ -385,6 +394,11 @@
                 role="group"
                 aria-label="Seleccionar GPU"
               ></div>
+              <div id="parallel-settings" class="gpu-parallel" hidden>
+                <label for="max_parallel">Vídeos a la vez</label>
+                <select id="max_parallel" aria-describedby="gpu-parallel-help"></select>
+                <p id="gpu-parallel-help" class="field-help">Cada GPU convierte un vídeo. Reserva una GPU con su interruptor si la necesitas para otra aplicación.</p>
+              </div>
               <div class="gpu-selection-info">
                 <div>
                   <h3 id="gpu-model">Detectando hardware…</h3>
@@ -628,11 +642,19 @@
                 </div>
                 <fieldset>
                   <legend>Contenedores de entrada</legend>
+                  <div class="option-tools">
+                    <button type="button" class="text-button" data-rule-select="input_extensions" value="all">Todos</button>
+                    <button type="button" class="text-button" data-rule-select="input_extensions" value="none">Ninguno</button>
+                  </div>
                   <div id="input-extensions" class="option-checks"></div>
                   <p class="field-help iso-profile-help">Cada título sigue la primera regla compatible. Convertir y recomprimir codifican el vídeo incluso si crece o queda por debajo del objetivo perceptual. Para copiarlo, elige Conservar vídeo.</p>
                 </fieldset>
                 <fieldset>
                   <legend>Códecs de vídeo de entrada</legend>
+                  <div class="option-tools">
+                    <button type="button" class="text-button" data-rule-select="input_codecs" value="all">Todos</button>
+                    <button type="button" class="text-button" data-rule-select="input_codecs" value="none">Ninguno</button>
+                  </div>
                   <div id="input-codecs" class="option-checks"></div>
                   <p class="field-help">
                     Selecciona el códec del vídeo original. Para convertir H.264 a H.265, marca H.264 aquí y elige H.265 en la salida.
@@ -640,6 +662,10 @@
                 </fieldset>
                 <fieldset>
                   <legend>Rango dinámico</legend>
+                  <div class="option-tools">
+                    <button type="button" class="text-button" data-rule-select="input_ranges" value="all">Todos</button>
+                    <button type="button" class="text-button" data-rule-select="input_ranges" value="none">Ninguno</button>
+                  </div>
                   <div id="input-ranges" class="option-checks"></div>
                   <p class="field-help">
                     Se analiza el contenido del vídeo. Un archivo híbrido puede coincidir con Dolby Vision y HDR10+.
@@ -698,6 +724,15 @@
                   <option value="copy">Conservar vídeo · Seleccionar pistas y contenedor</option>
                 </select>
                 <p class="field-help" id="operation-help"></p>
+                <div id="profile-gpus" hidden>
+                  <label for="gpu_mode">GPU de procesamiento</label>
+                  <select id="gpu_mode" aria-describedby="gpu-mode-help">
+                    <option value="auto">Automático · Cualquier GPU habilitada</option>
+                    <option value="choose">Elegir GPU</option>
+                  </select>
+                  <div id="gpu-choices" class="option-checks" role="group" aria-label="GPU de procesamiento" hidden></div>
+                  <p class="field-help" id="gpu-mode-help"></p>
+                </div>
               </section>
               <div class="settings-grid" id="profile-video-grid">
                 <section class="panel form-panel">
@@ -1180,18 +1215,7 @@
                     <svg><use href="#chip" /></svg>
                     <h2>Hardware y carpetas</h2>
                   </div>
-                  <label for="gpu">GPU de procesamiento</label>
-                  <select id="gpu">
-                    <option value="auto">Automático · Todas las GPU compatibles</option>
-                  </select>
-                  <div id="parallel-settings">
-                    <label for="max_parallel">GPU en paralelo</label>
-                    <select id="max_parallel">
-                      <option value="1">1 GPU</option>
-                      <option value="2">Hasta 2 GPU</option>
-                    </select>
-                    <p class="field-help">Un trabajo por GPU física.</p>
-                  </div>
+                  <p class="field-help">Las GPU en uso y los vídeos simultáneos se eligen en Aceleración GPU.</p>
                   <label>Entrada</label>
                   <code class="path-display" id="settings-input"></code>
                   <label>Salida</label>
@@ -1335,7 +1359,26 @@
           maxlength="256" autocomplete="current-password" />
         <p id="login-error" class="error-text" role="alert"></p>
         <button class="button primary" type="submit">Iniciar sesión</button>
+        <p class="field-help">En una instalación nueva, el usuario es admin y la contraseña es la que definiste al instalar.</p>
+        <label for="login-language">Idioma</label>
+        <select id="login-language" data-i18n-ignore></select>
       </form>
+    </dialog>
+    <dialog id="scan-dialog" aria-labelledby="scan-title">
+      <div class="dialog-heading">
+        <h2 id="scan-title" tabindex="-1" autofocus>Escanear carpeta</h2>
+        <button type="button" id="close-scan" class="icon-button" aria-label="Cerrar">×</button>
+      </div>
+      <code id="scan-path" class="path-display"></code>
+      <p id="scan-total" role="status"></p>
+      <h3 id="scan-profile-title">Perfiles que se aplicarán</h3>
+      <ol id="scan-profiles"></ol>
+      <p id="scan-fallback"></p>
+      <p class="field-help">Los vídeos que coincidan se añaden a la cola. Los que ya están en el historial no se repiten.</p>
+      <div class="file-modal-actions">
+        <button type="button" class="button primary" id="scan-start">Añadir a la cola</button>
+        <button type="button" class="button secondary" id="scan-cancel">Cancelar</button>
+      </div>
     </dialog>
     <dialog id="admin-dialog" aria-labelledby="admin-title">
       <div class="dialog-heading">
@@ -1558,6 +1601,10 @@
       <details class="preview-config" id="preview-config" open>
         <summary>Configurar perfil de salida</summary>
       <form id="preview-form">
+        <div class="preview-origin">
+          <span id="preview-origin"></span>
+          <button type="button" class="text-button" id="preview-reset"></button>
+        </div>
         <div class="preview-scene">
           <div>
             <label for="preview-start">Escena <output id="preview-time">00:00</output></label>

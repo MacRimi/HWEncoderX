@@ -1,6 +1,6 @@
 # Modo perceptual
 
-El modo perceptual de HWEncoderX se basa en VMAF para ajustar la conversión o la recompresión de cada vídeo a tu pantalla y a la distancia desde la que lo ves. La GPU codifica escenas del original con varios ajustes. El motor de codificación compara las muestras y busca el ajuste que más espacio ahorra dentro de los límites de calidad.
+El modo perceptual ajusta la compresión de cada vídeo a la pantalla en la que se ve y a la distancia desde el sofá. La GPU codifica escenas del original con varios ajustes. HWEncoderX compara cada muestra con el original mediante VMAF y busca el ajuste que más espacio ahorra dentro de los límites de calidad.
 
 ## ¿A qué distancia ves la televisión?
 
@@ -58,15 +58,26 @@ Una muestra H.264 de 1920 × 960 convertida a HEVC con Intel Quick Sync (ICQ 14)
 | 4K a distancia habitual · 3H | 6,52 / 7,63 | 6 / 9 | Supera el límite de la media |
 | 4K de cerca · 1,5H | 5,89 / 7,16 | 3 / 6 | Supera ambos |
 
-Si ves el vídeo en una TV 4K a distancia habitual, el modo perceptual buscará otro ajuste. Si eliges Full HD, este ajuste ya cumple los dos límites. El ahorro del archivo completo dependerá del resto de escenas y de las pistas de audio y subtítulos.
+Si ves el vídeo en una TV 4K a distancia habitual, el modo perceptual buscará otro ajuste. Si eliges Full HD, este ajuste cumple los dos límites. El ahorro del archivo completo dependerá del resto de escenas y de las pistas de audio y subtítulos.
 
 ## Cómo configurar una regla
 
-En **Perfil de conversión**, elige **Convertir** o **Recomprimir**, activa **Modo perceptual** y selecciona **Pantalla de destino**. Para una película 1080p en una TV 4K, selecciona tu distancia y deja **Mantener original** en resolución. El análisis simula la reproducción en 4K y el archivo sigue en 1080p.
+1. En **Perfil de conversión**, abre una regla con **Convertir vídeo** o **Recomprimir vídeo**.
+2. Activa **Modo perceptual** y elige la **Pantalla de destino**: **Full HD · 1080p**, **4K · Distancia habitual**, **4K · Visionado cercano** o **Personalizada**, que pide las pulgadas y la distancia.
+3. En **Resolución de salida**, deja **Original**. Una película 1080p para una TV 4K sigue en 1080p, y el análisis simula su reproducción en 4K. Al convertir a SDR, **Automática · Según visionado** permite que el análisis elija también una resolución menor.
+4. Guarda la regla y usa **Archivos → Probar ajustes** para explorar una escena antes de procesar el vídeo completo.
 
-El análisis dispone de hasta 90 segundos. Para un vídeo independiente, si ninguna prueba ahorra espacio y cumple ambos límites, HWEncoderX conserva el original. También comprueba el tamaño y el bitrate del resultado. En una ISO, **Convertir** y **Recomprimir** priorizan completar el título y muestran si quedó fuera del objetivo. Para explorar una escena antes de decidir, usa **Archivos → Probar ajustes**.
+El análisis dura hasta 90 segundos por vídeo y necesita [espacio temporal en el disco del contenedor](guia-hwencoderx.md#espacio-libre).
 
-Si ningún ajuste reduce el vídeo H.265 dentro de los límites de calidad, HWEncoderX comprueba el filtro de audio. Si hay pistas que eliminar, copia el vídeo intacto y guarda las pistas elegidas solo si el archivo final ocupa menos. Si se conservan todos los audios, omite el trabajo.
+### Si ningún ajuste cumple los límites
+
+| Vídeo | Resultado |
+| --- | --- |
+| Vídeo independiente | Se omite y se conserva el original. |
+| **Recomprimir vídeo** en H.265 con un filtro de audio que elimina pistas | Se copia el vídeo intacto con las pistas elegidas. El resultado se guarda solo si ocupa menos. |
+| Título de una ISO | Se guarda la mejor opción medida, con un aviso. |
+
+En una ISO se prefiere el resultado más pequeño que cumple los límites y ahorra espacio. Si solo se cumplen con un archivo mayor, se elige el más pequeño de ellos. Si ninguna opción los cumple, se elige la de mejor calidad entre las que ahorran espacio o, si todas crecen, la de mejor calidad medida. Cuando el análisis no termina a tiempo, se aplica **Priorizar calidad**.
 
 ## Fuentes y mediciones
 

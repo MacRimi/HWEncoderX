@@ -4,14 +4,17 @@ services:
       context: .
     image: ${HWENCODERX_IMAGE:-hwencoderx:4.0}
     restart: unless-stopped
+    stop_grace_period: 40s
     init: true
-    cpus: 2.0
-    mem_limit: 2g
-    pids_limit: 256
+    cpus: ${HWENCODERX_CPUS:-2.0}
+    mem_limit: ${HWENCODERX_MEMORY:-2g}
+    pids_limit: 512
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:8098:8098"
     environment:
       HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD:-}
+      HWENCODERX_SECURE_COOKIES: ${HWENCODERX_SECURE_COOKIES:-}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
       GPU_DEVICE: ${GPU_DEVICE:-/dev/dri/renderD128}
       INPUT_LABEL: ${INPUT_PATH:-/input}
       OUTPUT_LABEL: ${OUTPUT_PATH:-/output}

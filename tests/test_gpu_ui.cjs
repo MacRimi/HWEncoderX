@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const elements=new Map();const get=id=>{if(!elements.has(id))elements.set(id,{value:id==='gpu'?'auto':'',innerHTML:'',textContent:'',hidden:false,classList:{toggle(){}},addEventListener(){},focus(options){this.focusOptions=options;}});return elements.get(id);};
+const elements=new Map();const get=id=>{if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',hidden:false,classList:{toggle(){}},addEventListener(){},focus(options){this.focusOptions=options;}});return elements.get(id);};
 const sessionCache=new Map();
 const context={AbortController,AbortSignal,sessionStorage:{getItem:key=>sessionCache.get(key)??null,setItem:(key,value)=>sessionCache.set(key,value),removeItem:key=>sessionCache.delete(key)},document:{getElementById:get,querySelectorAll:()=>[],addEventListener(){},hidden:false},fetch:()=>new Promise(()=>{}),setInterval(){},clearInterval(){},setTimeout(){},clearTimeout(){},console};
 vm.createContext(context);vm.runInContext(fs.readFileSync('hwencoderx/static/app.js','utf8'),context);
@@ -13,6 +13,15 @@ assert.doesNotMatch(fs.readFileSync('hwencoderx/static/index.html','utf8'), /met
 const engine={id:'qsv',gpu_id:'pci:0000:00:02.0',device:'/dev/dri/renderD128',codecs:['hevc']};
 const card={pci_bus:'0000:00:02.0',device:'/dev/dri/renderD128',vendor:'Intel',name:'UHD Graphics',driver:'i915',memory_type:'Compartida con el sistema'};
 context.fixture={settings:{backend:'auto',gpu:'auto',codec:'hevc',max_parallel:2,quality:23,resolution:'original'},jobs:[],gpu:{ready:true,backends:[engine],hardware:{devices:[card]},processes:[],libplacebo:true}};
+// The server reports one entry per physical card.
+const slotsOf=fixture=>{
+  const cards=[...(fixture.gpu.hardware?.devices||[]),...fixture.gpu.backends].map(d=>({...d,gpu_id:d.gpu_id||'pci:'+d.pci_bus}));
+  return [...new Map(cards.map(d=>[d.gpu_id,d]).reverse()).values()].reverse().map(d=>{
+    const job=fixture.jobs.find(j=>j.state==='running'&&j.gpu_id===d.gpu_id);
+    return {gpu_id:d.gpu_id,name:d.name||d.id,vendor:d.vendor||'',state:job?'busy':'idle',job_id:job?.id||null,reason:''};
+  });
+};
+Object.defineProperty(context.fixture,'gpu_slots',{enumerable:true,get(){return slotsOf(this);}});
 function render(){vm.runInContext('state=fixture;renderGPU(state.gpu,state.settings)',context);}
 render();assert.equal(get('gpu-temperature-cell').hidden,true,'Unavailable temperature must disappear');
 card.package_temperature_c=52;render();assert.equal(get('gpu-temperature-cell').hidden,false);assert.equal(get('gpu-temperature-label').textContent,'Temperatura paquete CPU');assert.equal(get('gpu-temperature').textContent,'52 °C');
@@ -25,7 +34,7 @@ context.fixture.gpu={ready:true,backends:[nvEngine],hardware:{devices:[nvCard]},
 nvCard.power_watts=8.5;render();assert.equal(get('gpu-live-metrics').hidden,true);assert.equal(get('gpu-engines').innerHTML,'');assert.equal(get('gpu-power').textContent,'8.50 W');assert.equal(get('gpu-power-cell').hidden,false);assert.equal(get('gpu-idle-note').hidden,false);
 const running={id:'file1',source:'pelicula.mkv',state:'running',progress:42.5,input_size:1000,output_size:0,settings:{codec:'hevc'},info:{codec:'h264',hdr:'SDR'},gpu_id:nvEngine.gpu_id,gpu_name:'Quadro P1000',backend:'nvenc'};
 context.fixture.jobs=[running];context.fixture.gpu.processes=[{job_id:'file1',pid:12,gpu_id:nvEngine.gpu_id,backend:'nvenc',engines:{}}];nvCard.engines['Codificación']=81;
-render();assert.equal(get('gpu-live-metrics').hidden,false);assert.match(get('gpu-engines').innerHTML,/81.0%/);assert.equal(get('gpu-idle-note').hidden,true);assert.match(get('gpu-model').textContent,/Quadro P1000/);assert.match(get('gpu-selector').innerHTML,/gpu-selector-status working[^>]*>.*Procesando/);assert.match(get('gpu-capabilities-device').textContent,/Quadro P1000/);
+render();assert.equal(get('gpu-live-metrics').hidden,false);assert.match(get('gpu-engines').innerHTML,/81.0%/);assert.equal(get('gpu-idle-note').hidden,true);assert.match(get('gpu-model').textContent,/Quadro P1000/);assert.match(get('gpu-selector').innerHTML,/gpu-selector-status working[^>]*>.*Convirtiendo/);assert.match(get('gpu-capabilities-device').textContent,/Quadro P1000/);
 const html=fs.readFileSync('hwencoderx/static/index.html','utf8');assert.doesNotMatch(html,/<details[^>]*gpu-details/);assert.ok(html.indexOf('id="gpu-selector"')<html.indexOf('id="throughput-chart"'));assert.ok(html.indexOf('id="gpu-selector"')<html.indexOf('id="performance-vitals"'));assert.ok(html.indexOf('id="performance-vitals"')<html.indexOf('id="throughput-chart"'));assert.ok(html.indexOf('id="gpu-temperature-cell"')<html.indexOf('id="performance-vitals"'));assert.doesNotMatch(html,/Última conversión|performance-last|performance-column/);assert.match(html,/id="gpu-monitor-grid"[\s\S]*?class="panel performance-panel throughput-panel"[\s\S]*?class="panel performance-panel slots-panel"/);assert.match(html,/class="gpu-capability-layout"/);
 // Counters describe exactly the jobs shown in each tab; file % is actual progress.
 context.fixture.paths={input:'/input',output:'/output'};context.fixture.version='4.0.0';
@@ -142,15 +151,16 @@ context.fixture.gpu.backends[0].hdr_static_metadata=true;context.fixture.gpu.bac
 console.log('Output UI: resolution changes select SDR and disable preservation; original restores available choices — PASS');
 
 // Capabilities follow results per device; a newer NVIDIA route can enable HDR/AV1.
+const chooseGpus=(...ids)=>{get('gpu_mode').value=ids.length?'choose':'auto';context.chosen=ids;vm.runInContext('chosenGpus=new Set(chosen)',context);};
 const limitedNV={...nvEngine,codecs:['hevc','h264'],pixel_formats:{hevc:['nv12','p010le']},hdr_static_metadata:false,checks:{hdr_static:{state:'failed',reason:'El motor instalado pierde metadatos HDR estáticos.'}}};
 const verifiedIntel={...engine,hdr_enabled:true,codecs:['hevc','h264'],pixel_formats:{hevc:['nv12','p010le']},hdr_static_metadata:true,checks:{hdr_static:{state:'supported',reason:'HDR verificado'}}};
 const verifiedNewNV={...limitedNV,gpu_id:'pci:0000:03:00.0',codecs:['hevc','h264','av1'],pixel_formats:{hevc:['nv12','p010le'],av1:['nv12','p010le']},hdr_static_metadata:true,checks:{hdr_static:{state:'supported',reason:'HDR verificado'}}};
 context.fixture.gpu.backends=[limitedNV,verifiedIntel,verifiedNewNV];
-get('codec').options=[{value:'hevc'},{value:'h264'},{value:'av1'}];get('bit_depth').options=[{value:'auto'},{value:'8'},{value:'10'}];get('codec').value='hevc';get('backend').value='auto';get('gpu').value=limitedNV.gpu_id;
+get('codec').options=[{value:'hevc'},{value:'h264'},{value:'av1'}];get('bit_depth').options=[{value:'auto'},{value:'8'},{value:'10'}];get('codec').value='hevc';get('backend').value='auto';chooseGpus(limitedNV.gpu_id);
 vm.runInContext('state=fixture;syncCapabilities()',context);assert.equal(get('codec').options[2].disabled,true);assert.equal(get('bit_depth').options[2].disabled,false);assert.equal(get('color').options[0].disabled,true);assert.match(get('output-capability-note').textContent,/metadatos HDR/);assert.equal(get('tone_mapping').disabled,true);assert.match(get('color').options[1].textContent,/Solo fuentes SDR/);
-get('gpu').value=verifiedIntel.gpu_id;vm.runInContext('syncCapabilities()',context);assert.equal(get('color').options[0].disabled,false);assert.equal(get('codec').options[2].disabled,true);assert.equal(get('tone_mapping').disabled,false);
-get('gpu').value=verifiedNewNV.gpu_id;vm.runInContext('syncCapabilities()',context);assert.equal(get('color').options[0].disabled,false);assert.equal(get('codec').options[2].disabled,false);
-get('gpu').value='auto';vm.runInContext('syncCapabilities()',context);assert.equal(get('color').options[0].disabled,false);
+chooseGpus(verifiedIntel.gpu_id);vm.runInContext('syncCapabilities()',context);assert.equal(get('color').options[0].disabled,false);assert.equal(get('codec').options[2].disabled,true);assert.equal(get('tone_mapping').disabled,false);
+chooseGpus(verifiedNewNV.gpu_id);vm.runInContext('syncCapabilities()',context);assert.equal(get('color').options[0].disabled,false);assert.equal(get('codec').options[2].disabled,false);
+chooseGpus();vm.runInContext('syncCapabilities()',context);assert.equal(get('color').options[0].disabled,false);
 console.log('Per-GPU UI: codec/depth/HDR options follow selected device results, including a validated modern NVIDIA — PASS');
 // Audio and subtitle filtering are independently opt-in.
 vm.runInContext('initTrackRules({})', context);
@@ -177,12 +187,12 @@ context.fixture.performance={sampled_at:100,live:[],system:{cpu_percent:0,memory
 vm.runInContext('state=fixture; performanceHistory=[];renderPerformance(state)',context);
 assert.match(get('throughput-kpis').innerHTML,/—/);
 context.fixture.performance.live=[{job_id:running.id,gpu_id:nvEngine.gpu_id,fps:120,speed:5}];context.fixture.performance.sampled_at=103;
-vm.runInContext('renderPerformance(state)',context);assert.match(get('throughput-kpis').innerHTML,/120/);assert.equal(get('performance-slot-count').textContent,'1 / 2 plazas activas');assert.match(get('activity-gpu-state').textContent,/2 GPU operativas/);assert.match(get('throughput-chart').innerHTML,/polyline|circle/);
+vm.runInContext('renderPerformance(state)',context);assert.match(get('throughput-kpis').innerHTML,/120/);assert.equal(get('performance-slot-count').textContent,'1 / 2 plazas activas');assert.match(get('activity-gpu-state').textContent,/^2 GPU disponibles · 1 en uso$/);assert.match(get('throughput-chart').innerHTML,/polyline|circle/);
 assert.match(get('activity-gpu-devices').innerHTML,/Quadro P1000/);
 assert.match(get('activity-gpu-devices').innerHTML,/UHD Graphics/);
 assert.equal((get('activity-gpu-devices').innerHTML.match(/activity-gpu-device working/g)||[]).length,1);
 assert.match(get('activity-gpu-devices').innerHTML,/120 FPS/);
-get('view-gpu').hidden=true;context.fixture.jobs=[{...running,gpu_id:null,backend:'copy'}];context.fixture.performance.live=[];context.fixture.performance.sampled_at=106;vm.runInContext('renderPerformance(state)',context);assert.match(get('activity-gpu-state').textContent,/0 en proceso/);
+get('view-gpu').hidden=true;context.fixture.jobs=[{...running,gpu_id:null,backend:'copy'}];context.fixture.performance.live=[];context.fixture.performance.sampled_at=106;vm.runInContext('renderPerformance(state)',context);assert.match(get('activity-gpu-state').textContent,/ · 0 en uso$/);
 assert.doesNotMatch(get('activity-gpu-devices').innerHTML,/activity-gpu-device working/);
 context.fixture.jobs=[];vm.runInContext('renderPerformance(state)',context);
 assert.ok(html.indexOf('activity-gpu-devices')<html.indexOf('stats-grid'));
@@ -294,7 +304,7 @@ console.log('Job tabs UI: paged history, incidents, skipped, active progress and
 // Selecting a GPU for inspection is separate from selecting it for the conversion profile.
 context.fixture.gpu={ready:true,backends:[nvEngine,engine],hardware:{devices:[nvCard,card]},processes:[]};context.fixture.settings={...context.fixture.settings,gpu:engine.gpu_id,backend:'auto',codec:'hevc',color:'sdr'};context.fixture.jobs=[];get('view-gpu').hidden=false;
 vm.runInContext('state=fixture;selectedGpuId=fixture.gpu.backends[0].gpu_id;renderGPU(state.gpu,state.settings)',context);
-assert.equal(get('gpu-status').textContent,'Fuera del perfil');assert.match(get('gpu-profile-warning').textContent,/El perfil actual utiliza Intel/);assert.match(get('gpu-identity-meta').textContent,/Codificación por hardware verificada/);assert.match(get('gpu-device-details').textContent,/renderD129/);
+assert.equal(get('gpu-status').textContent,'Fuera del perfil');assert.match(get('gpu-profile-warning').textContent,/Los perfiles activos solo usan UHD Graphics\. /);assert.match(get('gpu-identity-meta').textContent,/Codificación por hardware verificada/);assert.match(get('gpu-device-details').textContent,/renderD129/);
 context.fixture.performance={sampled_at:500,live:[],system:{cpu_percent:50,memory_used_mib:344,memory_limit_mib:2048,memory_cache_mib:1700}};
 nvCard.utilization_percent=24;vm.runInContext('performanceHistory=[];renderPerformance(state)',context);
 assert.match(get('resources-legend').innerHTML,/Quadro P1000/);assert.match(get('resources-legend').innerHTML,/UHD Graphics/);assert.match(get('resources-legend').innerHTML,/CPU/);assert.match(get('resources-chart').innerHTML,/chart-gpu-1|chart-gpu-2/);assert.match(get('resource-system-note').textContent,/sin caché/);
@@ -308,7 +318,7 @@ console.log('Video progress: sparse subtitle fallback and authoritative video PT
 get("resolution").value="1080";
 get("scale_mode").options=[{value:"auto"},{value:"fast"},{value:"quality"},{value:"restore"}];
 context.fixture.gpu.backends=[{...nvEngine,scale_modes:["fast","quality"]}];
-get("gpu").value=nvEngine.gpu_id;get("backend").value="auto";get("codec").value="hevc";
+chooseGpus(nvEngine.gpu_id);get("backend").value="auto";get("codec").value="hevc";
 vm.runInContext("state=fixture;syncScaling()",context);
 assert.equal(get("scale_mode").options[2].disabled,false);
 assert.equal(get("scale_mode").options[3].disabled,true);
@@ -737,7 +747,7 @@ assert.equal(get('edit-default-profile').hidden,false);
   get('preview-title').focus=function(options){this.focusOptions=options;transition.push('preview-focus');};
   get('file-detail-dialog').close=function(){this.open=false;transition.push('file-close');};
   get('preview-duration').options=[{value:'3'},{value:'5'},{value:'10'},{value:'15'}];
-  const info={duration:600,width:3840,height:2160,codec:'hevc',hdr:'SDR',profile:{...context.fixture.settings,operation:'convert',backend:'auto',gpu:'auto',codec:'hevc',limit_mode:'none'}};
+  const info={duration:600,width:3840,height:2160,codec:'hevc',hdr:'SDR',profile:{...context.fixture.settings,operation:'convert',backend:'auto',gpu:'auto',codec:'hevc',quality_mode:'balanced',limit_mode:'none'}};
   let resolvePreview;
   context.fetch=()=>new Promise(resolve=>{resolvePreview=resolve;});
   const opening=vm.runInContext('openPreview("A.mkv",$("file-detail-dialog"))',context);
@@ -745,8 +755,15 @@ assert.equal(get('edit-default-profile').hidden,false);
   assert.equal(get('preview-dialog').open,false);
   resolvePreview({ok:true,status:200,json:async()=>info});
   await opening;
-  assert.equal(vm.runInContext('previewBase.operation',context),'');
+  // The saved profile is ready to compare; starting from scratch is a choice.
+  assert.equal(vm.runInContext('previewBase.operation',context),'convert');
+  assert.equal(vm.runInContext('previewBase.codec',context),'hevc');
+  assert.equal(vm.runInContext('previewBase.quality_mode',context),'balanced');
+  assert.equal(get('preview-origin').textContent,'Ajustes del perfil predeterminado');
+  assert.equal(Number(get('preview-start').value),150);
   assert.equal(vm.runInContext('previewRecompressionAllowed({...previewInfo,codec:"vp9"})',context),false);
+  get('preview-reset').onclick();
+  assert.equal(vm.runInContext('previewBase.operation',context),'');
   assert.equal(vm.runInContext('previewBase.viewing_display',context),'uhd_living');
   assert.equal(vm.runInContext('previewBase.tone_mapping',context),'bt.2390');
   assert.equal(vm.runInContext('previewBase.resolution',context),'original');
@@ -754,6 +771,8 @@ assert.equal(get('edit-default-profile').hidden,false);
   assert.equal(vm.runInContext('previewBase.limit_mode',context),'none');
   assert.equal(vm.runInContext('previewBase.perceptual',context),false);
   assert.equal(get('preview-create').disabled,true);
+  get('preview-reset').onclick();
+  assert.equal(vm.runInContext('previewBase.operation',context),'convert');
   assert.equal(get('preview-dialog').open,true);
   assert.equal(get('file-detail-dialog').open,false);
   assert.equal(get('preview-title').focusOptions.preventScroll,true);
@@ -935,26 +954,22 @@ context.fixture.settings={...context.fixture.settings,gpu:"auto",backend:"auto",
 vm.runInContext('formLoaded=false;renderProcessingOptions(fixture.gpu,fixture.settings);formLoaded=true',context);
 assert.match(html,/<details[^>]*id="settings-advanced">\s*<summary>Ajustes avanzados<\/summary>/);
 assert.doesNotMatch(html,/<details[^>]*id="settings-advanced"[^>]*\bopen\b/);
-assert.equal((get('gpu').innerHTML.match(/<option /g)||[]).length,3);
 assert.equal(get('parallel-settings').hidden,false);
-assert.doesNotMatch(get('max_parallel').innerHTML,/Hasta 3 GPU/);
+assert.equal(get('max_parallel').value,'2');
+assert.match(get('max_parallel').innerHTML,/value="0">Automático · Uno por GPU</);
+assert.match(get('max_parallel').innerHTML,/>2 vídeos</);
+assert.doesNotMatch(get('max_parallel').innerHTML,/>3 vídeos</);
 assert.match(get('backend').innerHTML,/Quick Sync/);
 assert.match(get('backend').innerHTML,/VAAPI/);
-get('gpu').value=engine.gpu_id;get('backend').value='nvenc';
-vm.runInContext('renderProcessingOptions(fixture.gpu,fixture.settings,true)',context);
-assert.equal(get('backend').value,'auto');
-assert.doesNotMatch(get('backend').innerHTML,/NVENC/);
-assert.equal(get('parallel-settings').hidden,true);
-assert.equal(get('max_parallel').value,'2');
-assert.equal(get('backend-settings').hidden,false);
 get('backend').value='qsv';
 vm.runInContext('renderProcessingOptions(fixture.gpu,fixture.settings)',context);
 assert.equal(get('backend').value,'qsv');
-get('gpu').value='auto';
+assert.equal(get('backend-settings').hidden,false);
 get('backend').value='auto';
-vm.runInContext('renderProcessingOptions(fixture.gpu,fixture.settings,true)',context);
-assert.equal(get('parallel-settings').hidden,false);
-assert.equal(get('max_parallel').value,'2');
+context.fixture.gpu.backends.splice(1);
+vm.runInContext('renderProcessingOptions(fixture.gpu,fixture.settings)',context);
+assert.equal(get('parallel-settings').hidden,true);
+context.fixture.gpu.backends.push({...engine,name:"Intel UHD"},{...engine,id:"vaapi",name:"Intel UHD"});
 context.fixture.calibration={state:"completed",devices:[
   {gpu_id:nvEngine.gpu_id,name:"Quadro P1000",backend:"nvenc",at:1700000000,anchors:[{}]},
   {gpu_id:engine.gpu_id,name:"Intel UHD",backend:"qsv",at:1700000000,anchors:[{}]},
@@ -995,3 +1010,291 @@ context.qualityWithoutSavings={perceptual:{selected:{passed:false,worst_drop:8.0
 const qualityWithoutSavings=vm.runInContext('comparisonQuality(qualityWithoutSavings)',context);
 assert.match(qualityWithoutSavings,/El ajuste que alcanzó el objetivo ocupaba igual o más que el original/);
 assert.match(qualityWithoutSavings,/Por debajo del objetivo de calidad/);
+
+// Each check below runs in its own copy of the interface.
+const appSource=fs.readFileSync('hwencoderx/static/app.js','utf8');
+function openApp(state,{address}={}) {
+  const elements=new Map(), calls=[], listeners={};
+  const element=id=>{
+    if(!elements.has(id)) elements.set(id,{id,value:'',innerHTML:'',textContent:'',hidden:false,disabled:false,open:false,dataset:{},options:[],
+      classes:new Set(),classList:{toggle(name,on){element(id).classes[on?'add':'delete'](name);}},
+      listeners:{},addEventListener(name,run){this.listeners[name]=run;},setAttribute(){},removeAttribute(){},focus(){},scrollIntoView(){},
+      showModal(){this.open=true;},close(){this.open=false;this.listeners.close?.();}});
+    return elements.get(id);
+  };
+  const app={get:element,calls,listeners,selection:{},replies:{'/jobs/page':{items:[],page:1,page_size:10,total:0,pages:1}},confirmed:[]};
+  const context=vm.createContext({AbortController,AbortSignal,TextDecoder,setInterval(){},clearInterval(){},setTimeout(){},clearTimeout(){},console,
+    document:{getElementById:element,querySelectorAll:selector=>app.selection[selector]||[],addEventListener(){},hidden:false},
+    fetch:async(url,options)=>{
+      if(url==='/api/state') return new Promise(()=>{});
+      calls.push([options.method,url.replace('/api',''),options.body&&JSON.parse(options.body)]);
+      const reply=app.replies[url.replace('/api','').split('?')[0]];
+      return typeof reply==='function'?reply(options):{ok:true,status:200,json:async()=>reply??{}};
+    }});
+  context.window={confirm:message=>{app.confirmed.push(message);return app.accept!==false;}};
+  if(address!==undefined) Object.assign(context,{location:{hash:address},
+    history:{pushState(_,__,hash){context.location.hash=hash;}},addEventListener(name,run){listeners[name]=run;}});
+  vm.runInContext(appSource,context);
+  app.context=context;
+  app.run=code=>vm.runInContext(code,context);
+  if(state){context.initial=state;app.run('state=initial;polling=true');}
+  return app;
+}
+const baseSettings={backend:'auto',gpu:'auto',gpus:[],max_parallel:0,operation:'convert',codec:'hevc',container:'mkv',color:'sdr',resolution:'original',quality:23,quality_mode:'balanced',limit_mode:'none'};
+const multi=(slots,extra={})=>({settings:{...baseSettings},routing:{fallback:'default',rules:[]},jobs:[],job_counts:{},version:'4.0.0',paths:{input:'/input',output:'/output'},
+  gpu_slots:slots.map(([gpu_id,name,state='idle',job_id=null,reason=''])=>({gpu_id,name,vendor:'NVIDIA',state,job_id,reason})),queue:{paused:false,waiting:''},
+  gpu:{ready:true,checked_at:1,processes:[],libplacebo:true,hardware:{devices:slots.map(([id,name])=>({pci_bus:id.slice(4),device:'/dev/dri/renderD128',vendor:'NVIDIA',name,driver:'nvidia'}))},
+    backends:slots.map(([gpu_id,name])=>({id:'nvenc',gpu_id,name,codecs:['hevc','h264']}))},...extra});
+const A='pci:0000:01:00.0',B='pci:0000:02:00.0',C='pci:0000:03:00.0';
+const twins=[[A,'GeForce RTX 3060'],[B,'GeForce RTX 3060'],[C,'Arc A380']];
+const film=(id,state,extra={})=>({id,source:id+'.mkv',state,progress:10,input_size:1e9,output_size:0,kind:'full',settings:baseSettings,info:{codec:'h264',hdr:'SDR'},...extra});
+const settled=()=>new Promise(resolve=>setImmediate(resolve));
+
+async function check(name,run){await run();console.log(name+' — PASS');}
+let finished=false;
+process.on('exit',()=>{if(!finished){console.error('Some interface checks did not finish');process.exitCode=1;}});
+(async()=>{
+  await check('GPU cards: twins carry their address and every card has its state and switch',()=>{
+    const app=openApp(multi([[A,'GeForce RTX 3060','busy','one'],[B,'GeForce RTX 3060','disabled'],[C,'Arc A380','unavailable',null,'No responde']],
+      {jobs:[film('one','running',{gpu_id:A,gpu_name:'GeForce RTX 3060',backend:'nvenc'})]}));
+    app.run('renderGPU(state.gpu,state.settings)');
+    const cards=app.get('gpu-selector').innerHTML.split('<article').slice(1);
+    assert.equal(cards.length,3);
+    assert.match(cards[0],/GeForce RTX 3060 · PCI 01:00\.0/);assert.match(cards[0],/Convirtiendo/);assert.match(cards[0],/one\.mkv/);assert.match(cards[0],/data-gpu-enabled="[^"]+"[^>]*checked/);
+    assert.match(cards[1],/GeForce RTX 3060 · PCI 02:00\.0/);assert.match(cards[1],/Reservada/);assert.doesNotMatch(cards[1],/checked/);
+    assert.match(cards[2],/<b>Arc A380<\/b>/);assert.match(cards[2],/No disponible/);assert.match(cards[2],/No responde/);
+    assert.equal(app.get('gpu-parallel-note').textContent,'Se convierte un vídeo a la vez.');
+    app.run('renderPerformance(state)');
+    const slots=app.get('performance-slots').innerHTML.split('<article').slice(1);
+    assert.equal(app.get('performance-slot-count').textContent,'1 / 1 plazas activas');
+    assert.match(slots[1],/slot-state">Reservada/);assert.match(slots[2],/slot-state">No disponible/);
+  });
+
+  await check('GPU switch: reserving a card keeps the state the server returns, and a refusal restores it',async()=>{
+    const app=openApp(multi(twins));
+    app.replies['/gpu/enabled']={disabled_gpus:[B]};
+    const box={checked:false,dataset:{gpuEnabled:B}};
+    await app.get('gpu-selector').onchange({target:box});
+    assert.deepEqual(app.calls,[['PUT','/gpu/enabled',{gpu_id:B,enabled:false}]]);
+    assert.equal(app.run(`gpuDisabled("${B}")`),true);
+    assert.equal(app.run('enabledEngines(state.gpu.backends).length'),2);
+    app.replies['/gpu/enabled']=()=>({ok:false,status:409,json:async()=>({detail:'No se pudo guardar'})});
+    box.checked=true;await app.get('gpu-selector').onchange({target:box});
+    assert.equal(box.checked,false);assert.equal(app.get('toast').textContent,'No se pudo guardar');
+  });
+
+  await check('Simultaneous videos: automatic follows the enabled cards and a limit caps them',async()=>{
+    const app=openApp(multi(twins));
+    app.run('formLoaded=false;renderProcessingOptions(state.gpu,state.settings)');
+    assert.equal(app.get('max_parallel').value,'0');
+    assert.equal((app.get('max_parallel').innerHTML.match(/<option /g)||[]).length,4);
+    assert.equal(app.run('gpuUsage()'),'Se convierten hasta 3 vídeos a la vez.');
+    app.run('state.settings.max_parallel=2');
+    assert.equal(app.run('gpuUsage()'),'Se convierten hasta 2 vídeos a la vez.');
+    app.run(`state.settings.max_parallel=0;state.settings.gpus=["${C}"]`);
+    assert.equal(app.run('gpuUsage()'),'Se convierte un vídeo a la vez.');
+    app.run(`state.settings.gpus=[];state.disabled_gpus=["${A}","${B}","${C}"]`);
+    assert.match(app.run('gpuUsage()'),/Todas las GPU están reservadas/);
+    app.replies['/settings']=options=>({ok:true,status:200,json:async()=>JSON.parse(options.body)});
+    app.get('max_parallel').value='0';await app.get('max_parallel').onchange();
+    assert.equal(app.calls[0][2].max_parallel,0);assert.equal(app.run('state.settings.max_parallel'),0);
+    const single=openApp(multi([[A,'GeForce RTX 3060']]));
+    single.run('renderProcessingOptions(state.gpu,state.settings)');
+    assert.equal(single.get('parallel-settings').hidden,true);assert.equal(single.get('profile-gpus').hidden,true);
+  });
+
+  await check('Profile GPUs: one or several cards are loaded, saved and required when choosing',()=>{
+    const app=openApp(multi(twins));
+    const load=settings=>{app.context.profile={...baseSettings,...settings};app.run('chosenGpus=new Set(profileGpus(profile));$("gpu_mode").value=chosenGpus.size?"choose":"auto";renderGpuChoices()');};
+    const saved=()=>{const s=app.run('conversionSettings()');return [[...s.gpus],s.gpu];};
+    app.get('operation').value='convert';
+    load({gpus:[A,C]});
+    assert.equal((app.get('gpu-choices').innerHTML.match(/data-gpu-choice/g)||[]).length,3);
+    assert.deepEqual(saved(),[[A,C],'auto']);
+    assert.deepEqual([...app.run('preferredPool()')].map(e=>e.gpu_id),[A,C]);
+    app.get('profile-gpus').oninput({target:{dataset:{gpuChoice:''},value:C,checked:false}});
+    assert.deepEqual(saved(),[[A],A]);
+    app.get('profile-gpus').oninput({target:{dataset:{gpuChoice:''},value:A,checked:false}});
+    assert.equal(app.get('gpu-mode-help').textContent,'Marca al menos una GPU.');
+    assert.throws(()=>app.run('validateProfileChoice()'),/Marca al menos una GPU o elige Automático/);
+    load({});assert.deepEqual(saved(),[[],'auto']);
+    // Profiles saved with a single GPU keep it, even if the card is missing.
+    load({gpu:'pci:0000:09:00.0',gpus:undefined});assert.deepEqual(saved(),[['pci:0000:09:00.0'],'pci:0000:09:00.0']);
+    assert.match(app.get('gpu-choices').innerHTML,/0000:09:00\.0<\/span><small>No disponible/);
+    app.get('operation').value='copy';app.run('syncOperation()');assert.equal(app.get('profile-gpus').hidden,true);
+    app.get('operation').value='convert';app.run('syncOperation()');assert.equal(app.get('profile-gpus').hidden,false);
+    assert.match(app.run(`ruleSummary({...profile,gpus:["${B}"]}).action`),/GPU: GeForce RTX 3060 · PCI 02:00\.0/);
+  });
+
+  await check('Activity: each running video shows its GPU',()=>{
+    const jobs=[film('one','running',{gpu_id:A,gpu_name:'GeForce RTX 3060',backend:'nvenc'}),film('two','running',{gpu_id:B,gpu_name:'GeForce RTX 3060',backend:'nvenc'}),film('three','queued')];
+    const app=openApp(multi([[A,'GeForce RTX 3060','busy','one'],[B,'GeForce RTX 3060','busy','two']],{jobs,job_counts:{running:2,queued:1}}));
+    app.run('renderJobs()');
+    const rows=app.get('jobs').innerHTML.split('<article').slice(1);
+    assert.match(rows[0],/class="job-gpu".*PCI 01:00\.0/s);assert.match(rows[1],/class="job-gpu".*PCI 02:00\.0/s);assert.doesNotMatch(rows[2],/job-gpu/);
+  });
+
+  await check('Queue: pause, waiting reason, confirmed cancellation and retry',async()=>{
+    const app=openApp(multi(twins,{jobs:[film('one','queued')],job_counts:{queued:3,failed:2,interrupted:1,cancelled:4}}));
+    app.run('renderQueue()');
+    assert.equal(app.get('queue-notice').hidden,true);
+    assert.equal(app.get('queue-cancel').textContent,'Cancelar en cola (3)');assert.equal(app.get('queue-retry').hidden,true);
+    await app.get('queue-pause').onclick();assert.equal(app.calls.at(-1)[1],'/queue/pause');
+    app.run('state.queue={paused:true,waiting:""};renderQueue()');
+    assert.equal(app.get('queue-pause').textContent,'Reanudar cola');assert.equal(app.get('queue-notice').hidden,false);
+    await app.get('queue-pause').onclick();assert.equal(app.calls.at(-1)[1],'/queue/resume');
+    app.run('state.queue={paused:false,waiting:"Falta espacio en la carpeta de salida."};renderQueue()');
+    assert.equal(app.get('queue-notice-text').textContent,'Falta espacio en la carpeta de salida.');
+    assert.equal(app.get('queue-notice-title').textContent,'La cola está esperando.');
+    app.run('state.job_counts.running=1;renderQueue();delete state.job_counts.running');
+    assert.equal(app.get('queue-notice-title').textContent,'Hay vídeos en espera.');
+    const before=app.calls.length;app.accept=false;await app.get('queue-cancel').onclick();
+    assert.match(app.confirmed[0],/los 3 vídeos/);assert.equal(app.calls.length,before);
+    app.accept=true;app.replies['/queue/cancel']={cancelled:3};await app.get('queue-cancel').onclick();
+    assert.equal(app.calls.at(-1)[1],'/queue/cancel');assert.equal(app.get('toast').textContent,'3 vídeos retirados de la cola');
+    app.run('filter="failed";renderQueue()');
+    assert.equal(app.get('queue-retry').textContent,'Reintentar fallidos (3)');assert.equal(app.get('queue-pause').hidden,true);
+    app.replies['/queue/retry']={retried:3};await app.get('queue-retry').onclick();
+    assert.equal(app.calls.at(-1)[1],'/queue/retry');assert.equal(app.get('toast').textContent,'3 vídeos vuelven a la cola');
+    assert.equal(app.get('queue-restore').hidden,false);assert.equal(app.get('queue-restore').textContent,'Volver a poner en cola (4)');
+    app.replies['/queue/restore']={restored:1};await app.get('queue-restore').onclick();
+    assert.equal(app.calls.at(-1)[1],'/queue/restore');assert.equal(app.get('toast').textContent,'1 vídeo vuelve a la cola');
+    app.run('state.job_counts={failed:1};renderQueue()');assert.equal(app.get('queue-restore').hidden,true);
+  });
+
+  await check('Sign-in: a session the browser does not keep is explained',async()=>{
+    const app=openApp();
+    app.run('polling=false');
+    app.context.fetch=async url=>({ok:url==='/api/login',status:url==='/api/login'?200:401,json:async()=>({})});
+    await app.get('login-form').onsubmit({preventDefault(){},currentTarget:{querySelector:()=>({disabled:false})}});
+    assert.equal(app.get('login-dialog').open,true);assert.match(app.get('login-error').textContent,/no ha guardado la sesión/);
+  });
+
+  await check('Folder scan: files and profiles are shown before anything is queued',async()=>{
+    const app=openApp(multi(twins,{routing:{fallback:'skip',rules:[{id:'a',name:'Películas <4K>',enabled:true,settings:baseSettings},{id:'b',name:'Apagada',enabled:false,settings:baseSettings}]}}));
+    let aborted=false;
+    const stream=total=>options=>{
+      options.signal.addEventListener('abort',()=>{aborted=true;});
+      let sent=false;
+      return {ok:true,status:200,body:{getReader:()=>({read:async()=>sent?new Promise(()=>{}):(sent=true,{done:false,value:Buffer.from(JSON.stringify({processed:0,total,file:null})+'\n')})})}};
+    };
+    app.replies['/files/stream']=stream(1384);
+    await app.get('scan').onclick();
+    assert.equal(app.get('scan-dialog').open,true);assert.equal(aborted,true,'Counting must not analyse the whole folder');
+    assert.equal(app.get('scan-total').textContent,'Se examinarán 1384 archivos.');
+    assert.match(app.get('scan-profiles').innerHTML,/Películas &lt;4K&gt;/);assert.doesNotMatch(app.get('scan-profiles').innerHTML,/Apagada|Perfil predeterminado/);
+    assert.match(app.get('scan-fallback').textContent,/se omiten/);
+    assert.ok(!app.calls.some(([,path])=>path==='/scan'));
+    app.replies['/scan']={added:2,skipped:1,errors:[]};
+    await app.get('scan-start').onclick();
+    assert.ok(app.calls.some(([,path])=>path==='/scan'));assert.equal(app.get('scan-dialog').open,false);
+    app.replies['/files/stream']=stream(0);await app.get('scan').onclick();
+    assert.equal(app.get('scan-start').disabled,true);
+    app.run('state.routing.rules=[]');app.replies['/files/stream']=stream(5);await app.get('scan').onclick();
+    assert.equal(app.get('scan-start').disabled,true);assert.match(app.get('scan-fallback').textContent,/No hay reglas activas/);
+  });
+
+  await check('New installation: a single video is the main action and samples are not completed videos',()=>{
+    const app=openApp(multi(twins,{library_summary:{count:0}}));
+    app.run('renderState()');
+    assert.ok(app.get('scan').classes.has('secondary'));assert.ok(!app.get('scan').classes.has('primary'));
+    assert.match(app.get('jobs').innerHTML,/class="button primary"[^>]*data-open-files/);assert.equal(app.get('queue-pause').hidden,true);
+    app.run('state.job_counts={completed:4};state.library_summary.count=3;renderState()');
+    assert.ok(app.get('scan').classes.has('primary'));assert.equal(app.get('stat-completed').textContent,3);
+  });
+
+  await check('Files: a skipped video keeps its reason and can be tried again',()=>{
+    const app=openApp(multi(twins));
+    app.context.inventory=[{path:'Serie.mkv',size:1e9,stable:true,excluded:false,completed_count:0,details:{},job:film('s','skipped',{detail:'Omitido: la salida ocupa más que el original.'})}];
+    app.run('files=inventory;filesUpdatedAt="10:00";$("file-filter").value="excluded";renderFiles();renderFilesSummary()');
+    const row=app.get('files-list').innerHTML;
+    assert.match(row,/job-badge skipped">Omitido/);assert.match(row,/la salida ocupa más que el original/);
+    assert.match(row,/data-enqueue="Serie\.mkv" >Intentar de nuevo</);
+    assert.match(app.get('files-status').textContent,/0 disponibles/);
+    app.run('$("file-filter").value="pending";renderFiles()');assert.doesNotMatch(app.get('files-list').innerHTML,/Serie\.mkv/);
+  });
+
+  await check('Comparison: starts at 25 % with the matching rule and the GPUs of that rule',async()=>{
+    const app=openApp(multi(twins));
+    app.run('previewVariants=profiles=>{shown=profiles[0];};syncPreviewVariants=()=>{}');
+    app.context.shown=null;
+    // A range input clamps its value to the current limits.
+    const slider=app.get('preview-start');let position=0;slider.max='0';
+    Object.defineProperty(slider,'value',{get:()=>String(position),set:v=>{position=Math.min(Number(v),Number(slider.max));}});
+    app.get('preview-duration').options=[{value:'3'},{value:'5'},{value:'10'},{value:'15'}];
+    app.replies['/preview-source']={duration:7200,width:1920,height:1080,codec:'h264',hdr:'SDR',rule_name:'Películas',profile:{...baseSettings,gpus:[A,B],quality_mode:'quality'}};
+    await app.run('openPreview("Film.mkv")');
+    assert.equal(slider.value,'1800');
+    assert.equal(app.context.shown.quality_mode,'quality');assert.deepEqual([...app.context.shown.gpus],[A,B]);
+    assert.equal(app.get('preview-origin').textContent,'Ajustes de la regla Películas');
+    app.run(`state.disabled_gpus=["${A}","${B}","${C}"]`);
+    await assert.rejects(app.run('openPreview("Film.mkv")'),/Todas las GPU están reservadas/);
+  });
+
+  await check('Rule conditions: every box of a group can be marked or cleared at once',()=>{
+    const app=openApp(multi(twins));
+    const boxes=[{checked:true},{checked:false}];
+    app.selection['[data-rule="input_codecs"]']=boxes;
+    const press=value=>app.get('profile-form').onclick({target:{closest:()=>({value,dataset:{ruleSelect:'input_codecs'}})}});
+    press('none');assert.ok(boxes.every(box=>!box.checked));
+    press('all');assert.ok(boxes.every(box=>box.checked));
+    for(const group of ['input_extensions','input_codecs','input_ranges']) assert.equal((html.match(new RegExp(`data-rule-select="${group}"`,'g'))||[]).length,2);
+  });
+
+  await check('Address: the section survives a reload and the browser buttons',()=>{
+    const app=openApp(null,{address:'#gpu'});
+    assert.equal(app.run('currentView'),'gpu');
+    app.run('show("settings")');assert.equal(app.context.location.hash,'#settings');
+    app.context.location.hash='#profile';app.listeners.popstate();
+    assert.equal(app.run('currentView'),'profile');
+    app.context.location.hash='#constructor';app.listeners.popstate();
+    assert.equal(app.run('currentView'),'activity');
+  });
+
+  await check('Phone menu and local time',()=>{
+    const css=fs.readFileSync('hwencoderx/static/style.css','utf8');
+    assert.match(css,/\.sidebar nav \{\s*display: grid;\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+    assert.ok(!appSource.includes('Europe/'),'Times follow the browser time zone');
+  });
+
+  // Loads the translator with a set of texts and a browser language.
+  async function openTranslator(messages,languages=['de-DE']) {
+    const element=extra=>({textContent:'',lang:'',value:'',setAttribute(){},focus(){},...extra});
+    const options=['en','de','es'].map(lang=>element({lang,textContent:lang}));
+    const signIn=element({choices:[],add(option){this.choices.push(option.value);}});
+    const nodes={'language-select':element(),'language-name':element(),'language-menu':element({querySelectorAll:()=>options}),'login-language':signIn};
+    const requests=[],window={dispatchEvent(){}};
+    const context=vm.createContext({window,Event,Node:{},NodeFilter:{},localStorage:{getItem:()=>null,setItem(){}},navigator:{languages},
+      Option:function(textContent,value){return {textContent,value};},
+      MutationObserver:class{observe(){}disconnect(){}takeRecords(){return [];}},
+      document:{title:'',documentElement:{lang:'es'},body:{},addEventListener(){},getElementById:id=>nodes[id],querySelector:()=>({content:''})},
+      fetch:async url=>{requests.push(url);return {ok:true,json:async()=>messages};}});
+    vm.runInContext(fs.readFileSync('hwencoderx/static/i18n.js','utf8'),context);
+    await settled();await settled();
+    return {translate:window.hxTranslate,document:context.document,signIn,requests};
+  }
+
+  await check('Translation: short templates only accept figures and the longest template wins',async()=>{
+    const {translate}=await openTranslator({'{v1} de {v2}':'{v1} von {v2}','{v1} canales':'{v1} Kanäle','Regla: {v1}':'Rule: {v1}',
+      'Se convierten hasta {v1} vídeos a la vez.':'Bis zu {v1} Videos gleichzeitig.','Se convierten {v1}':'WRONG {v1}','En cola':'Wartend','Estado: {v1}':'Status: {v1}',
+      'A &amp; B':'A &amp; C'});
+    assert.equal(translate('10 de 25'),'10 von 25');
+    assert.equal(translate('Copia de seguridad'),'Copia de seguridad');
+    assert.equal(translate('6 canales'),'6 Kanäle');assert.equal(translate('No hay canales'),'No hay canales');
+    assert.equal(translate('Se convierten hasta 3 vídeos a la vez.'),'Bis zu 3 Videos gleichzeitig.');
+    assert.equal(translate('Estado: En cola'),'Status: Wartend');
+    assert.equal(translate('6 canales · En cola'),'6 Kanäle · Wartend');
+    assert.equal(translate('A & B'),'A & C');
+  });
+
+  await check('Sign-in: unsupported browsers start in English and the window has its own selector',async()=>{
+    const dutch=await openTranslator({},['nl-NL']);
+    assert.match(dutch.requests[0],/\/locales\/en\.json/);assert.equal(dutch.document.documentElement.lang,'en');
+    assert.deepEqual(dutch.signIn.choices,['en','de','es']);assert.equal(dutch.signIn.value,'en');
+    dutch.signIn.value='de';dutch.signIn.onchange();await settled();await settled();
+    assert.equal(dutch.document.documentElement.lang,'de');
+    const login=html.match(/<dialog id="login-dialog"[\s\S]*?<\/dialog>/)[0];
+    assert.match(login,/id="login-language"/);assert.match(login,/el usuario es admin/);
+  });
+  finished=true;
+})().catch(error=>{console.error(error);process.exitCode=1;});

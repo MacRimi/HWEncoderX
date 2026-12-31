@@ -100,8 +100,9 @@ async function busy(button, task) {
     button.disabled = false;
   }
 }
-function show(view) {
+function show(view, remember = true) {
   currentView = view;
+  if (remember && globalThis.location && location.hash !== "#" + view) history.pushState(null, "", "#" + view);
   document
     .querySelectorAll(".view")
     .forEach((el) => (el.hidden = el.id !== `view-${view}`));
@@ -120,8 +121,12 @@ function show(view) {
     }
   }
   if (view === "activity" && state) renderJobs();
-  if (view === "library") loadLibrary();
+  if (view === "library" && state) loadLibrary();
   if (view === "gpu" && state) renderPerformance(state);
+}
+function showAddress() {
+  const view = location.hash.slice(1);
+  show(Object.hasOwn(names, view) ? view : "activity", false);
 }
 function empty(title, detail, action = "") {
   return `<div class="empty-state"><div class="empty-icon">${icon("film")}</div><h3>${esc(title)}</h3><p>${esc(detail)}</p>${action}</div>`;
@@ -137,32 +142,51 @@ function outputLabel(settings, info = {}) {
     ]
   );
 }
+// Physical cards as the server schedules them: one entry per card.
+const gpuSlots = () => state?.gpu_slots || [];
+const gpuSlot = id => gpuSlots().find(slot => slot.gpu_id === id);
+const gpuDisabled = id => state?.disabled_gpus ? state.disabled_gpus.includes(id) : gpuSlot(id)?.state === "disabled";
+const gpuAddress = id => id.startsWith("pci:") ? "PCI " + id.slice(4).replace(/^0000:/, "") : id.replace(/^drm:/, "");
+function gpuLabel(id, recorded) {
+  const name = recorded || gpuSlot(id)?.name || id;
+  return gpuSlots().filter(slot => slot.name === name).length > 1 ? `${name} · ${gpuAddress(id)}` : name;
+}
+const profileGpus = p => p.gpus?.length ? p.gpus : p.gpu && p.gpu !== "auto" ? [p.gpu] : [];
+const allowsGpu = (p, id) => !profileGpus(p).length || profileGpus(p).includes(id);
+function enabledEngines(engines) {
+  const enabled = engines.filter(e => !gpuDisabled(physicalId(e)));
+  return enabled.length ? enabled : engines;
+}
+let chosenGpus = new Set();
+const formGpus = () => $("gpu_mode").value === "choose" ? [...chosenGpus] : [];
 function preferredPool() {
   if (!state) return [];
-  const gpu = $("gpu").value || state.settings.gpu || "auto";
   const backend = $("backend").value || state.settings.backend || "auto";
-  return state.gpu.backends.filter(
-    (e) =>
-      (gpu === "auto" || physicalId(e) === gpu) &&
-      (backend === "auto" || e.id === backend),
-  );
+  return enabledEngines(state.gpu.backends.filter(e =>
+    (backend === "auto" || e.id === backend) && allowsGpu({gpus: formGpus()}, physicalId(e))));
 }
-function renderProcessingOptions(g, settings, gpuChanged=false) {
-  const gpuSelect = $("gpu"), backendSelect = $("backend");
-  const gpu = formLoaded ? gpuSelect.value || settings.gpu || "auto" : settings.gpu || "auto";
-  let backend = formLoaded ? backendSelect.value || settings.backend || "auto" : settings.backend || "auto";
-  const cards = g.backends || [];
-  const devices = [...new Map(cards.map(e=>[physicalId(e),e])).values()];
-  const gpuChoices = [["auto","Automático · Todas las GPU compatibles"], ...devices.map(e=>[physicalId(e),e.name||physicalId(e)])];
-  if (!gpuChoices.some(([value])=>value===gpu))
-    gpuChoices.push([gpu,"GPU guardada · No disponible"]);
-  const gpuOptions = gpuChoices.map(([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`).join("");
-  updateMarkup(gpuSelect, gpuOptions);
-  if (gpuSelect.value!==gpu) gpuSelect.value=gpu;
-
-  const eligible = cards.filter(e=>gpu==="auto"||physicalId(e)===gpu);
-  const motors = [...new Set(eligible.map(e=>e.id))];
-  if (gpuChanged && backend!=="auto" && !motors.includes(backend)) backend="auto";
+function renderGpuChoices() {
+  const cards = gpuSlots(), choosing = $("gpu_mode").value === "choose";
+  const ids = [...new Set([...cards.map(slot => slot.gpu_id), ...chosenGpus])];
+  $("profile-gpus").hidden = operationMode() === "copy" || ids.length < 2 && !choosing;
+  $("gpu-choices").hidden = !choosing;
+  updateMarkup($("gpu-choices"), ids.map(id => {
+    const note = !gpuSlot(id) || gpuSlot(id).state === "unavailable" ? "No disponible" : gpuDisabled(id) ? "Reservada" : "";
+    return `<label><input type="checkbox" data-gpu-choice value="${esc(id)}" /><span>${esc(gpuLabel(id))}</span>${note ? `<small>${note}</small>` : ""}</label>`;
+  }).join(""));
+  for (const box of document.querySelectorAll("[data-gpu-choice]")) box.checked = chosenGpus.has(box.value);
+  $("gpu-mode-help").textContent = !choosing
+    ? "Cada vídeo usa la primera GPU libre y compatible."
+    : !chosenGpus.size
+      ? "Marca al menos una GPU."
+      : [...chosenGpus].every(gpuDisabled)
+        ? "Las GPU marcadas están reservadas. Los vídeos esperarán hasta que habilites una."
+        : "Los vídeos de este perfil solo usan las GPU marcadas.";
+}
+function renderProcessingOptions(g, settings) {
+  const backendSelect = $("backend");
+  const backend = formLoaded ? backendSelect.value || settings.backend || "auto" : settings.backend || "auto";
+  const motors = [...new Set((g.backends || []).map(e=>e.id))];
   const names = {nvenc:"NVIDIA · NVENC", qsv:"Intel · Quick Sync", vaapi:"VAAPI"};
   const backendChoices = [["auto","Automático"], ...motors.map(m=>[m,names[m]||m.toUpperCase()])];
   if (!backendChoices.some(([value])=>value===backend))
@@ -172,15 +196,14 @@ function renderProcessingOptions(g, settings, gpuChanged=false) {
   if (backendSelect.value!==backend) backendSelect.value=backend;
   $("backend-settings").hidden=motors.length<2 && backend==="auto";
 
-  const capacity = Math.min(8,new Set(eligible.filter(e=>backend==="auto"||e.id===backend).map(physicalId)).size);
-  const parallel = $("max_parallel");
-  const limit = Number(formLoaded ? parallel.value || settings.max_parallel || 2 : settings.max_parallel || 2);
-  const limits = Array.from({length:Math.max(1,capacity)},(_,i)=>i+1);
-  if (!limits.includes(limit)) limits.push(limit);
-  const parallelOptions = limits.map(n=>`<option value="${n}">${n===1?"1 GPU":`Hasta ${n} GPU`}${n>capacity&&capacity>0?` · ${capacity} disponibles`:""}</option>`).join("");
-  updateMarkup(parallel, parallelOptions);
-  if (parallel.value!==String(limit)) parallel.value=String(limit);
-  $("parallel-settings").hidden=capacity<2;
+  const cards = gpuSlots().length, parallel = $("max_parallel"), limit = settings.max_parallel || 0;
+  const limits = Array.from({length:cards},(_,i)=>i+1);
+  if (limit > cards) limits.push(limit);
+  updateMarkup(parallel, '<option value="0">Automático · Uno por GPU</option>' +
+    limits.map(n=>`<option value="${n}">${n===1?"1 vídeo":`${n} vídeos`}</option>`).join(""));
+  if (!parallel.disabled) parallel.value=String(limit);
+  $("parallel-settings").hidden=cards<2;
+  renderGpuChoices();
 }
 function checkFor(engines, key) {
   const checks = engines.map((e) => e.checks?.[key]).filter(Boolean);
@@ -232,6 +255,7 @@ function supportsCappedQuality(engine, codec, depth = "auto") {
 }
 function profileEngines(pool, settings) {
   if (settings.operation === "copy") return [];
+  pool = pool.filter(e => allowsGpu(settings, physicalId(e)));
   if (settings.operation === "recompress") return pool.filter(e=>e.codecs.some(c=>(settings.input_codecs||e.codecs).includes(c) && (profileLimit(settings)==="none" || supportsLimit(e,c) && (settings.quality_mode!=="manual" || supportsCappedQuality(e,c)))));
   return pool.filter(
     (e) =>
@@ -324,6 +348,7 @@ function syncScaling() {
 function validateProfileChoice() {
   syncCapabilities();
   if (operationMode() === "copy") return;
+  if ($("gpu_mode").value === "choose" && !chosenGpus.size) throw Error("Marca al menos una GPU o elige Automático.");
   for (const id of operationMode() === "recompress" ? ["quality_mode", "limit_mode"] : ["codec", "bit_depth", "color", "scale_mode", "quality_mode", "limit_mode"]) {
     const option = [...($(id).options || [])].find(
       (o) => o.value === $(id).value,
@@ -454,7 +479,7 @@ function jobProgress(job) {
   const label = `${stage.label}${stage.read ? " · " + stage.read : ""}`;
   const meter = stage.value === null
     ? `<div class="progress indeterminate" role="progressbar" aria-label="${esc(stage.label)}"></div>`
-    : `<div class="progress"><progress max="100" value="${stage.value}" aria-label="${esc(stage.label)} de ${esc(job.source)}"></progress></div>`;
+    : `<div class="progress"><progress max="100" value="${stage.value}" aria-label="${esc(stage.label)} · ${esc(job.source)}"></progress></div>`;
   return `<div class="job-progress-heading"><span>${esc(label)}</span><strong>${percentage}</strong></div>${meter}`;
 }
 let lastJobs = "";
@@ -469,6 +494,7 @@ function jobTabCount(tab, counts = state?.job_counts) {
   return counts ? states.reduce((total, key) => total + (counts[key] || 0), 0)
     : (state?.jobs || []).filter(j => states.includes(j.state)).length;
 }
+const newInstall = () => !Object.values(state.job_counts || {}).some(Boolean) && !state.jobs.length;
 function renderJobPagination() {
   const page = jobPages[filter];
   $("jobs-pagination").hidden = !page || page.pages <= 1;
@@ -502,7 +528,25 @@ async function loadJobsPage(page = 1, quiet = false) {
     }
   }
 }
-function jobDescription(j) {
+function renderQueue() {
+  const queue = state.queue || {}, counts = state.job_counts || {};
+  const queued = counts.queued || 0, retry = (counts.failed || 0) + (counts.interrupted || 0);
+  $("queue-pause").textContent = queue.paused ? "Reanudar cola" : "Pausar cola";
+  $("queue-pause").hidden = filter !== "active" || (newInstall() && !queue.paused);
+  $("queue-cancel").textContent = `Cancelar en cola (${queued})`;
+  $("queue-cancel").hidden = filter !== "active" || !queued;
+  $("queue-retry").textContent = `Reintentar fallidos (${retry})`;
+  $("queue-retry").hidden = filter !== "failed" || !retry;
+  $("queue-restore").textContent = `Volver a poner en cola (${counts.cancelled || 0})`;
+  $("queue-restore").hidden = filter !== "failed" || !counts.cancelled;
+  $("queue-notice").hidden = !queue.paused && !queue.waiting;
+  $("queue-notice-title").textContent = queue.paused ? "Cola en pausa." : counts.running ? "Hay vídeos en espera." : "La cola está esperando.";
+  $("queue-notice-text").textContent = queue.paused ? "Los vídeos en curso terminan. No se empieza ninguno más." : queue.waiting || "";
+}
+function jobGpu(j) {
+  return j.gpu_id ? gpuLabel(j.gpu_id, j.gpu_name) : j.gpu_name || "";
+}
+function jobDescription(j, gpu = true) {
   if (j.settings?._iso?.action === "extract") {
     return [j.info.codec?.toUpperCase(), j.info.hdr, size(j.input_size), "Extracción a MKV"].filter(Boolean).join(" · ");
   }
@@ -510,7 +554,7 @@ function jobDescription(j) {
     return [j.info.codec?.toUpperCase(), size(j.input_size), "ISO · Selección de perfil al extraer"].filter(Boolean).join(" · ");
   }
   const codec = j.info.output?.codec || (j.settings.operation && j.settings.operation !== "convert" ? j.info.codec : j.settings.codec) || "vídeo";
-  return `${j.info.codec?.toUpperCase() || "Analizar al iniciar"} · ${j.info.hdr || "Vídeo"} · ${size(j.input_size)} / ${codec.toUpperCase()} · ${(j.settings.container || "mkv").toUpperCase()} · ${outputLabel(j.settings, j.info)}${j.settings._rule_name ? " · Regla: " + j.settings._rule_name : ""}${j.gpu_name ? " · " + j.gpu_name + " / " + (j.backend || "").toUpperCase() : ""}`;
+  return `${j.info.codec?.toUpperCase() || "Analizar al iniciar"} · ${j.info.hdr || "Vídeo"} · ${size(j.input_size)} / ${codec.toUpperCase()} · ${(j.settings.container || "mkv").toUpperCase()} · ${outputLabel(j.settings, j.info)}${j.settings._rule_name ? " · Regla: " + j.settings._rule_name : ""}${gpu && j.gpu_name ? " · " + jobGpu(j) + " / " + (j.backend || "").toUpperCase() : ""}`;
 }
 function jobSource(j) {
   const disc = j.settings?._iso;
@@ -550,23 +594,30 @@ function eventJobRow(j) {
 function activeJobRow(j) {
   return `<article class="job job-active ${j.state === "running" ? "running" : ""}"><div class="job-title">
     <span class="icon-box">${icon("film")}</span>
-    <div class="job-info"><div class="job-name" data-i18n-ignore>${esc(jobSource(j))}</div><div class="job-meta">${esc(jobDescription(j))}</div><div class="job-active-detail">${esc(j.detail || "Esperando su turno")}</div></div>
+    <div class="job-info"><div class="job-name" data-i18n-ignore>${esc(jobSource(j))}</div><div class="job-meta">${esc(jobDescription(j, false))}</div>${j.gpu_id ? `<div class="job-gpu">${icon("chip")}<b>${esc(jobGpu(j))}</b><span>${esc((j.backend || "").toUpperCase())}</span></div>` : ""}<div class="job-active-detail">${esc(j.detail || "Esperando su turno")}</div></div>
     <div class="job-active-actions"><span class="job-badge ${esc(j.state)}">${esc(labels[j.state])}</span><button class="text-button" data-action="cancel" data-id="${esc(j.id)}">Cancelar</button></div>
   </div>${j.state === "running" ? jobProgress(j) : ""}</article>`;
 }
 function renderJobs() {
   if (!state) return;
+  renderQueue();
   renderJobPagination();
   const page = jobPages[filter];
   // Show the currently available active jobs while the first page loads.
   const selected = page?.items || (filter === "active" ? state.jobs.filter(j => jobTabStates.active.includes(j.state)).slice(0,10) : []);
-  const data = JSON.stringify([selected, filter, jobsLoading, jobsError, jobTabCount(filter), state.settings.metadata]);
+  const data = JSON.stringify([selected, filter, jobsLoading, jobsError, jobTabCount(filter), state.settings.metadata, newInstall(), gpuSlots().map(slot => slot.name)]);
   if (data === lastJobs) return;
   lastJobs = data;
   if (!selected.length && (jobsError || (!page && jobTabCount(filter) > 0))) {
     $("jobs").innerHTML = jobsError
       ? empty("No se pudo cargar el listado", jobsError, '<button class="text-button" data-reload-jobs>Reintentar</button>')
       : empty("Cargando trabajos…", "Consultando el listado.");
+    return;
+  }
+  if (!selected.length && filter === "active" && newInstall()) {
+    $("jobs").innerHTML = empty("Empieza con un vídeo",
+      "Elige un archivo, compara un fragmento y ajusta el perfil antes de escanear toda la carpeta.",
+      `<button class="button primary" type="button" data-open-files>${icon("folder")}Elegir un vídeo</button>`);
     return;
   }
   if (!selected.length) {
@@ -701,53 +752,78 @@ const gpuStatusNames = {
   disabled: "Desactivado",
   not_implemented: "No implementado",
 };
+// State of a card in words. The file name stays apart because it is not translated.
+function slotStatus(slot) {
+  const job = slot.job_id && state.jobs.find(j => j.id === slot.job_id);
+  const source = job ? jobSource(job) : "";
+  if (gpuDisabled(slot.gpu_id)) return {key:"reserved", text:"Reservada", source,
+    note:slot.job_id ? "Termina el vídeo en curso." : "No recibe trabajos nuevos."};
+  if (slot.state === "busy") return {key:"working", text:slot.job_id ? "Convirtiendo" : "Ocupada", source, note:slot.reason || ""};
+  if (slot.state === "unavailable") return {key:"failed", text:"No disponible", source, note:slot.reason || ""};
+  if (slot.state === "checking") return {key:"checking", text:"Comprobando…", source, note:slot.reason || ""};
+  return {key:"ready", text:"Libre", source, note:slot.reason || ""};
+}
+function slotDetail(status) {
+  return `${status.source ? `<small class="gpu-slot-source" data-i18n-ignore title="${esc(status.source)}">${esc(status.source)}</small>` : ""}${status.note ? `<small>${esc(status.note)}</small>` : ""}`;
+}
+// Videos that can run together with the enabled cards and the chosen limit.
+function parallelCapacity(cards) {
+  const limit = state.settings.max_parallel || cards;
+  return Math.min(limit, cards);
+}
+function usableEngines(s) {
+  return s.gpu.backends.filter(e =>
+    !gpuDisabled(physicalId(e)) && gpuSlot(physicalId(e))?.state !== "unavailable" &&
+    (s.settings.backend === "auto" || s.settings.backend === e.id) &&
+    routingProfiles(s).some(p => profileEngines([e], p).length));
+}
+function gpuUsage() {
+  const slots = gpuSlots(), enabled = slots.filter(slot => !gpuDisabled(slot.gpu_id));
+  if (!slots.length) return "";
+  if (!enabled.length) return "Todas las GPU están reservadas. La cola espera hasta que habilites una.";
+  const capacity = parallelCapacity(new Set(usableEngines(state).map(physicalId)).size);
+  return capacity > 1 ? `Se convierten hasta ${capacity} vídeos a la vez.` : capacity ? "Se convierte un vídeo a la vez." : "";
+}
 function renderGPU(g, s) {
-  const devices = g.hardware?.devices || [],
+  const slots = gpuSlots(), devices = g.hardware?.devices || [],
     processes = g.processes || [];
+  const activeProfiles = routingProfiles(state);
   const allEligible = g.backends.filter(
     (b) =>
       (s.backend === "auto" || b.id === s.backend) &&
-      (s.gpu === "auto" || physicalId(b) === s.gpu),
+      activeProfiles.some((p) => allowsGpu(p, physicalId(b))),
   );
-  const readyIds = new Set(g.backends.map(physicalId));
-  if (!devices.some((d) => physicalId(d) === selectedGpuId))
+  if (!slots.some((slot) => slot.gpu_id === selectedGpuId))
     selectedGpuId = allEligible[0]
       ? physicalId(allEligible[0])
-      : devices[0]
-        ? physicalId(devices[0])
-        : null;
+      : slots[0]?.gpu_id || null;
   const gpu = devices.find((d) => physicalId(d) === selectedGpuId);
   const engines = g.backends.filter((b) => physicalId(b) === selectedGpuId);
   const eligible = allEligible.filter((b) => physicalId(b) === selectedGpuId);
-  const activeProfiles = routingProfiles(state);
   const hasRules = savedRouting().rules.some(r => r.enabled);
   const available = eligible.filter(e => activeProfiles.some(p => profileEngines([e], p).length));
   const selected = available[0]?.id;
   const gpuJobs = state.jobs.filter(
     (j) => j.state === "running" && j.gpu_id === selectedGpuId,
   );
-  const workingIds = new Set([
-    ...state.jobs.filter(j => j.state === "running").map(j => j.gpu_id),
-    ...processes.map(p => p.gpu_id),
-  ].filter(Boolean));
-  const selector = devices.map(d => {
-    const id = physicalId(d), selected = id === selectedGpuId;
-    const working = workingIds.has(id), ready = readyIds.has(id);
-    const status = working ? "Procesando" : ready ? "Operativa" : "Sin motor probado";
-    return `<button type="button" class="gpu-selector-button ${selected ? "selected" : ""}" data-gpu-id="${esc(id)}" aria-pressed="${selected}">
-      <span class="gpu-selector-icon">${icon("chip")}</span>
-      <span class="gpu-selector-identity"><b>${esc(d.name || d.vendor)}</b><small>${esc(d.vendor || "GPU")}</small></span>
-      <span class="gpu-selector-status ${working ? "working" : ready ? "ready" : ""}"><i aria-hidden="true"></i>${status}</span>
-    </button>`;
+  const cards = slots.map(slot => {
+    const id = slot.gpu_id, chosen = id === selectedGpuId, status = slotStatus(slot), label = gpuLabel(id);
+    return `<article class="gpu-card ${chosen ? "selected" : ""}">
+      <button type="button" class="gpu-selector-button" data-gpu-id="${esc(id)}" aria-pressed="${chosen}">
+        <span class="gpu-selector-icon">${icon("chip")}</span>
+        <span class="gpu-selector-identity"><b>${esc(label)}</b><span class="gpu-selector-status ${status.key}"><i aria-hidden="true"></i>${status.text}</span>${slotDetail(status)}</span>
+      </button>
+      <label class="switch" title="${gpuDisabled(id) ? "Usar esta GPU" : "Reservar esta GPU"}"><input type="checkbox" role="switch" data-gpu-enabled="${esc(id)}" aria-label="Usar ${esc(label)}" ${gpuDisabled(id) ? "" : "checked"} /><span></span></label>
+    </article>`;
   }).join("");
-  updateMarkup($("gpu-selector"), selector);
-  const pool = new Set(allEligible.filter(e => activeProfiles.some(p => profileEngines([e], p).length)).map(physicalId));
-  const slots = Math.min(s.max_parallel || 2, pool.size);
-  $("gpu-parallel-note").textContent =
-    `${readyIds.size} GPU operativa${readyIds.size === 1 ? "" : "s"} · ${slots} conversión${slots === 1 ? " simultánea" : "es simultáneas"} según ${hasRules ? "las reglas activas" : "el perfil"}`;
+  updateMarkup($("gpu-selector"), cards);
+  $("gpu-parallel-note").textContent = gpuUsage();
+  const reserved = selectedGpuId !== null && gpuDisabled(selectedGpuId);
   const excludedByProfile = engines.length > 0 && !eligible.length;
   $("gpu-status").textContent = gpuJobs.length
-    ? "Procesando"
+    ? "Convirtiendo"
+    : reserved
+      ? "Reservada"
     : activeProfiles.length && activeProfiles.every(p => p.operation === "copy") && engines.length
       ? "GPU operativa · copia directa"
     : available.length
@@ -759,11 +835,11 @@ function renderGPU(g, s) {
           : "GPU no disponible";
   $("gpu-status").classList.toggle(
     "ready",
-    Boolean(available.length || gpuJobs.length || activeProfiles.length && activeProfiles.every(p => p.operation === "copy") && engines.length),
+    Boolean(gpuJobs.length || !reserved && (available.length || activeProfiles.length && activeProfiles.every(p => p.operation === "copy") && engines.length)),
   );
   $("gpu-model").textContent = gpu
-    ? `${gpu.vendor} · ${gpu.name}`
-    : "Esperando una GPU compatible";
+    ? `${gpu.vendor} · ${gpuLabel(selectedGpuId, gpu.name)}`
+    : gpuSlot(selectedGpuId)?.name || "Esperando una GPU compatible";
   $("gpu-capabilities-device").textContent = $("gpu-model").textContent;
   const engineNames = {
     qsv: "Intel Quick Sync",
@@ -848,21 +924,20 @@ function renderGPU(g, s) {
       new Date(g.checked_at * 1000).toLocaleTimeString(uiLanguage(), {
         hour: "2-digit",
         minute: "2-digit",
-        timeZone: "Europe/Madrid",
       })
     : "Prueba pendiente";
   $("gpu-detail").textContent = g.ready
     ? "Pruebas realizadas por dispositivo y códec. Se valida la GPU asignada antes de cada trabajo."
     : g.error;
-  const profileDevice = devices.find((d) => physicalId(d) === s.gpu);
-  $("gpu-profile-warning").hidden = activeProfiles.every(p => p.operation === "copy") || !g.ready || Boolean(available.length);
+  const profileCards = [...new Set(activeProfiles.flatMap(profileGpus))];
+  $("gpu-profile-warning").hidden = reserved || activeProfiles.every(p => p.operation === "copy") || !g.ready || Boolean(available.length);
   $("gpu-profile-warning").classList.toggle(
     "profile-excluded",
     excludedByProfile,
   );
   $("gpu-profile-warning").textContent = excludedByProfile
-    ? s.gpu !== "auto" && s.gpu !== selectedGpuId
-      ? `El perfil actual utiliza ${profileDevice ? `${profileDevice.vendor} · ${profileDevice.name}` : "otra GPU"}. Esta tarjeta está operativa y puedes habilitarla en Perfil de conversión.`
+    ? profileCards.length && !profileCards.includes(selectedGpuId)
+      ? `Los perfiles activos solo usan ${profileCards.map(id => gpuLabel(id)).join(", ")}. Puedes añadir esta GPU en Perfil de conversión.`
       : `El perfil actual utiliza el motor ${engineNames[s.backend] || s.backend.toUpperCase()}. Puedes cambiarlo en Perfil de conversión.`
     : !engines.length
       ? "No hay un codificador de vídeo verificado en esta GPU. Vuelve a comprobar los dispositivos."
@@ -951,7 +1026,7 @@ function renderState() {
     ? "Transcodificando vídeo"
     : "Sin conversiones activas";
   $("stat-queued").textContent = queuedCount;
-  $("stat-completed").textContent = counts.completed || 0;
+  $("stat-completed").textContent = state.library_summary?.count ?? completed.filter((j) => j.kind !== "sample").length;
   const saved =
     state.library_summary?.reduction_bytes ??
     completed
@@ -987,6 +1062,8 @@ function renderState() {
   $("settings-output").textContent = state.paths.output;
   const g = state.gpu;
   $("gpu-required").hidden = !g.checked_at || g.ready;
+  $("scan").classList.toggle("primary", !newInstall());
+  $("scan").classList.toggle("secondary", newInstall());
   renderGPU(g, s);
   renderCalibration(state);
   renderPerformance(state);
@@ -994,7 +1071,7 @@ function renderState() {
   renderAdmins();
   $("footer-version").textContent = "v" + state.version;
   if (!formLoaded) {
-    ["backend", "gpu", "max_parallel", "metadata_mode"].forEach(k => ($(k).value = s[k]));
+    ["backend", "metadata_mode"].forEach(k => ($(k).value = s[k]));
     $("metadata").checked = s.metadata;
     updateMetadataHelp();
     $("ai-base").value = state.ai?.base || "https://api.openai.com/v1";
@@ -1214,11 +1291,12 @@ function inputBitrateText(file) {
 }
 const fileActive = f => ["queued", "running"].includes(f.job?.state);
 const fileIncident = f => ["failed", "cancelled", "interrupted"].includes(f.job?.state);
+const fileSkipped = f => f.job?.state === "skipped";
 const fileCanProcess = f => f.stable && !fileActive(f) && !fileRequests.has(f.path) && (!f.excluded || f.manual_repeat);
 const fileCanPreview = f => f.stable && (!f.excluded || f.manual_repeat || ["Omitido: ya cumple el perfil de salida", "Omitido: el archivo ya conserva las pistas elegidas"].includes(f.reason));
 function renderFilesSummary() {
   const processed = files.filter(f => f.completed_count > 0).length;
-  const available = files.filter(fileCanProcess).length;
+  const available = files.filter(f => fileCanProcess(f) && !fileSkipped(f)).length;
   $("files-status").textContent = `${files.length} ${files.length === 1 ? "archivo" : "archivos"} · ${processed} ${processed === 1 ? "procesado" : "procesados"} · ${available} ${available === 1 ? "disponible" : "disponibles"} · Actualizado a las ${filesUpdatedAt}`;
 }
 function syncFileJobs() {
@@ -1259,6 +1337,7 @@ function syncFileJobs() {
 function fileStatus(f) {
   if (fileActive(f)) return {key:f.job.state, text:f.job.state === "running" ? `Procesando · ${Math.floor(f.job.progress || 0)}%` : "En cola"};
   if (fileIncident(f)) return {key:f.job.state, text:labels[f.job.state]};
+  if (fileSkipped(f)) return {key:"skipped", text:"Omitido"};
   if (f.completed_count > 0) return {key:"completed", text:"Procesado"};
   if (!f.stable) return {key:"recent", text:"Reciente"};
   if (f.excluded && !f.manual_repeat) return {key:"skipped", text:"Omitido"};
@@ -1270,9 +1349,11 @@ function fileStatusMarkup(f) {
   if (status.key === "completed") return completed;
   return `${f.completed_count > 0 ? completed : ""}<span class="job-badge ${esc(status.key)}">${esc(status.text)}</span>`;
 }
+const fileAction = f => f.iso && !f.iso_convert ? "Analizar ISO" : fileSkipped(f) ? "Intentar de nuevo" : "Procesar";
 function fileRow(f) {
   const available = fileCanProcess(f);
-  const reason = f.reason ? (f.manual_repeat ? "Reprocesamiento manual disponible" : f.reason) : "";
+  const reason = f.reason ? (f.manual_repeat ? "Reprocesamiento manual disponible" : f.reason)
+    : fileSkipped(f) ? (f.job.detail || "").split(/\r?\n/, 1)[0] : "";
   return `<div class="file-row" data-file-detail="${esc(f.path)}">
     <button class="file-overview" type="button" aria-haspopup="dialog" aria-label="Ver detalles de ${esc(f.path)} · ${esc(fileStatus(f).text)}">
       ${icon("film")}<span class="file-info">
@@ -1281,7 +1362,7 @@ function fileRow(f) {
         ${reason ? `<small>${esc(reason)}</small>` : ""}
       </span>
     </button>
-    <button type="button" class="button secondary" data-enqueue="${esc(f.path)}" ${available ? "" : "disabled"}${!f.iso && f.completed_count > 0 ? ' title="Crea una nueva versión con el perfil vigente"' : ""}>${f.iso && !f.iso_convert ? "Analizar ISO" : "Procesar"}</button>
+    <button type="button" class="button secondary" data-enqueue="${esc(f.path)}" ${available ? "" : "disabled"}${!f.iso && f.completed_count > 0 ? ' title="Crea una nueva versión con el perfil vigente"' : ""}>${fileAction(f)}</button>
   </div>`;
 }
 function fileTrackText(tracks, audio = false) {
@@ -1289,7 +1370,7 @@ function fileTrackText(tracks, audio = false) {
   return tracks.map(track => {
     const language = trackLanguages.find(([code]) => code === track.language)?.[1] || track.language || "Sin idioma";
     const flags = [track.default ? "predeterminado" : "", track.forced ? "forzado" : ""].filter(Boolean);
-    return [language, track.codec?.toUpperCase(), audio && track.channels ? `${track.channels} canales` : "", ...flags].filter(Boolean).join(" · ");
+    return [language, track.codec?.toUpperCase(), audio && track.channels ? `${track.channels} canales` : "", ...flags].filter(Boolean).map(translate).join(" · ");
   }).join("; ");
 }
 function renderFileDetail(f) {
@@ -1316,8 +1397,9 @@ function renderFileDetail(f) {
     if (f.result.finished) facts.push(["Última conversión", new Date(f.result.finished*1000).toLocaleString(uiLanguage())]);
   }
   if (f.reason) facts.push(["Condición", f.manual_repeat ? "Reprocesamiento manual disponible · Ya cumple el perfil" : f.reason]);
-  if (fileIncident(f) && f.job?.detail) facts.push(["Último intento", f.job.detail]);
+  if ((fileIncident(f) || fileSkipped(f)) && f.job?.detail) facts.push(["Último intento", f.job.detail]);
   $("file-detail-facts").innerHTML = facts.map(([key,value]) => `<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join("");
+  $("file-detail-process").textContent = fileAction(f);
   $("file-detail-process").disabled = !fileCanProcess(f) || Boolean(fileDialogAction);
   $("file-detail-result").hidden = !f.result;
   $("file-detail-result").disabled = Boolean(fileDialogAction);
@@ -1378,7 +1460,7 @@ function isoTrackSummary(tracks) {
       ({dan:"Danés", fin:"Finés", nor:"Noruego", swe:"Sueco", und:"Sin idioma"})[track.language] || track.language;
     languages.set(name, (languages.get(name) || 0) + 1);
   }
-  const names = [...languages].map(([name, count]) => count === 1 ? name : `${name} ×${count}`);
+  const names = [...languages].map(([name, count]) => count === 1 ? translate(name) : `${translate(name)} ×${count}`);
   const codecs = new Set(tracks.map(track => track.codec === "hdmv_pgs_subtitle" ? "PGS" : track.codec.toUpperCase()));
   return [names.join(", "), [...codecs].join(" / ")].join(" · ");
 }
@@ -1509,11 +1591,11 @@ function renderFiles() {
   const q = $("file-search").value.toLowerCase(), filter = $("file-filter").value || "all";
   const selection = files.filter(f => f.path.toLowerCase().includes(q) && (
     filter === "all" ||
-    filter === "pending" && !f.completed_count && fileCanProcess(f) && !fileIncident(f) ||
+    filter === "pending" && !f.completed_count && fileCanProcess(f) && !fileIncident(f) && !fileSkipped(f) ||
     filter === "processed" && f.completed_count > 0 ||
     filter === "active" && fileActive(f) ||
     filter === "errors" && fileIncident(f) ||
-    filter === "excluded" && f.excluded && !f.manual_repeat
+    filter === "excluded" && (fileSkipped(f) || f.excluded && !f.manual_repeat)
   ));
   $("files-list").innerHTML = selection.length
     ? selection.map(fileRow).join("")
@@ -1551,8 +1633,79 @@ $("jobs-next").onclick = () => {
   const page = jobPages[filter];
   if (page && page.page < page.pages && !jobsLoading) loadJobsPage(page.page + 1);
 };
-$("scan").onclick = () =>
-  busy($("scan"), async () => {
+$("queue-pause").onclick = () => busy($("queue-pause"), async () => {
+  await api(state.queue?.paused ? "/queue/resume" : "/queue/pause", "POST");
+  await refresh();
+});
+$("queue-cancel").onclick = () => busy($("queue-cancel"), async () => {
+  const queued = state.job_counts?.queued || 0;
+  if (!window.confirm(translate(queued === 1
+    ? "¿Cancelar el vídeo que está en cola? Los que se están convirtiendo continúan. Podrás volver a ponerlo en cola desde Incidencias."
+    : `¿Cancelar los ${queued} vídeos que están en cola? Los que se están convirtiendo continúan. Podrás volver a ponerlos en cola desde Incidencias.`))) return;
+  const {cancelled} = await api("/queue/cancel", "POST");
+  toast(cancelled === 1 ? "1 vídeo retirado de la cola" : `${cancelled} vídeos retirados de la cola`);
+  await refresh();
+});
+$("queue-retry").onclick = () => busy($("queue-retry"), async () => {
+  const {retried} = await api("/queue/retry", "POST");
+  toast(!retried ? "Ningún vídeo se puede reintentar" : retried === 1 ? "1 vídeo vuelve a la cola" : `${retried} vídeos vuelven a la cola`);
+  await refresh();
+});
+$("queue-restore").onclick = () => busy($("queue-restore"), async () => {
+  const {restored} = await api("/queue/restore", "POST");
+  toast(!restored ? "Ningún vídeo cancelado puede volver a la cola" : restored === 1 ? "1 vídeo vuelve a la cola" : `${restored} vídeos vuelven a la cola`);
+  await refresh();
+});
+// The first inventory event carries the number of files, before any is analysed.
+async function countInputFiles() {
+  const controller = new AbortController();
+  try {
+    const response = await api("/files/stream", "GET", undefined, {raw: true, signal: controller.signal});
+    const reader = response.body.getReader(), decoder = new TextDecoder();
+    let text = "";
+    while (!text.includes("\n")) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, {stream: true});
+    }
+    return JSON.parse(text.split("\n", 1)[0]).total;
+  } finally { controller.abort(); }
+}
+function renderScanProfiles() {
+  const routing = savedRouting(), rules = routing.rules.filter(rule => rule.enabled);
+  const row = (name, settings) => {
+    const summary = ruleSummary(settings);
+    return `<li>${name}<small>${esc(summary.conditions)}</small><span>${esc(summary.action)}</span></li>`;
+  };
+  const list = rules.map(rule => row(`<b data-i18n-ignore>${esc(rule.name)}</b>`, rule.settings));
+  if (routing.fallback === "default") list.push(row("<b>Perfil predeterminado</b>", state.settings));
+  $("scan-profiles").innerHTML = list.join("");
+  $("scan-profile-title").hidden = !list.length;
+  $("scan-fallback").textContent = !list.length ? "No hay reglas activas. No se añadirá ningún vídeo."
+    : routing.fallback === "skip" ? "Los vídeos que no coincidan con ninguna regla se omiten." : "";
+  return list.length > 0;
+}
+let scanRequest = 0;
+$("scan").onclick = async () => {
+  if (!state) return;
+  const request = ++scanRequest, total = $("scan-total"), start = $("scan-start");
+  const usable = renderScanProfiles();
+  $("scan-path").textContent = state.paths.input;
+  total.textContent = "Contando los archivos…";
+  start.disabled = true;
+  presentModal("scan-dialog", "scan-title");
+  let count = null;
+  try { count = await countInputFiles(); } catch { /* The scan reports the reason. */ }
+  if (request !== scanRequest) return;
+  total.textContent = count === null ? "No se pudo contar los archivos de la carpeta."
+    : count === 1 ? "Se examinará 1 archivo." : `Se examinarán ${count} archivos.`;
+  start.disabled = !usable || count === 0;
+};
+$("close-scan").onclick = $("scan-cancel").onclick = () => $("scan-dialog").close();
+$("scan-dialog").addEventListener("close", () => { scanRequest++; });
+$("scan-start").onclick = () => {
+  $("scan-dialog").close();
+  return busy($("scan"), async () => {
     const r = await api("/scan", "POST");
     filesLoadAttempted = false;
     filesCacheChecked = true;
@@ -1562,6 +1715,7 @@ $("scan").onclick = () =>
     );
     await refresh();
   });
+};
 let gpuCheckInFlight = false;
 let gpuCheckTimer = null;
 let gpuCheckGeneration = 0;
@@ -1699,7 +1853,7 @@ let calibrationSubmitting = false;
 function renderCalibration(snapshot) {
   const report = snapshot.calibration || {state:"idle",devices:[],results:[]};
   const cards = snapshot.gpu?.backends || [];
-  const available = new Set(cards.map(physicalId));
+  const available = new Set(cards.map(physicalId).filter(id => !gpuDisabled(id)));
   const rows = report.devices?.length ? report.devices : cards.map(e=>({
     gpu_id:physicalId(e),name:e.name||physicalId(e),backend:e.id,anchors:e.quality_calibration||[],at:e.calibrated_at
   }));
@@ -1723,7 +1877,7 @@ function renderCalibration(snapshot) {
   else if (running) progress.removeAttribute?.("value");
   const deviceMarkup=[...devices].map(([id,engines])=>
     `<article class="calibration-device">
-      <header><strong>${esc(engines[0].name)}</strong><button type="button" class="button secondary" data-calibrate-device="${esc(id)}" aria-label="Calibrar ${esc(engines[0].name)}" ${blocked||!available.has(id)?"disabled":""}>Calibrar</button></header>
+      <header><strong>${esc(gpuLabel(id, engines[0].name))}</strong><button type="button" class="button secondary" data-calibrate-device="${esc(id)}" aria-label="Calibrar ${esc(gpuLabel(id, engines[0].name))}" ${blocked||!available.has(id)?"disabled":""}>Calibrar</button></header>
       ${engines.map(d=>`<div class="calibration-engine"><span>${esc(d.backend.toUpperCase())}</span><small>${d.at?`Calibrada · ${new Date(d.at*1000).toLocaleString(uiLanguage())} · ${(d.anchors||[]).length} referencias`:"Perfil base disponible"}</small></div>`).join("")}
     </article>`).join("");
   updateMarkup($("calibration-devices"), deviceMarkup);
@@ -1821,6 +1975,9 @@ function loadProfileForm(s) {
     $(key).value = s[key] ?? fallback;
   $("quality_mode").value = qualityChoice(s);
   $("limit_mode").value = profileLimit(s);
+  chosenGpus = new Set(profileGpus(s));
+  $("gpu_mode").value = chosenGpus.size ? "choose" : "auto";
+  renderGpuChoices();
   $("scale_mode").value = s.scale_mode || "auto";
   $("bit_depth").value = s.bit_depth || "auto";
   $("skip_compliant").checked = s.skip_compliant || false;
@@ -1833,8 +1990,9 @@ function loadProfileForm(s) {
 }
 function conversionSettings() {
   const perceptual = operationMode() !== "copy" && Boolean($("perceptual").checked && !$("perceptual").disabled);
+  const gpus = formGpus();
   return {
-    ...state.settings, operation: operationMode(),
+    ...state.settings, operation: operationMode(), gpus, gpu: gpus.length === 1 ? gpus[0] : "auto",
     ...Object.fromEntries(["bitrate_reduction","target_mbps","target_gb"].map(key=>[key,Number($(key).value)])),
     min_video_mbps: 0, min_saving_percent: 0,
     codec: $("codec").value, container: $("container").value, color: $("color").value,
@@ -1864,7 +2022,7 @@ function ruleSummary(s) {
     if (key === "input_extensions" && options.every(([value]) => value === ".iso" || selected.includes(value))) {
       return selected.includes(".iso") ? "Todos los formatos · ISO incluida" : "Todos los formatos de vídeo";
     }
-    return selected.length === options.length ? "" : options.filter(o => selected.includes(o[0])).map(o => o[1]).join(", ");
+    return selected.length === options.length ? "" : options.filter(o => selected.includes(o[0])).map(o => translate(o[1])).join(", ");
   }).filter(Boolean);
   for (const [mode, field, fallback, unit] of inputThresholds) {
     const value = s[mode] || "any";
@@ -1872,7 +2030,8 @@ function ruleSummary(s) {
   }
   const conditionText = conditions.join(" · ") || "Cualquier vídeo";
   let action = s.operation === "copy" ? "Conservar vídeo" : s.operation === "recompress" ? "Recomprimir · Rango original" : `Convertir a ${s.codec.toUpperCase()} · ${outputLabel(s)}`;
-  if (s.operation !== "copy") action += " · " + (s.perceptual ? "Perceptual" : qualityLabels[qualityChoice(s)] || "Manual") + (limitLabel(s) ? " · " + limitLabel(s) : "");
+  const gpus = profileGpus(s).map(id => gpuLabel(id)).join(", ");
+  if (s.operation !== "copy") action += " · " + (s.perceptual ? "Perceptual" : qualityLabels[qualityChoice(s)] || "Manual") + (limitLabel(s) ? " · " + limitLabel(s) : "") + (gpus ? " · GPU: " + gpus : "");
   return {conditions: conditionText, action};
 }
 function renderRouting() {
@@ -1987,6 +2146,12 @@ $("profile-form").onsubmit = (e) => {
     }
   });
 };
+$("profile-form").onclick = (event) => {
+  const button = event.target.closest("[data-rule-select]");
+  if (!button) return;
+  for (const box of document.querySelectorAll(`[data-rule="${button.dataset.ruleSelect}"]`)) box.checked = button.value === "all";
+  $("profile-form").oninput();
+};
 $("profile-form").oninput = (event) => {
   if (event?.target?.id === "quality_mode")
     activateDisabledQuality($("quality_mode"), $("perceptual"), $("limit_mode"));
@@ -2017,14 +2182,44 @@ $("gpu-selector").onclick = (e) => {
     renderGPU(state.gpu, state.settings);
   }
 };
-$("gpu").onchange = () => {
-  renderProcessingOptions(state.gpu, state.settings, true);
-  syncCapabilities();
+$("gpu-selector").onchange = async (e) => {
+  const id = e.target.dataset.gpuEnabled;
+  if (!id) return;
+  const enabled = e.target.checked;
+  e.target.disabled = true;
+  try {
+    state.disabled_gpus = (await api("/gpu/enabled", "PUT", {gpu_id: id, enabled})).disabled_gpus;
+    toast(enabled ? "La GPU vuelve a recibir trabajos" : "GPU reservada. No recibirá trabajos nuevos");
+    await refresh();
+  } catch (error) {
+    e.target.checked = !enabled;
+    toast(error.message, true);
+  } finally {
+    e.target.disabled = false;
+    // The card may have been drawn again with its new state.
+    [...document.querySelectorAll("[data-gpu-enabled]")].find(box => box.dataset.gpuEnabled === id)?.focus({preventScroll:true});
+  }
 };
-$("backend").onchange = () => {
-  renderProcessingOptions(state.gpu, state.settings);
-  syncCapabilities();
+$("max_parallel").onchange = async () => {
+  const select = $("max_parallel");
+  select.disabled = true;
+  try {
+    state.settings = await api("/settings", "PUT", {...state.settings, max_parallel: Number(select.value)});
+    toast("Ajustes guardados");
+    await refresh();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    select.disabled = false;
+    renderProcessingOptions(state.gpu, state.settings);
+  }
 };
+$("profile-gpus").oninput = (e) => {
+  const box = e.target;
+  if (box.dataset.gpuChoice !== undefined) chosenGpus[box.checked ? "add" : "delete"](box.value);
+  renderGpuChoices();
+};
+$("backend").onchange = () => syncCapabilities();
 function updateMetadataHelp() {
   const automatic = $("metadata_mode").value === "automatic";
   $("metadata-mode-help").textContent = automatic
@@ -2053,8 +2248,6 @@ $("settings-form").onsubmit = (e) => {
     const settings = {
       ...state.settings,
       backend: $("backend").value,
-      gpu: $("gpu").value,
-      max_parallel: Number($("max_parallel").value),
       metadata: $("metadata").checked,
       metadata_mode: $("metadata_mode").value,
     };
@@ -2166,6 +2359,8 @@ $("login-form").onsubmit = async (e) => {
     $("login-error").textContent = "";
     $("login-dialog").close();
     await refresh();
+    if (!state && $("login-dialog").open)
+      $("login-error").textContent = "El navegador no ha guardado la sesión. Entra por HTTPS o revisa HWENCODERX_SECURE_COOKIES.";
     if (currentView === "files" && !filesLoading && (filesNeedRefresh() || filesError)) loadFiles();
   } catch (e) {
     $("login-error").textContent = e.message;
@@ -2399,6 +2594,7 @@ function operationMode() {
 }
 function syncOperation() {
   const mode = operationMode(), convert = mode === "convert", copy = mode === "copy";
+  renderGpuChoices();
   $("conversion-codec").hidden = !convert;
   $("conversion-geometry").hidden = !convert;
   $("encoding-quality").hidden = copy;
@@ -2519,7 +2715,7 @@ const previewFields = {
 };
 let previewPath = "", previewInfo = null, previewGroup = null, previewData = null,
   previewFrame = 1, previewSignature = "", previewLoading = false, previewBase = null,
-  previewValid = false, previewSubmitting = false;
+  previewValid = false, previewSubmitting = false, previewNeutral = false;
 let previewOpenRevision = 0, previewReturn = null;
 const previewClock = (seconds) => {
   const s = Math.max(0, Math.floor(Number(seconds) || 0));
@@ -2553,13 +2749,14 @@ function previewRecompressionAllowed(info) {
       && (!dynamicHDR || e.hdr_repack_verified));
 }
 function previewVariants(profiles) {
-  const unique = [...new Map(state.gpu.backends.map((e) => [physicalId(e),e])).values()];
-  const gpuChoices = [["auto","Automático · Todas las GPU compatibles"],...unique.map((e) => [physicalId(e),e.name||physicalId(e)])];
+  const cards = [...new Map(enabledEngines(state.gpu.backends).map((e) => [physicalId(e),e])).values()];
+  const gpuChoices = [["auto","Automático · Cualquier GPU habilitada"],...cards.map((e) => [physicalId(e),gpuLabel(physicalId(e),e.name)])];
+  if (profiles[0].gpus?.length > 1) gpuChoices.push(["profile","GPU elegidas en el perfil"]);
   $("preview-variants").innerHTML = ["target"].map((variant,i) => {
     const p = profiles[i];
     return `<fieldset class="preview-variant"><legend>Perfil de salida</legend>
       ${previewProfileSelect(variant,"operation",p.operation||"")}
-      ${previewSelect(variant,"gpu","GPU de procesamiento",gpuChoices,p.gpu)}
+      ${previewSelect(variant,"gpu","GPU de procesamiento",gpuChoices,p.gpus?.length>1?"profile":p.gpus?.[0]||"auto")}
       ${previewProfileSelect(variant,"codec",p.codec)}
       ${previewProfileSelect(variant,"container",p.container||"mkv")}
       ${previewProfileSelect(variant,"bit_depth",p.bit_depth||"auto")}
@@ -2592,6 +2789,8 @@ function previewVariants(profiles) {
 function previewProfile(v) {
   const p = {...previewBase, backend:"auto"};
   for (const key of ["gpu", ...Object.keys(previewFields)]) p[key] = $(`preview-${v}-${key}`).value;
+  p.gpus = p.gpu === "profile" ? previewBase.gpus : p.gpu === "auto" ? [] : [p.gpu];
+  if (p.gpus.length > 1) p.gpu = "auto";
   p.perceptual = p.perceptual_trial = Boolean($(`preview-${v}-perceptual`).checked);
   p.screen_inches = Number($(`preview-${v}-screen_inches`).value);
   p.viewing_distance = Number($(`preview-${v}-viewing_distance`).value);
@@ -2640,7 +2839,7 @@ function syncPreviewVariants() {
   $(`preview-${v}-custom`).hidden = !custom;
   for (const key of ["screen_resolution","screen_inches","viewing_distance"]) $(`preview-${v}-${key}`).disabled = !custom;
   const p = previewProfile(v);
-  const gpuPool = state.gpu.backends.filter(e => p.gpu==="auto" || physicalId(e)===p.gpu);
+  const gpuPool = enabledEngines(state.gpu.backends).filter(e => allowsGpu(p, physicalId(e)));
   const codec = $(`preview-${v}-codec`), depthControl = $(`preview-${v}-bit_depth`);
   for (const option of codec.options || []) option.disabled = option.value !== "original" && !gpuPool.some(e=>e.codecs.includes(option.value));
   for (const option of depthControl.options || []) if (option.value === "10") option.disabled = !gpuPool.some(e=>e.pixel_formats?.[p.codec]?.includes("p010le"));
@@ -2716,24 +2915,39 @@ function clearPreview() {
   discardPreviewGroup(previewGroup);
   previewGroup=null;previewData=null;previewSignature="";
 }
+function previewStart(neutral) {
+  const profile = previewInfo.profile || state.settings;
+  // A profile that keeps the video has nothing to compare: the operation is chosen here.
+  neutral ||= profile.operation === "copy";
+  const base = {...profile, gpus:profileGpus(profile), perceptual_trial:Boolean(profile.perceptual && state.perceptual_available !== false)};
+  if (!base.perceptual_trial && qualityChoice(base) === "disabled" && profileLimit(base) === "none") base.quality_mode = "balanced";
+  if (neutral) Object.assign(base, advancedDefaults, {
+    operation:"", gpus:[], codec:"original", container:"mkv", bit_depth:"auto",
+    color:"preserve", resolution:"original", scale_mode:"auto", quality_mode:"disabled",
+    limit_mode:"none", perceptual:false, perceptual_trial:false, viewing_display:"uhd_living", tone_mapping:"bt.2390"});
+  delete base.preview_origin;
+  delete base.preview_tone_backend;
+  previewBase = base;
+  previewNeutral = neutral;
+  $("preview-origin").textContent = neutral ? "Ajustes en blanco"
+    : previewInfo.rule_name && previewInfo.rule_name !== "Perfil predeterminado" ? `Ajustes de la regla ${previewInfo.rule_name}` : "Ajustes del perfil predeterminado";
+  $("preview-reset").textContent = neutral ? "Volver a los ajustes guardados" : "Empezar desde cero";
+  $("preview-reset").hidden = profile.operation === "copy";
+  previewVariants([base]);
+}
+$("preview-reset").onclick = () => previewStart(!previewNeutral);
 async function openPreview(path, sourceDialog = null, stillRequested = () => true) {
   if (!state?.gpu?.ready || !state.gpu.backends.length) throw Error('Se necesita una GPU operativa.');
+  if (state.gpu.backends.every(e => gpuDisabled(physicalId(e)))) throw Error("Todas las GPU están reservadas. Habilita una para probar los ajustes.");
   const revision = ++previewOpenRevision;
   const wanted = () => revision === previewOpenRevision && (!sourceDialog || sourceDialog.open && stillRequested());
   const info = await api("/preview-source?path="+encodeURIComponent(path));
   if (!wanted()) return;
-  const base = {...(info.profile || state.settings), ...advancedDefaults,
-    operation:"", gpu:"auto", codec:"original", container:"mkv", bit_depth:"auto",
-    color:"preserve", resolution:"original", scale_mode:"auto", quality_mode:"disabled",
-    limit_mode:"none", perceptual:false, perceptual_trial:false, viewing_display:"uhd_living", tone_mapping:"bt.2390"};
   if (info.duration < 3) throw Error("El vídeo debe durar al menos tres segundos.");
   discardPreviewGroup(previewGroup);
   // Populate the hidden comparison dialog before showing it.
   previewPath = path;
   previewInfo = info;
-  previewBase = base;
-  delete previewBase.preview_origin;
-  delete previewBase.preview_tone_backend;
   previewGroup = null;previewData=null;previewFrame=1;previewSignature="";
   const sourceRate = previewInfo.video_bitrate ? " · " + (previewInfo.video_bitrate/1e6).toLocaleString(uiLanguage(), {minimumFractionDigits:2,maximumFractionDigits:2}) + " Mbps vídeo" : "";
   $("preview-source").textContent = `${path} · ${previewInfo.width} × ${previewInfo.height} · ${previewInfo.hdr}${sourceRate}${previewInfo.rule_name ? " · Regla: " + previewInfo.rule_name : ""}`;
@@ -2744,11 +2958,13 @@ async function openPreview(path, sourceDialog = null, stillRequested = () => tru
   previewValid = false;
   previewSubmitting = false;
   updatePreviewButton();
-  $("preview-start").value = Math.floor(previewInfo.duration*.25);
   for (const option of $("preview-duration").options) option.disabled = Number(option.value) > previewInfo.duration;
   $("preview-duration").value = String([15,10,5,3].find(n=>n<=previewInfo.duration));
-  previewVariants([base]);
+  // The slider limit depends on the fragment length, so it goes before the position.
   syncPreviewTime();
+  $("preview-start").value = Math.floor(previewInfo.duration*.25);
+  syncPreviewTime();
+  previewStart(false);
   previewReturn = sourceDialog === $("file-detail-dialog")
     ? {dialogId:"file-detail-dialog", path, scrollTop:sourceDialog.scrollTop}
     : sourceDialog === $("library-dialog") && libraryJob
@@ -2914,7 +3130,7 @@ function renderComparison(data, force=false) {
     ${!ordinaryAutomatic&&(ready||job.state==="skipped")?comparisonQuality(r):""}
     ${ready&&r.preview_analysis_fallback?`<p class="muted">Sin un ajuste perceptual concluyente. Muestra generada con el perfil seleccionado.</p>`:""}
     <div class="preview-facts comparison-profile">
-      <span>GPU · ${esc(job.gpu_name||p.gpu)}</span>
+      <span>GPU · ${esc(jobGpu(job)||p.gpu)}</span>
       <span>Operación · ${p.operation==="recompress"?"Recompresión":"Conversión"}</span>
       <span>Perfil · ${esc(r.label||qualityLabels[p.quality_mode]||p.quality_mode)}${r.value!=null?" · valor "+esc(r.value):""}</span>
       ${ready&&p.operation!=="recompress"&&["light","medium"].includes(p.sharpen)?`<span>Enfoque · ${p.sharpen==="light"?"Suave":"Medio"}</span>`:""}
@@ -2935,7 +3151,7 @@ function renderComparison(data, force=false) {
     </article>`;
   $("preview-cards").innerHTML=originalPreviewCard(job)+outputCard;
   if (job.state === "completed") requestBitrates(job);
-  $("preview-status").textContent=complete?(data.jobs.some(j=>j.resolved?.hdr_metadata_verified)?"Comparación HDR preparada · inicio en el fotograma clave anterior":"Comparación preparada"):data.jobs.some(j=>["queued","running"].includes(j.state))?"Generando muestras…":"Revisa los resultados.";
+  $("preview-status").textContent=complete?(data.jobs.some(j=>j.resolved?.hdr_metadata_verified)?"Comparación HDR preparada · inicio en el fotograma clave anterior":"Comparación preparada"):data.jobs.some(j=>["queued","running"].includes(j.state))?state?.queue?.waiting&&data.jobs.every(j=>j.state!=="running")?state.queue.waiting:"Generando muestras…":"Revisa los resultados.";
   updatePreviewButton();
 }
 async function refreshPreview() {
@@ -3308,7 +3524,7 @@ function openLibrary(ident, sourceDialog = null, tab = "info", detailGroup = nul
     const flags=[];
     if (stream.disposition?.default) flags.push("predeterminado");
     if (stream.disposition?.forced) flags.push("forzado");
-    return `${(stream.codec_name||"?").toUpperCase()} (${[stream.tags?.language||"sin idioma",...flags].join(" · ")})`;
+    return `${(stream.codec_name||"?").toUpperCase()} (${[stream.tags?.language||"sin idioma",...flags].map(translate).join(" · ")})`;
   });
   const removedTracks=kind=>Math.max(0,(original.streams||[]).filter(s=>s.codec_type===kind).length-finalStreams.filter(s=>s.codec_type===kind).length);
   const trackDetails=(kind,title)=>{
@@ -3336,12 +3552,13 @@ function openLibrary(ident, sourceDialog = null, tab = "info", detailGroup = nul
   const processRows=[
     ["Operación",{copy:"Copia directa",recompress:"Recompresión",convert:"Conversión"}[operation]||"Conversión"],
     ["Perfil",profile],
-    ["GPU",j.gpu_name||"—"],
+    ["GPU",jobGpu(j)||"—"],
     ["Motor",j.backend?.toUpperCase()||"—"],
     ["Objetivo de compresión",limit],
     ["Regla de conversión",settings._rule_name||"Sin regla registrada"]
   ];
   if (r.iso_size_notice) processRows.push(["Resultado",r.iso_size_notice]);
+  if (r.skipped_tracks) processRows.push(["Audio y subtítulos",r.skipped_tracks]);
   if (r.iso_analysis_fallback) processRows.push(["Análisis perceptual","Se aplicó Priorizar calidad sin una medición completa."]);
   const factRows=items=>items.map(([label,value])=>`<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("");
   const measured=original.performance || {};
@@ -3357,7 +3574,7 @@ function openLibrary(ident, sourceDialog = null, tab = "info", detailGroup = nul
     return `<tr><th scope="row">${label}</th><td>${size(bytes.input)}</td><td>${size(bytes.output)}</td><td class="${bytes.reduction>0?"processing-positive":""}">${bytes.reduction<0?"+":"−"}${size(Math.abs(bytes.reduction))}</td></tr>`;
   }).join("");
   const versions=[group,...group.versions];
-  const versionsMarkup=versions.length>1?`<details class="result-versions processing-paths"><summary>Versiones conservadas (${versions.length})</summary>${versions.map(v=>`<button class="text-button" data-version="${esc(v.id)}">${esc(qualityLabels[v.settings.quality_mode]||"Manual")} · ${esc(v.gpu_name||v.backend||"GPU")} · ${size(v.output_size)}${v.id===j.id?" · seleccionada":""}</button>`).join("")}</details>`:"";
+  const versionsMarkup=versions.length>1?`<details class="result-versions processing-paths"><summary>Versiones conservadas (${versions.length})</summary>${versions.map(v=>`<button class="text-button" data-version="${esc(v.id)}">${esc(qualityLabels[v.settings.quality_mode]||"Manual")} · ${esc(jobGpu(v)||v.backend||"GPU")} · ${size(v.output_size)}${v.id===j.id?" · seleccionada":""}</button>`).join("")}</details>`:"";
   const reductionLabel=j.reduction>0?"Ahorro":j.reduction<0?"Incremento":"Variación";
   const percent=Number.isFinite(j.reduction_percent)?`${comparisonNumber(Math.abs(j.reduction_percent),1)} %`:"—";
   const perceptual=(["balanced","quality","compression"].includes(settings.quality_mode||"balanced") && !(settings.perceptual||settings.perceptual_trial||settings._fixed_perceptual))?"":perceptualText(r);
@@ -3663,6 +3880,10 @@ const gpuChartColors = [
   "chart-gpu-1",
   "chart-gpu-2",
   "chart-gpu-3",
+  "chart-gpu-4",
+  "chart-gpu-5",
+  "chart-gpu-6",
+  "chart-gpu-7",
 ];
 const resourceGpuColors = [
   "chart-gpu-1",
@@ -3696,16 +3917,11 @@ function gpuLoad(device, processes, running) {
   };
 }
 function performanceSnapshot(s) {
-  const gpu = s.gpu,
-    settings = s.settings;
+  const gpu = s.gpu;
   const running = s.jobs.filter((j) => j.state === "running");
   const live = s.performance?.live || [];
-  const eligible = gpu.backends.filter(e =>
-    (settings.gpu === "auto" || physicalId(e) === settings.gpu) &&
-    (settings.backend === "auto" || settings.backend === e.id) &&
-    routingProfiles(s).some(p => profileEngines([e], p).length));
-  const compatible = new Set(eligible.map(physicalId));
-  const capacity = Math.min(settings.max_parallel || 2, compatible.size);
+  const compatible = new Set(usableEngines(s).map(physicalId));
+  const capacity = parallelCapacity(compatible.size);
   const devices = [
     ...new Map(
       [...(gpu.hardware?.devices || []), ...gpu.backends].map((d) => [
@@ -3865,36 +4081,30 @@ function vitalRing(title, value, percent, note, accent = false, unit = "") {
       : (Math.max(0, Math.min(100, valid)) * circumference) / 100;
   return `<div class="vital"><div class="vital-ring"><svg viewBox="0 0 84 84" aria-hidden="true"><circle class="ring-bg" cx="42" cy="42" r="36"/>${dash > 0 ? `<circle class="ring-fill${accent ? " accent" : ""}" cx="42" cy="42" r="36" transform="rotate(-90 42 42)" stroke-dasharray="${dash} ${circumference}"/>` : ""}</svg><strong>${esc(value)}${unit ? `<span class="vital-unit">${esc(unit)}</span>` : ""}</strong></div><b>${esc(title)}</b><small>${esc(note)}</small></div>`;
 }
-function renderActivityHardware(s, current, ready) {
-  const checking = !s.gpu.checked_at && !ready.size;
-  const active = new Set(current.running.map(job => job.gpu_id).filter(Boolean));
-  for (const process of s.gpu.processes || []) if (process.gpu_id) active.add(process.gpu_id);
-  $("activity-gpu-state").textContent = ready.size
-    ? `${ready.size} GPU operativa${ready.size === 1 ? "" : "s"} · ${active.size} en proceso`
-    : s.gpu.checked_at ? "GPU no disponible" : "Comprobando GPU…";
-  const devices = current.devices.map(device => {
-    const id = physicalId(device);
-    const working = active.has(id);
-    const compatible = current.compatible.has(id);
-    const status = working ? "Procesando" : compatible ? "Disponible" : ready.has(id) ? "Fuera del perfil" : checking ? "Comprobando" : "Sin motor verificado";
+function renderActivityHardware(s, current) {
+  const slots = gpuSlots(), busy = slots.filter(slot => slot.state === "busy").length;
+  const usable = slots.filter(slot => ["idle", "busy"].includes(slot.state) && !gpuDisabled(slot.gpu_id)).length;
+  $("activity-gpu-state").textContent = usable
+    ? `${usable === 1 ? "1 GPU disponible" : `${usable} GPU disponibles`} · ${busy} en uso`
+    : !s.gpu.checked_at ? "Comprobando GPU…" : slots.length && slots.every(slot => gpuDisabled(slot.gpu_id)) ? "Todas las GPU están reservadas" : "GPU no disponible";
+  updateMarkup($("activity-gpu-devices"), slots.map(slot => {
+    const id = slot.gpu_id, status = slotStatus(slot), label = gpuLabel(id);
     const jobBackends = current.running.filter(job => job.gpu_id === id).map(job => job.backend).filter(Boolean);
-    const engines = [...new Set(working && jobBackends.length ? jobBackends : s.gpu.backends.filter(engine => physicalId(engine) === id).map(engine => engine.id))];
-    const name = device.name || current.running.find(job => job.gpu_id === id)?.gpu_name || id;
-    const fps = working && current.perGpu[id] > 0 ? ` · ${metricText(current.perGpu[id])} FPS` : "";
-    return `<article class="activity-gpu-device ${working ? "working" : compatible ? "available" : ""}">
+    const engines = [...new Set(jobBackends.length ? jobBackends : s.gpu.backends.filter(engine => physicalId(engine) === id).map(engine => engine.id))];
+    const facts = [...engines.map(engine => engine.toUpperCase()), current.perGpu[id] > 0 ? metricText(current.perGpu[id]) + " FPS" : ""].filter(Boolean).join(" · ");
+    if (status.key === "ready" && s.gpu.checked_at && !current.compatible.has(id) && !status.note) status.note = "Fuera del perfil";
+    return `<article class="activity-gpu-device ${status.key}">
       <span class="activity-gpu-icon">${icon("chip")}</span>
-      <div class="activity-gpu-name"><strong title="${esc(name)}">${esc(name)}</strong><small>${esc(engines.map(engine => engine.toUpperCase()).join(" · ") || (checking ? "Detectada" : "Sin motor"))}${esc(fps)}</small></div>
-      <span class="activity-device-status"><i aria-hidden="true"></i>${status}</span>
+      <div class="activity-gpu-name"><strong title="${esc(label)}">${esc(label)}</strong>${facts ? `<small>${esc(facts)}</small>` : ""}${slotDetail(status)}</div>
+      <span class="activity-device-status"><i aria-hidden="true"></i>${status.text}</span>
     </article>`;
-  });
-  const markup = devices.join("");
-  updateMarkup($("activity-gpu-devices"), markup);
+  }).join(""));
 }
 function renderPerformance(s) {
   const current = performanceSnapshot(s);
   recordPerformance(s, current);
   const ready = new Set(s.gpu.backends.map(physicalId));
-  renderActivityHardware(s, current, ready);
+  renderActivityHardware(s, current);
   if ($("view-gpu").hidden) return;
   $("performance-live").textContent = performancePaused
     ? "Gráficas en pausa"
@@ -3917,7 +4127,7 @@ function renderPerformance(s) {
   const series = [
     { label: "Total", color: "chart-total", value: (p) => p.total },
     ...current.devices.map((d, i) => ({
-      label: d.name || d.vendor,
+      label: gpuLabel(physicalId(d), d.name || d.vendor),
       color: gpuChartColors[i % gpuChartColors.length],
       value: (p) => p.perGpu[physicalId(d)],
     })),
@@ -3940,12 +4150,12 @@ function renderPerformance(s) {
     ? "Procesamiento paralelo"
     : "Procesamiento GPU";
   $("processing-description").textContent = parallel
-    ? "Una plaza por GPU física, según el perfil y límite configurados."
+    ? gpuUsage()
     : ready.size
       ? "Una conversión a la vez en la GPU operativa."
       : "Esperando una GPU operativa.";
   $("performance-slot-count").textContent = parallel
-    ? `${current.running.length} / ${current.capacity} plazas activas`
+    ? `${current.running.length} / ${Math.max(current.capacity, current.running.length)} plazas activas`
     : current.running.length
       ? "Conversión activa"
       : "Sin conversiones activas";
@@ -3957,15 +4167,20 @@ function renderPerformance(s) {
         const id = physicalId(d),
           job = current.running.find((j) => j.gpu_id === id),
           live = current.live.find((p) => p.job_id === job?.id);
+        const slot = gpuSlot(id);
+        const status = slot && slotStatus(slot);
         const label = job
           ? live
             ? "Procesando"
             : "Preparando"
-          : current.compatible.has(id)
-            ? "Disponible"
-            : "Fuera del perfil";
+          : status && status.key !== "ready"
+            ? status.text
+            : current.compatible.has(id)
+              ? "Libre"
+              : "Fuera del perfil";
+        const name = gpuLabel(id, d.name || d.vendor);
         const progress = Math.max(0, Math.min(100, Number(job?.progress) || 0));
-        return `<article class="performance-slot${job ? " active" : ""}"><div class="slot-top"><b>${esc(d.vendor || d.name)}</b><span class="slot-state">${label}</span></div><p class="slot-job" data-i18n-ignore title="${esc(job?.source || d.name)}">${esc(job?.source || d.name)}</p><progress class="slot-meter" max="100" value="${progress}" aria-label="Progreso del trabajo en ${esc(d.name)}"></progress><div class="slot-progress"><span>${job ? `${metricText(progress)} %` : "—"}</span><span>${live && finiteMetric(live.fps) !== null ? `${metricText(live.fps)} FPS` : job ? "Preparando / verificando" : "Sin trabajo"}</span>${live && finiteMetric(live.speed) !== null ? `<span>${live.speed_estimated ? "≈" : ""}${metricText(live.speed, 2)}×</span>` : ""}</div></article>`;
+        return `<article class="performance-slot${job ? " active" : ""}"><div class="slot-top"><b>${esc(name)}</b><span class="slot-state">${label}</span></div>${job ? `<p class="slot-job" data-i18n-ignore title="${esc(job.source)}">${esc(job.source)}</p>` : ""}<progress class="slot-meter" max="100" value="${progress}" aria-label="Progreso del trabajo en ${esc(name)}"></progress><div class="slot-progress"><span>${job ? `${metricText(progress)} %` : "—"}</span><span>${live && finiteMetric(live.fps) !== null ? `${metricText(live.fps)} FPS` : job ? "Preparando / verificando" : "Sin trabajo"}</span>${live && finiteMetric(live.speed) !== null ? `<span>${live.speed_estimated ? "≈" : ""}${metricText(live.speed, 2)}×</span>` : ""}</div></article>`;
       })
       .join("") ||
     '<p class="field-help">No se han detectado dispositivos.</p>';
@@ -4060,14 +4275,14 @@ function renderPerformance(s) {
           memory === null ? "" : memory >= 1024 ? "GiB" : "MiB",
         );
       }
-      return `<section class="resource-group resource-device"><h3>${esc(name)}</h3><p class="resource-device-name">${esc(d.name || d.vendor)}</p><div class="performance-vitals">${gpuVital}${memoryVital}</div></section>`;
+      return `<section class="resource-group resource-device"><h3>${esc(name)}</h3><p class="resource-device-name">${esc(gpuLabel(id, d.name || d.vendor))}</p><div class="performance-vitals">${gpuVital}${memoryVital}</div></section>`;
     })
     .join("");
   const resourceSeries = [
     { label: "CPU (%)", color: "chart-total", value: (p) => p.cpu },
     { label: "RAM (%)", color: "chart-gpu-0", value: (p) => p.ram },
     ...current.devices.map((d, i) => ({
-      label: `${d.name || d.vendor} (${current.gpuLoads[physicalId(d)].global ? "GPU" : "vídeo"} %)`,
+      label: `${gpuLabel(physicalId(d), d.name || d.vendor)} (${current.gpuLoads[physicalId(d)].global ? "GPU" : "vídeo"} %)`,
       color: resourceGpuColors[i % resourceGpuColors.length],
       value: (p) => {
         const sample = p.gpuLoads?.[physicalId(d)];
@@ -4106,6 +4321,10 @@ $("performance-pause").onclick = () => {
   if (state) renderPerformance(state);
 };
 
+if (globalThis.location) {
+  showAddress();
+  addEventListener("popstate", showAddress);
+}
 refresh();
 setInterval(() => {
   if (!document.hidden && !$("login-dialog").open) refresh();

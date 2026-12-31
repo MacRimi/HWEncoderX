@@ -3,16 +3,30 @@ import json
 import math
 import hashlib
 import os
+import re
+import statistics
 import subprocess
 import time
 import tempfile
+from array import array
+from fractions import Fraction
 from pathlib import Path
 from . import hardware, quality, output, capabilities, tracks, profiles, hdr
 
 FFMPEG = os.getenv('FFMPEG', 'ffmpeg')
 FFPROBE = os.getenv('FFPROBE', 'ffprobe')
+DEEP_READ = ['-probesize', '200M', '-analyzeduration', '30000000']
+# Enough for the last cluster of a file closed without its duration.
+TAIL_BYTES = (8 * 1024**2, 64 * 1024**2)
+# A clip cut without encoding can start with pictures that depend on the previous keyframe.
+CLIP_START = ['-bsf:v', r'noise=drop=lt(pts\,startpts)*not(eq(pts\,nopts))']
+# Quick Sync rounds each time to the frame clock. When the video starts between two ticks, the milliseconds of
+# Matroska would send neighbouring pictures to the same one.
+FRAME_CLOCK = ("settb=AVTB,setpts='if(isnan(T)+isnan(STARTT)+not(between(FR,1,1000)),PTS,"
+               "(round(STARTT*FR)+round((T-STARTT)*FR))/FR/TB)'")
 DEVICE = os.getenv('GPU_DEVICE', '/dev/dri/renderD128')
 EXTENSIONS = {'.mkv', '.mp4', '.avi', '.mov', '.mpeg', '.mpg', '.m4v', '.ts', '.m2ts', '.webm'}
+SOURCE_NAMES = {'h264': 'H.264', 'hevc': 'HEVC', 'av1': 'AV1', 'vp9': 'VP9', 'mpeg2video': 'MPEG-2'}
 CODECS = {'hevc': 'HEVC / H.265', 'h264': 'H.264 / AVC', 'av1': 'AV1'}
 
 
@@ -21,6 +35,20 @@ def run(args, timeout=30):
     if result.returncode:
         raise ValueError(result.stderr[-2000:] or 'FFmpeg no pudo completar la operación')
     return result.stdout
+
+
+def read_failure(message):
+    """Explain why a file cannot be analyzed, keeping the technical reason below."""
+    lower = message.lower()
+    if 'permission denied' in lower:
+        reason = 'No hay permiso para leer el archivo.'
+    elif 'no such file' in lower:
+        reason = 'No se encuentra el archivo.'
+    elif any(text in lower for text in ('input/output error', 'stale file handle', 'host is down')):
+        reason = 'Error de lectura del disco o de la red.'
+    else:
+        reason = 'El archivo está dañado o no es un vídeo válido.'
+    return ValueError(f'{reason}\n{message}'.strip())
 
 
 def declared_video_bitrate(video):
@@ -38,30 +66,191 @@ def declared_video_bitrate(video):
     return 0
 
 
+def frame_rate(value):
+    return float(Fraction(value)) if value not in (None, '0/0') else 0.0
+
+
+def incomplete_tracks(data):
+    """In a transport stream the first audio packet can be beyond what FFmpeg reads to identify the tracks."""
+    return data.get('format', {}).get('format_name') in ('mpegts', 'mpeg') and any(
+        stream.get('codec_type') == 'audio' and int(stream.get('sample_rate') or 0) == 0
+        or stream.get('codec_type') == 'video' and not stream.get('width') for stream in data['streams'])
+
+
+def input_args(info):
+    """Options placed before the source so FFmpeg identifies every track that probe() found."""
+    return DEEP_READ if info.get('deep_read') else []
+
+
+def program_avc(info):
+    """A program stream only states the time of the first H.264 or HEVC picture of each block."""
+    return info.get('container') == 'mpeg' and info.get('codec') in ('h264', 'hevc')
+
+
+def frame_clock(info, stats):
+    """Mark an original whose pictures without a time follow from its constant rate, or refuse it."""
+    index = str(info['video_index'])
+    count, places = stats['counts'].get(index, 0), stats['places'].get(index)
+    untimed = count - len(stats['timestamps'].get(index, ()))
+    if not untimed:
+        return info
+    # Interlaced pictures can take two packets.
+    for rate in (info['fps'], *([info['fps'] * 2] if hdr.interlaced_avc(info) else [])):
+        # A block can give its time to the next picture.
+        if rate and places and all(abs((time - places[0][1]) * rate - number + places[0][0]) < 1.5 for number, time in places):
+            return {**info, 'frame_clock': True}
+    if untimed > count * .1:
+        raise ValueError(output.UNTIMED)
+    return info
+
+
+def packet_args(info):
+    """Options placed before a source that is read without decoding."""
+    # AVI and program streams leave pictures without a time. FFmpeg cannot calculate it for H.264 and HEVC.
+    untimed = info.get('container') in ('avi', 'mpeg') and info.get('codec') not in ('h264', 'hevc')
+    return [*input_args(info), *(['-fflags', '+genpts'] if untimed else [])]
+
+
+def avi_h264(info):
+    return info.get('container') == 'avi' and info.get('codec') == 'h264'
+
+
+def check_order(source, info, message=output.UNORDERED):
+    """DivX and Xvid can store two pictures in one AVI packet and sign the video with a final 'p'."""
+    if info.get('container') == 'avi' and info.get('codec') == 'mpeg4':
+        with Path(source).open('rb') as file:
+            if re.search(rb'DivX\d+(?:b|Build)\d+p', file.read(4 * 1024**2)):
+                raise ValueError(message)
+
+
+def clip_start(source, info, message=output.UNORDERED):
+    """Filter of a clip cut without encoding, which starts and ends with pictures that can be decoded."""
+    check_order(source, info, message)
+    if not avi_h264(info):
+        return CLIP_START
+    # The last pictures get their time from packets beyond the cut. End the clip before the first one without it.
+    return ['-bsf:v', r'dts2pts,noise=drop=st(0\,gt(ld(0)+lt(pts\,dts)+eq(pts\,nopts)\,0))+lt(pts\,startpts)']
+
+
+def seek_args(info, offset):
+    # In an AVI, FFmpeg looks a few pictures before the offset. Before the first keyframe it goes to the second one.
+    return [] if info.get('container') == 'avi' and offset < .15 else ['-ss', str(offset)]
+
+
+def previous_keyframe(source, info, offset, runner=run):
+    """Offset to seek to the last keyframe up to the one given, or None if it is not found."""
+    origin = info.get('start_time') or 0
+    for seconds in (5, 20, 80):
+        start = f'{origin + offset - seconds:.6f}' if offset > seconds else ''
+        try:
+            packets = runner([FFPROBE, '-v', 'error', '-select_streams', str(info['video_index']), '-read_intervals',
+                              f'{start}%{origin + offset + .001:.6f}', '-show_packets', '-show_entries', 'packet=pts_time,dts_time,flags',
+                              '-of', 'csv=p=0', str(source)], timeout=60)
+            # FFmpeg looks for the decoding time, which comes before the picture is shown.
+            times = [tuple(float(value) - origin for value in line.split(',')[:2]) for line in packets.splitlines()
+                     if 'K' in line and 'N/A' not in line]
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            break
+        if times := [time for time in times if time[0] <= offset + .001]:
+            return min(max(times))
+        if not start:
+            break
+    return None
+
+
+def clip_range(source, info, offset, seconds, runner=run):
+    """Options to start a clip cut without encoding, and its duration. It starts at the previous keyframe."""
+    if offset and info.get('container') in ('mpegts', 'mpeg'):
+        # Without an index, FFmpeg would drop everything up to the next keyframe.
+        start = previous_keyframe(source, info, offset, runner)
+        if start is not None:
+            seconds = round(seconds + offset - max(0, start), 6)
+            if start < .15:
+                return [], seconds
+            # FFmpeg forgets the start of the file when only its video is mapped.
+            return ['-seek_timestamp', '1', '-ss', f"{(info.get('start_time') or 0) + start:.6f}"], seconds
+    options = seek_args(info, offset)
+    return options, seconds if options else round(seconds + offset, 6)
+
+
+def scene_args(source, info, offset, seconds, target, runner=run):
+    """Cut a scene to analyze, without encoding it."""
+    start = clip_start(source, info, output.UNORDERED_SCENE)
+    seek, seconds = clip_range(source, info, offset, seconds, runner)
+    return [FFMPEG, '-nostdin', '-v', 'error', '-n', *seek, *packet_args(info), '-i', str(source),
+            '-map', f"0:{info['video_index']}", '-c:v', 'copy', *start, '-an', '-sn', '-dn', '-map_chapters', '-1',
+            '-t', str(seconds), '-avoid_negative_ts', 'make_zero', '-f', 'matroska', str(target)]
+
+
+def tail_duration(path):
+    """End of a Matroska file closed without its duration, read from its header and its last clusters."""
+    size = Path(path).stat().st_size
+    for length in TAIL_BYTES:
+        with Path(path).open('rb') as source:
+            head = source.read(1024**2)
+            source.seek(max(len(head), size - length))
+            tail = source.read()
+        # Times are relative to the start of a cluster.
+        if tail and b'\x1f\x43\xb6\x75' not in tail:
+            continue
+        with tempfile.NamedTemporaryFile(suffix='.mkv') as sample:
+            sample.write(head + tail)
+            sample.flush()
+            try:
+                ends = packet_stats(sample.name)['ends']
+            except ValueError:
+                continue
+        # Large attachments before the video take the place of the tail.
+        if ends:
+            return max(ends.values())
+    try:
+        return max(packet_stats(path)['ends'].values(), default=0)
+    except ValueError:
+        return 0
+
+
 def probe(path):
-    data = json.loads(run([FFPROBE, '-v', 'error', '-show_format', '-show_streams', '-show_data_hash', 'sha256', '-of', 'json', str(path)]))
+    def read(*options):
+        return json.loads(run([FFPROBE, '-v', 'error', *options, '-show_format', '-show_streams', '-show_data_hash', 'sha256', '-of', 'json', str(path)]))
+    try:
+        data = read()
+        deep = incomplete_tracks(data)
+        if deep:
+            data = read(*DEEP_READ)
+    except ValueError as exc:
+        raise read_failure(str(exc)) from exc
     video = next((s for s in data['streams'] if s['codec_type'] == 'video' and not s.get('disposition', {}).get('attached_pic')), None)
     if video is None:
         raise ValueError('El archivo no contiene vídeo')
+    if not video.get('codec_name') or not video.get('width') or not video.get('height'):
+        raise ValueError('El archivo está dañado o utiliza un códec de vídeo no reconocido.')
     side = video.get('side_data_list', [])
     dv = next((s for s in side if 'DOVI' in s.get('side_data_type', '').upper()), None)
     frames = {'frames': []}
     if video['codec_name'] in ('hevc', 'av1'):
         # Remuxers can lose dvcC while keeping DV RPU packets. Never call
         # those inputs SDR: IPT-based profile 5 would otherwise turn green.
-        frames = json.loads(run([FFPROBE, '-v', 'error', '-read_intervals', '%+#16',
-                                 '-select_streams', str(video['index']), '-show_frames',
-                                 '-show_entries', 'frame=side_data_list', '-of', 'json', str(path)]))
+        try:
+            frames = json.loads(run([FFPROBE, '-v', 'error', '-read_intervals', '%+#16',
+                                     '-select_streams', str(video['index']), '-show_frames',
+                                     '-show_entries', 'frame=side_data_list', '-of', 'json', str(path)]))
+        except ValueError as exc:
+            raise read_failure(str(exc)) from exc
         has_rpu = any('Dolby Vision' in item.get('side_data_type', '')
                       for frame in frames.get('frames', []) for item in frame.get('side_data_list', []))
         if has_rpu and dv is None:
             dv = {'dv_profile': -1}
     frame_side = [item for frame in frames.get('frames', []) for item in frame.get('side_data_list', [])]
+    duration = float(data.get('format', {}).get('duration', 0))
+    start_time = float(data.get('format', {}).get('start_time') or 0)
+    if 'matroska' in data.get('format', {}).get('format_name', '') and (not duration or start_time >= 1):
+        # The declared duration of a file that starts late can include the time before its start.
+        duration = max(0, tail_duration(path) - start_time) or duration
     mastering = next((item for item in frame_side if item.get('side_data_type') == 'Mastering display metadata'), None)
     light = next((item for item in frame_side if item.get('side_data_type') == 'Content light level metadata'), None)
     transfer = video.get('color_transfer', '')
     hdr = 'Dolby Vision' if dv else 'HDR10' if transfer == 'smpte2084' else 'HLG' if transfer == 'arib-std-b67' else 'SDR'
-    return {'duration': float(data.get('format', {}).get('duration', 0)), 'codec': video['codec_name'],
+    return {'duration': duration, 'codec': video['codec_name'],
             'width': video['width'], 'height': video['height'], 'hdr': hdr,
             'dv_profile': dv.get('dv_profile') if dv else None,
             'dv_compatibility_id': dv.get('dv_bl_signal_compatibility_id') if dv else None,
@@ -73,11 +262,11 @@ def probe(path):
             'color_primaries': video.get('color_primaries'), 'color_transfer': transfer,
             'pixel_format': video.get('pix_fmt'),
             'bit_depth': 10 if any(x in video.get('pix_fmt', '') for x in ('10', 'p010')) else 12 if '12' in video.get('pix_fmt', '') else 8,
-            'fps': float(__import__('fractions').Fraction(video.get('avg_frame_rate', '0/1') if video.get('avg_frame_rate') not in (None, '0/0') else '0/1')),
+            'fps': frame_rate(video.get('avg_frame_rate')), 'nominal_fps': frame_rate(video.get('r_frame_rate')),
             'bit_rate': declared_video_bitrate(video),
             'container_bitrate': declared_video_bitrate(data.get('format', {})),
             'video_index': video['index'], 'streams': data['streams'],
-            'start_time': float(data.get('format', {}).get('start_time') or 0)}
+            'start_time': start_time, **({'deep_read': True} if deep else {})}
 
 
 def preview_cut_duration(source, info, start, duration, runner=run):
@@ -136,7 +325,7 @@ def encoder_args(backend, codec, quality, engine=None, bitrate=None, maxrate=Non
             options += ['-bf', '0']
         return ['-c:v', encoder, *options, *(['-global_quality', str(quality)] if capped else []), *rate]
     if backend == 'qsv':
-        return ['-c:v', encoder, '-global_quality', str(quality)]
+        return ['-c:v', encoder, '-global_quality', str(quality), *(['-bf', '0'] if (engine or {}).get('qsv_no_b_frames') else [])]
     return ['-c:v', encoder, '-qp', str(quality)]
 
 
@@ -155,13 +344,19 @@ def gpu_id(engine):
     return engine.get('gpu_id') or ('cuda:' + str(engine.get('gpu_index', 0)) if engine['id'] == 'nvenc' else 'drm:' + engine.get('device', DEVICE))
 
 
+def selected_gpus(settings):
+    """Physical cards allowed by the profile. An empty list means all of them."""
+    legacy = settings.get('gpu', 'auto')
+    return settings.get('gpus') or ([] if legacy == 'auto' else [legacy])
+
+
 def has_vram(engine, settings, info):
     """Best-effort admission estimate; never stop other GPU workloads."""
     if engine['id'] != 'nvenc' or not info or not engine.get('pci_bus'):
         return True
     devices = hardware.snapshot().get('devices', [])
     device = next((d for d in devices if d.get('pci_bus') == engine['pci_bus']), {})
-    total, used = device.get('memory_total_mib'), device.get('memory_used_mib')
+    total, used = device.get('memory_total_mib'), 0 if engine.get('memory_free') else device.get('memory_used_mib')
     if total is None or used is None:
         return True
     width, height = info.get('width', 1920), info.get('height', 1080)
@@ -185,6 +380,7 @@ def compatible_engines(settings, gpu, info=None):
             quality.depth(settings, info)
         except ValueError:
             return []
+    cards = selected_gpus(settings)
     engines = [engine for engine in gpu['backends'] if settings['codec'] in engine['codecs']
             and has_vram(engine, settings, info)
             and (not quality.resizing(settings, info) or settings.get('scale_mode', 'auto') in ('auto', 'fast') or settings.get('scale_mode') in engine.get('scale_modes', []))
@@ -196,7 +392,7 @@ def compatible_engines(settings, gpu, info=None):
                  (not info and settings['codec'] in engine.get('capped_quality_formats', {})) or
                  (info and ('p010le' if quality.depth(settings, info) == 10 else 'nv12') in engine.get('capped_quality_formats', {}).get(settings['codec'], [])))
             and settings.get('backend', 'auto') in ('auto', engine['id'])
-            and settings.get('gpu', 'auto') in ('auto', gpu_id(engine))
+            and (not cards or gpu_id(engine) in cards)
             and (not info or quality.depth(settings, info) == 8 or 'p010le' in engine.get('pixel_formats', {}).get(settings['codec'], []))
             and (not info or info.get('hdr', 'SDR') == 'SDR' or settings.get('color', 'sdr') != 'sdr' or engine.get('hdr_enabled', engine['id'] != 'vaapi'))
             and (not info or info.get('hdr', 'SDR') == 'SDR' or settings.get('color', 'sdr') != 'sdr' or engine['id'] != 'vaapi' or quality.depth(settings, info) in engine.get('drm_vulkan_depths', []))
@@ -225,7 +421,8 @@ def incompatibility_reason(settings, gpu, info=None):
             quality.depth(settings, info)
         except ValueError as exc:
             return str(exc)
-    pool = [e for e in gpu['backends'] if settings.get('backend', 'auto') in ('auto', e['id']) and settings.get('gpu', 'auto') in ('auto', gpu_id(e))]
+    cards = selected_gpus(settings)
+    pool = [e for e in gpu['backends'] if settings.get('backend', 'auto') in ('auto', e['id']) and (not cards or gpu_id(e) in cards)]
     if not pool:
         return 'No hay una GPU operativa que coincida con el dispositivo y motor seleccionados.'
     pool = [e for e in pool if settings['codec'] in e['codecs']]
@@ -265,6 +462,50 @@ def probe_engine(engine, codec, pixel_format="nv12"):
     run([FFMPEG, '-hide_banner', '-v', 'error', *device_args(backend, engine), '-f', 'lavfi',
          '-i', 'color=size=256x256:rate=25', '-vf', vf, '-frames:v', '2',
          *encoder_args(backend, codec, 23, engine), '-f', 'null', '-'], timeout=15)
+
+
+# Common source formats: codec, bit depth and the software encoder that generates the test clip.
+DECODE_SAMPLES = (('h264', 8, 'libx264'), ('hevc', 8, 'libx265'), ('hevc', 10, 'libx265'),
+                  ('av1', 8, 'libsvtav1'), ('av1', 10, 'libsvtav1'), ('vp9', 8, 'libvpx-vp9'),
+                  ('mpeg2video', 8, 'mpeg2video'))
+
+
+def generate_decode_samples(directory):
+    samples = []
+    for codec, bits, encoder in DECODE_SAMPLES:
+        target = Path(directory) / f'{codec}-{bits}.mkv'
+        try:
+            run([FFMPEG, '-hide_banner', '-v', 'error', '-nostdin', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=256x256:rate=25',
+                 '-frames:v', '4', '-pix_fmt', 'yuv420p10le' if bits == 10 else 'yuv420p', '-c:v', encoder,
+                 '-f', 'matroska', str(target)], timeout=20)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            continue
+        samples.append((codec, bits, target))
+    return samples
+
+
+def probe_decoding(engine, samples):
+    """List the source formats this card decodes. Other formats need another card."""
+    if not samples:
+        raise ValueError('Falta el patrón de decodificación')
+    backend = engine['id']
+    accel = 'cuda' if backend == 'nvenc' else backend
+    devices = ['-init_hw_device', f"vaapi=enc:{engine.get('device', DEVICE)}"] if backend == 'vaapi' else device_args(backend, engine)
+    supported, missing = [], []
+    for codec, bits, path in samples:
+        name = f'{SOURCE_NAMES[codec]} {bits} bits'
+        try:
+            # A software frame cannot go through hwdownload, so a silent fallback fails here.
+            run([FFMPEG, '-hide_banner', '-v', 'error', '-xerror', '-nostdin', '-noauto_conversion_filters', *devices,
+                 '-hwaccel', accel, '-hwaccel_device', 'enc', '-hwaccel_output_format', accel, '-i', str(path),
+                 '-vf', f'hwdownload,format={"p010le" if bits == 10 else "nv12"}', '-f', 'null', '-'], timeout=15)
+            supported.append(name)
+            engine.setdefault('decode_formats', {}).setdefault(codec, []).append(bits)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            missing.append(name)
+    if not supported:
+        return {'state': 'failed', 'reason': 'La GPU no decodifica ninguno de los formatos de prueba.'}
+    return capabilities.supported('Decodifica ' + ', '.join(supported) + '.' + (' No decodifica ' + ', '.join(missing) + '.' if missing else ''))
 
 
 def probe_nvenc_motion(engine):
@@ -372,10 +613,9 @@ def probe_scaling(engine, mode, vulkan_available):
         shader = Path(__file__).parent / 'shaders' / 'sharpen-restoration.hook'
         vf = f'hwupload,libplacebo=w=256:h=256:format=nv12:downscaler=ewa_lanczos:custom_shader_path={shader},format=vulkan,hwmap=derive_device=vaapi,format=vaapi'
     elif mode == 'restore' and backend != 'vaapi':
-        if not vulkan_available or engine.get('vulkan_ambiguous') and not os.getenv('VULKAN_DEVICE'):
-            return {'state': 'not_tested', 'reason': 'Requiere libplacebo y selección inequívoca de GPU Vulkan.'}
-        name = os.getenv('VULKAN_DEVICE', engine.get('name') if backend == 'nvenc' else 'Intel')
-        devices = [*device_args(backend, engine), '-init_hw_device', f'vulkan=tone:{name}', '-filter_hw_device', 'tone']
+        if not vulkan_available or engine.get('vulkan_route') == 'none':
+            return {'state': 'not_tested', 'reason': 'Requiere libplacebo y acceso a Vulkan en esta GPU.'}
+        devices = [*device_args(backend, engine), *vulkan_device_args(engine)]
         shader = Path(__file__).parent / 'shaders' / 'sharpen-restoration.hook'
         vf = f'format=nv12,hwupload,libplacebo=w=256:h=256:format=nv12:downscaler=ewa_lanczos:custom_shader_path={shader},hwdownload,format=nv12'
     else:
@@ -487,6 +727,7 @@ def detect_gpu(report=None):
     """Probe each physical GPU, grouping QSV/VAAPI of the same card as one slot."""
     result = {'ready': False, 'backends': [], 'error': '', 'libplacebo': False,
               'ffmpeg_version': None, 'checked_at': None, 'device_count': 0, 'diagnostics': []}
+    samples_dir = None
     def step(engine, key, label, check):
         if report is not None:
             report({'id': f'{gpu_id(engine)}:{engine["id"]}:{key}' if engine else key,
@@ -515,7 +756,11 @@ def detect_gpu(report=None):
         result['libplacebo'] = 'libplacebo' in filters
         result['tonemap_cuda'] = 'tonemap_cuda' in filters
         result['tonemap_opencl'] = 'tonemap_opencl' in filters
-        devices = hardware.inventory()['devices']
+        notices = []
+        devices = hardware.inventory(timeout=hardware.DETECTION_TIMEOUT, errors=notices)['devices']
+        devices = hardware.nvidia_cards(devices)
+        if not any(device['vendor'] == 'NVIDIA' for device in devices):
+            notices = []
         targets = []
         for device in devices:
             physical = 'pci:' + device['pci_bus'] if device.get('pci_bus') else device['device']
@@ -536,12 +781,14 @@ def detect_gpu(report=None):
                        {'id': 'vaapi', 'device': DEVICE, 'gpu_id': 'drm:' + DEVICE, 'name': 'VAAPI GPU'}]
         targets.sort(key=lambda e: {'nvenc': 0, 'qsv': 1, 'vaapi': 2}[e['id']])
         if report is not None:
-            report({'total': 1 + len(targets) * (len(CODECS) + sum(codec != 'h264' for codec in CODECS) + 6)
+            report({'total': 1 + len(targets) * (len(CODECS) + sum(codec != 'h264' for codec in CODECS) + 7)
                               + sum(e['id'] == 'nvenc' for e in targets)})
         step(None, 'inventory', 'Detectar GPU, FFmpeg y filtros', capabilities.supported(
-            f'{len(devices)} dispositivo(s) identificado(s) · libplacebo {"disponible" if result["libplacebo"] else "no disponible"}.'))
+            f'{len(devices)} dispositivo(s) identificado(s) · libplacebo {"disponible" if result["libplacebo"] else "no disponible"}.'
+            + (f' {notices[0]} La GPU NVIDIA se comprueba directamente.' if notices else '')))
+        samples_dir = tempfile.TemporaryDirectory(prefix='hx-decode-')
+        samples = generate_decode_samples(samples_dir.name)
         for engine in targets:
-            engine['vulkan_ambiguous'] = any(other.get('vendor') == engine.get('vendor') and gpu_id(other) != gpu_id(engine) for other in targets)
             codecs = []
             pixel_formats = {}
             checks = {}
@@ -562,6 +809,9 @@ def detect_gpu(report=None):
                     else:
                         step(engine, depth_key, f'{label} · 10 bits', {'state': 'not_tested', 'reason': 'Requiere codificación de 8 bits operativa.'})
             engine = {**engine, 'codecs': codecs, 'pixel_formats': pixel_formats, 'checks': checks}
+            if codecs and engine['id'] != 'vaapi':
+                engine['vulkan_route'] = select_vulkan(engine, targets) if result['libplacebo'] else 'none'
+            checks['decode'] = test(engine, 'decode', 'Decodificación de vídeo', lambda: probe_decoding(engine, samples))
             if engine['id'] == 'nvenc':
                 checks['nvenc_motion'] = test(engine, 'nvenc_motion', 'Calidad de movimiento NVENC', lambda: probe_nvenc_motion(engine))
             if codecs:
@@ -616,6 +866,9 @@ def detect_gpu(report=None):
         if report is not None:
             report({'total': 1})
         step(None, 'inventory', 'Detectar GPU, FFmpeg y filtros', {'state': 'failed', 'reason': result['error']})
+    finally:
+        if samples_dir is not None:
+            samples_dir.cleanup()
     result['checked_at'] = time.time()
     return result
 
@@ -649,12 +902,44 @@ def placebo_options(settings, image, size_options, pixel_format, high_quality, t
     return 'libplacebo=' + ':'.join(options)
 
 
-def vulkan_device_args(engine, gpu):
-    names = [e.get('name') for e in gpu['backends'] if e.get('name') == engine.get('name') and gpu_id(e) != gpu_id(engine)]
-    if (names or engine.get('vulkan_ambiguous')) and not os.getenv('VULKAN_DEVICE'):
-        raise ValueError('Varias GPU con el mismo modelo: configura una selección Vulkan inequívoca antes de procesar el vídeo.')
-    name = os.getenv('VULKAN_DEVICE', engine.get('name') if engine['id'] == 'nvenc' and engine.get('name') else 'NVIDIA' if engine['id'] == 'nvenc' else 'Intel')
-    return ['-init_hw_device', f'vulkan=tone:{name}', '-filter_hw_device', 'tone']
+def vulkan_device_args(engine, route=None):
+    """Open the same card in Vulkan. The route is chosen in the GPU check."""
+    route = route or engine.get('vulkan_route', 'derived')
+    if route == 'derived' and engine['id'] == 'nvenc':
+        # FFmpeg compares the UUID of the CUDA device opened as "enc".
+        device = ['-init_hw_device', 'vulkan=tone@enc']
+    elif route == 'derived':
+        # The render node number identifies one card among identical models.
+        device = ['-init_hw_device', f"drm=card:{engine.get('device', DEVICE)}", '-init_hw_device', 'vulkan=tone@card']
+    elif route == 'name':
+        default = (engine.get('name') or 'NVIDIA') if engine['id'] == 'nvenc' else 'Intel'
+        device = ['-init_hw_device', f"vulkan=tone:{os.getenv('VULKAN_DEVICE') or default}"]
+    else:
+        raise ValueError('Este filtro requiere Vulkan en la GPU seleccionada.')
+    return [*device, '-filter_hw_device', 'tone']
+
+
+def shares_vulkan_name(engine, targets):
+    """FFmpeg takes the first Vulkan device whose name contains the given text."""
+    return any(other.get('vendor') == engine.get('vendor') and gpu_id(other) != gpu_id(engine)
+               and (engine['id'] != 'nvenc' or engine.get('name', '') in other.get('name', '')) for other in targets)
+
+
+def select_vulkan(engine, targets):
+    """Keep the first route that runs a Vulkan filter on this card, or none."""
+    routes = ['derived']
+    if os.getenv('VULKAN_DEVICE') or not shares_vulkan_name(engine, targets):
+        routes.append('name')
+    for route in routes:
+        try:
+            run([FFMPEG, '-hide_banner', '-v', 'error', '-nostdin', *device_args(engine['id'], engine),
+                 *vulkan_device_args(engine, route), '-f', 'lavfi', '-i', 'color=size=256x256:rate=25,format=nv12',
+                 '-vf', 'hwupload,libplacebo=w=128:h=128:format=nv12,hwdownload,format=nv12',
+                 '-frames:v', '2', '-f', 'null', '-'], timeout=20)
+            return route
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            continue
+    return 'none'
 
 
 def native_prefilters(settings, acceleration, source_format, *, vaapi_mode='motion_adaptive'):
@@ -769,7 +1054,7 @@ def plan(source, target, info, settings, gpu):
             if cuda_filters and (image_changed or restore or settings.get('sharpen', 'off') != 'off' or post_denoise):
                 if not gpu.get('libplacebo'):
                     raise ValueError('Este filtro requiere Vulkan en la GPU seleccionada.')
-                args += vulkan_device_args(engine, gpu)
+                args += vulkan_device_args(engine)
                 filters += ['hwdownload', f'format={pixel_format}', 'hwupload']
                 if post_denoise:
                     filters += [placebo_bilateral(settings, pixel_format)]
@@ -822,7 +1107,7 @@ def plan(source, target, info, settings, gpu):
             raise ValueError('La conversión HDR a SDR no tiene una ruta Vulkan/VAAPI de GPU completa validada en este dispositivo.')
         if not gpu.get('libplacebo'):
             raise ValueError('Los filtros de este perfil requieren libplacebo y Vulkan en la GPU seleccionada.')
-        args += vulkan_device_args(engine, gpu)
+        args += vulkan_device_args(engine)
         if source_format is None:
             raise ValueError('La profundidad de la fuente no tiene una transferencia GPU validada.')
         # The download/upload pair transfers already decoded frames between device APIs.
@@ -873,26 +1158,33 @@ def plan(source, target, info, settings, gpu):
         filters += [f'scale_{acceleration}={size_options}:format={pixel_format}{native_scale_option}']
         if restore and backend == 'vaapi' and settings.get('sharpen', 'off') == 'off':
             filters += ['sharpness_vaapi=sharpness=48']
+    if backend == 'qsv' and not engine.get('qsv_no_b_frames'):
+        filters.insert(0, FRAME_CLOCK)
     if target_color != 'SDR':
         # Only metadata is changed here; decoded video surfaces remain on the device.
         filters += ['sidedata=mode=delete:type=DOVI_RPU_BUFFER', 'sidedata=mode=delete:type=DOVI_METADATA', 'sidedata=mode=delete:type=DYNAMIC_HDR_PLUS']
     if settings.get('sample_start'):
-        args += ['-ss', str(settings['sample_start'])]
+        args += seek_args(info, settings['sample_start'])
     preview = bool(settings.get('preview_group'))
-    args += ['-i', str(source), '-map', f"0:{info['video_index']}", *([] if preview else tracks.mapping(info, settings)),
+    # Quick Sync gives a picture without a time the next one of the frame clock, which closes the gaps of an AVI.
+    # The specifier keeps this filter apart from '-bsf:v', the one of the output.
+    timed = ['-bsf:v:0', 'dts2pts'] if backend == 'qsv' and avi_h264(info) and not tracks.reordered(info) else []
+    if info.get('frame_clock'):
+        # Keep the first time only. FFmpeg gives the other pictures the following ones.
+        timed = ['-bsf:v:0', 'setts=' + ':'.join(
+            rf'{key}=if(ld(0)\,NOPTS\,st(0\,1-eq({key.upper()}\,NOPTS))*0+{key.upper()})' for key in ('pts', 'dts'))]
+    args += [*input_args(info), *timed, '-i', str(source), '-map', f"0:{info['video_index']}", *([] if preview else tracks.mapping(info, settings)),
              '-map_metadata', '-1' if preview else '0', '-map_chapters', '-1' if preview else '0', '-vf', ','.join(filters),
              *encoder_args(backend, settings['codec'], resolved.get('value'), engine, resolved.get('bitrate'), resolved.get('maxrate') or resolved.get('cq_maxrate'), resolved.get('bufsize'), resolved.get('rate_control'), resolved['pixel_format']), '-c:a', 'copy', '-c:s', 'copy',
-             *([] if preview else tracks.disposition_args(info, settings))]
+             *([] if preview else tracks.codec_args(info, settings) + tracks.disposition_args(info, settings))]
     if preview:
         args += ['-an', '-sn', '-dn']
     elif container == 'mkv' and any(s['codec_type'] == 'attachment' for s in info.get('streams', [])):
         args += ['-map', '0:t?', '-c:t', 'copy']
-    motion = backend == 'nvenc' and nvenc_motion_enabled(engine, settings['codec'], pixel_format, resolved.get('bitrate'), resolved.get('rate_control'))
-    adaptive = backend == 'qsv' and '-extbrc' in args
-    if preview or target_color != 'SDR' or profiles.operation(settings) == 'recompress' or motion or adaptive:
-        args += ['-fps_mode', 'passthrough']
-        if backend != 'qsv':
-            args += ['-enc_time_base', 'demux']
+    # Every picture keeps its time. Quick Sync uses the frame clock unless the rate varies.
+    args += ['-fps_mode', 'passthrough']
+    if backend != 'qsv' or engine.get('qsv_no_b_frames'):
+        args += ['-enc_time_base', 'demux']
     if info['hdr'] != 'SDR' and target_color == 'SDR':
         args += ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv']
         # Some QSV drivers omit transfer/primaries VUI despite encoder options.
@@ -946,13 +1238,21 @@ def probe_gpu_plan(args, info, settings, engine, resolved):
         raise ValueError('La decodificación GPU no proporciona los metadatos Dolby Vision necesarios para el tone mapping.')
 
 
+class NoScene(ValueError):
+    """The short scenes of a trial contain no picture."""
+
+
 def probe_limited_rate(args, info, settings, engine, resolved):
     """Measure two short scenes before committing a long constrained encode."""
     duration = info.get('duration', 0)
     if not resolved.get('maxrate') or settings.get('sample_seconds') or duration < 10:
         return []
     fractions = (.15, .65) if duration >= 90 else (.25,)
-    return probe_video_rates(args, info, fractions)
+    try:
+        return probe_video_rates(args, info, fractions)
+    except NoScene:
+        # A recording can start long before its first keyframe. The limit is checked again in the whole result.
+        return []
 
 
 def probe_video_rates(args, info, fractions, runner=run):
@@ -968,15 +1268,23 @@ def probe_video_rates(args, info, fractions, runner=run):
     result = []
     with tempfile.TemporaryDirectory(prefix='hx-rate-probe-') as tmp:
         for index, fraction in enumerate(fractions):
-            probe_args = list(prefix)
-            pos = probe_args.index('-i')
-            probe_args[pos:pos] = ['-ss', str(round(duration*fraction, 2))]
-            target = Path(tmp)/f'{index}.mkv'
-            runner([*probe_args, '-map', f"0:{info['video_index']}", *video_options,
-                    '-an', '-sn', '-dn', '-t', '6', '-f', 'matroska', str(target)], timeout=60)
-            measured = video_bitrate_from_packets(packet_stats(target, stream_index=0), {'video_index': 0, 'duration': 6})
+            measured = None
+            # A scene of a broadcast with few keyframes can end before its first picture. The start of the video has one.
+            for start in (round(duration*fraction, 2), 0):
+                probe_args = list(prefix)
+                pos = probe_args.index('-i')
+                probe_args[pos:pos] = ['-ss', str(start)] if start else []
+                target = Path(tmp)/f'{index}-{start}.mkv'
+                runner([*probe_args, '-map', f"0:{info['video_index']}", *video_options,
+                        '-an', '-sn', '-dn', '-t', '6', '-f', 'matroska', str(target)], timeout=60)
+                try:
+                    measured = video_bitrate_from_packets(packet_stats(target, stream_index=0), {'video_index': 0, 'duration': 6})
+                except ValueError:
+                    continue
+                if measured:
+                    break
             if not measured:
-                raise ValueError('No se pudo verificar el control de bitrate en una escena de prueba.')
+                raise NoScene('No se pudo verificar el control de bitrate en una escena de prueba.')
             result.append(measured)
     return result
 
@@ -1083,7 +1391,37 @@ def preview_playback(source, directory, info, container):
     return target.is_file()
 
 
-def verify_output(source_info, path, expected_codec=None, settings=None):
+def expected_duration(info, settings, packets):
+    """Duration of the retained tracks, for an original that does not declare its own or has a longer removed track."""
+    if not packets:
+        return info['duration']
+    indices = ({s['index'] for s in copy_streams(info, settings)} if profiles.operation(settings) == 'copy' else
+               {info['video_index'], *(s['index'] for kind in ('audio', 'subtitle') for s in tracks.selected(info, settings, kind))})
+    removed = any(s['index'] not in indices for s in info['streams'] if s['codec_type'] in ('video', 'audio', 'subtitle'))
+    stats = packets() if removed or not info['duration'] else None
+    if not stats or not stats['ends']:
+        return info['duration']
+    start = info.get('start_time') or 0
+    whole = max(stats['ends'].values()) - start
+    if info['duration'] and abs(whole - info['duration']) > max(3, info['duration'] * .01):
+        # The original ends before what it declares.
+        return info['duration']
+    return max((stats['ends'][key] for key in map(str, indices) if key in stats['ends']), default=start) - start
+
+
+def same_rate(info, result, stats):
+    """A container can declare a rate that its pictures do not follow. Compare the measured one."""
+    index = str(info['video_index'])
+    if comparable_frames(info, stats) and hdr.variable_cadence(picture_times(stats, index), info['fps']):
+        # verify_frames checks the time of each picture.
+        return True
+    seconds = stats['durations'].get(index)
+    return bool(seconds) and abs(stats['counts'][index] / seconds - result['fps']) <= 3 / seconds
+
+
+def verify_output(source_info, path, expected_codec=None, settings=None, packets=None):
+    """Check the declared characteristics. 'packets' returns packet_stats() of the original. It is only called
+    when what the original declares does not explain the result."""
     check_container = settings is not None
     settings = profiles.effective(settings or {'color': 'sdr'}, source_info)
     result = probe(path)
@@ -1093,10 +1431,18 @@ def verify_output(source_info, path, expected_codec=None, settings=None):
     if result['hdr'] != target_color:
         raise ValueError('El rango dinámico de salida no coincide con el perfil')
     if profiles.operation(settings) == 'recompress':
-        if source_info.get('fps') and result.get('fps') and abs(result['fps'] - source_info['fps']) > .002:
+        # An average says nothing about a variable rate. verify_frames compares the frames themselves.
+        # Matroska rounds times to milliseconds, which moves the average of a short clip.
+        rate = source_info.get('fps') or 0
+        allowed = max(.002, rate * .002 / max(result['duration'], .1))
+        constant = abs(source_info.get('nominal_fps', 0) - rate) <= .002
+        if (constant and rate and result.get('fps') and abs(result['fps'] - rate) > allowed
+                and not (packets and (stats := packets()) and same_rate(source_info, result, stats))):
             raise ValueError('La recompresión ha modificado la frecuencia de fotogramas original.')
         for key in ('codec', 'width', 'height', 'bit_depth', 'color_space', 'color_range', 'color_primaries', 'color_transfer'):
-            if source_info.get(key) not in (None, '', 'unknown', 'unspecified') and result.get(key) != source_info[key]:
+            # A video that does not declare its range has the limited one.
+            kept = result.get(key) or ('tv' if key == 'color_range' else None)
+            if source_info.get(key) not in (None, '', 'unknown', 'unspecified') and kept != source_info[key]:
                 raise ValueError('La recompresión ha modificado una característica original: ' + key)
     if target_color == 'SDR' and source_info['hdr'] != 'SDR' and (result.get('color_primaries') != 'bt709' or result.get('color_transfer') != 'bt709'):
         raise ValueError('La salida HDR → SDR no está señalizada como BT.709')
@@ -1126,12 +1472,14 @@ def verify_output(source_info, path, expected_codec=None, settings=None):
         actual = result.get('container', '') or ''
         if expected_container == 'mkv' and 'matroska' not in actual or expected_container == 'mp4' and 'mp4' not in actual:
             raise ValueError('El contenedor de salida no coincide con el perfil')
-    if result['duration'] <= 0 or abs(result['duration'] - source_info['duration']) > max(3, source_info['duration'] * .01):
+    def same_duration(expected):
+        return min(result['duration'], expected) > 0 and abs(result['duration'] - expected) <= max(3, expected * .01)
+    if not same_duration(source_info['duration']) and not same_duration(expected_duration(source_info, settings, packets)):
         raise ValueError('La duración de salida no coincide con el original')
     for kind in ('audio', 'subtitle'):
         before = [] if settings and settings.get('preview_group') else tracks.selected(source_info, settings or {}, kind)
         after = [s for s in result['streams'] if s['codec_type'] == kind]
-        if tracks.signature(before) != tracks.signature(after):
+        if tracks.signature(before, settings.get('container', 'mkv')) != tracks.signature(after):
             raise ValueError(f'La verificación de pistas {kind} ha fallado')
         expected = [] if settings and settings.get('preview_group') else tracks.expected_flags(source_info, settings or {}, kind)
         actual = [(tracks.disposition(stream, 'default'), tracks.disposition(stream, 'forced')) for stream in after]
@@ -1140,12 +1488,53 @@ def verify_output(source_info, path, expected_codec=None, settings=None):
     return result
 
 
-def packet_stats(path, hashes=False, cancelled=None, stream_index=None, interval=None, report=None):
-    """Measure actual compressed packet sizes without decoding any frame."""
-    fields = 'stream_index,size,pts_time,duration_time'
+class Timestamps:
+    """Packet times in microseconds, stored as the smallest integer steps that fit.
+
+    A long TrueHD track has millions of packets; one Python float for each takes over 200 MB.
+    """
+    def __init__(self):
+        self.first = self.last = 0
+        self.steps = array('h')
+
+    def append(self, seconds):
+        value = round(seconds * 1_000_000)
+        if not self.steps:
+            self.first = self.last = value
+        step, self.last = value - self.last, value
+        while True:
+            try:
+                return self.steps.append(step)
+            except OverflowError:
+                self.steps = array('i' if self.steps.typecode == 'h' else 'q', self.steps)
+
+    def __len__(self):
+        return len(self.steps)
+
+    def __iter__(self):
+        value = self.first
+        for step in self.steps:
+            value += step
+            yield value / 1_000_000
+
+
+def packet_time(values, key):
+    try:
+        return float(values.get(key, 'nan'))
+    except ValueError:
+        return math.nan
+
+
+def packet_stats(path, hashes=False, cancelled=None, stream_index=None, interval=None, report=None, info=None):
+    """Measure actual compressed packet sizes without decoding any frame.
+
+    Video is measured from its first keyframe, where decoding and copying start. 'early' has the times that
+    need an earlier keyframe and 'hidden' those that the container asks not to show.
+    """
+    fields = 'codec_type,stream_index,size,pts_time,dts_time,duration_time,flags'
     if hashes:
         fields += ',data_hash'
-    args = [FFPROBE, '-v', 'error', '-show_packets', '-show_entries', 'packet=' + fields,
+    args = [FFPROBE, '-v', 'error', *packet_args(info or {}), '-show_packets', '-show_entries', 'packet=' + fields,
             '-of', 'compact=p=0:nk=0']
     if hashes:
         args += ['-show_data_hash', 'sha256']
@@ -1156,7 +1545,9 @@ def packet_stats(path, hashes=False, cancelled=None, stream_index=None, interval
         # Seek to the preceding keyframe and allow reordered packets at the end.
         args += ['-read_intervals', f'{max(0, start):.6f}%{end+2:.6f}']
     args += [str(path)]
-    sizes, counts, digests, timestamps, starts, ends = {}, {}, {}, {}, {}, {}
+    in_order = avi_h264(info or {}) and not tracks.reordered(info)
+    sizes, counts, digests, timestamps, starts, lasts, ends = totals = {}, {}, {}, {}, {}, {}, {}
+    keyframes, early, hidden, places, empty = {}, {}, {}, {}, {}
     # Compressed packet bytes are measured during the existing scan. No extra
     # reads or frame decoding are needed to report progress.
     total_bytes = Path(path).stat().st_size if report is not None else 0
@@ -1174,22 +1565,27 @@ def packet_stats(path, hashes=False, cancelled=None, stream_index=None, interval
                 if 'stream_index' not in values or 'size' not in values:
                     continue
                 index = values['stream_index']
-                try:
-                    pts = float(values.get('pts_time', 'nan'))
-                except ValueError:
-                    pts = float('nan')
-                try:
-                    packet_duration = float(values.get('duration_time', 'nan'))
-                except ValueError:
-                    packet_duration = float('nan')
+                video, flags = values.get('codec_type') == 'video', values.get('flags', '')
+                pts, dts, packet_duration = (packet_time(values, key) for key in ('pts_time', 'dts_time', 'duration_time'))
+                if video and in_order and not math.isfinite(pts):
+                    pts = dts
+                if video and index not in keyframes and 'K' in flags:
+                    keyframes[index] = pts
+                    if interval is None and index in counts:
+                        early[index] = set(timestamps.get(index, []))
+                        for total in (*totals, places):
+                            total.pop(index, None)
                 if interval is not None and (not math.isfinite(pts) or not interval[0] <= pts < interval[1]):
                     continue
-                if math.isfinite(pts):
-                    starts[index] = min(starts.get(index, pts), pts)
+                # AVI only stores the decoding order.
+                moment = pts if math.isfinite(pts) else dts
+                if math.isfinite(moment):
+                    starts[index] = min(starts.get(index, moment), moment)
+                    lasts[index] = max(lasts.get(index, moment), moment)
                     if math.isfinite(packet_duration) and packet_duration > 0:
-                        end = pts + packet_duration
+                        end = moment + packet_duration
                     else:
-                        end = pts
+                        end = moment
                     ends[index] = max(ends.get(index, end), end)
                 packet_size = int(values['size'])
                 sizes[index] = sizes.get(index, 0) + packet_size
@@ -1200,13 +1596,21 @@ def packet_stats(path, hashes=False, cancelled=None, stream_index=None, interval
                         report(min(packet_bytes, max(0, total_bytes - 1)), total_bytes)
                         next_report = now + .8
                 counts[index] = counts.get(index, 0) + 1
+                if packet_size <= 2:
+                    empty[index] = empty.get(index, 0) + 1
+                if video and math.isfinite(dts) and program_avc(info or {}):
+                    places.setdefault(index, []).append((counts[index], dts))
                 if hashes:
                     digest = digests.setdefault(index, hashlib.sha256())
                     if 'data_hash' not in values:
                         raise ValueError('No se puede verificar la integridad de una pista copiada.')
                     digest.update(values['data_hash'].encode())
-                    if values.get('pts_time') not in (None, 'N/A'):
-                        timestamps.setdefault(index, []).append(float(values['pts_time']))
+                if math.isfinite(pts) and (hashes or video):
+                    timestamps.setdefault(index, Timestamps()).append(pts)
+                if video and 'D' in flags:
+                    hidden.setdefault(index, set()).add(pts)
+                elif video and pts < keyframes.get(index, pts):
+                    early.setdefault(index, set()).add(pts)
             if process.wait():
                 errors.seek(0)
                 raise ValueError('No se pudieron analizar los paquetes: ' + errors.read().decode(errors='replace')[-1000:])
@@ -1216,10 +1620,48 @@ def packet_stats(path, hashes=False, cancelled=None, stream_index=None, interval
             if process.poll() is None:
                 process.kill()
                 process.wait()
-    return {'sizes': sizes, 'counts': counts,
+    return {'sizes': sizes, 'counts': counts, 'starts': starts, 'lasts': lasts, 'places': places, 'empty': empty,
             'hashes': {index: digest.hexdigest() for index, digest in digests.items()},
-            'timestamps': timestamps,
+            'timestamps': timestamps, 'early': early, 'hidden': hidden, 'ends': ends,
             'durations': {index: ends[index]-start for index, start in starts.items() if ends[index]>start}}
+
+
+def picture_times(stats, index, optional=False):
+    """Times of the pictures that every decoder outputs, or also of those that it may output."""
+    times, early, hidden = (stats.get(key, {}).get(str(index), ()) for key in ('timestamps', 'early', 'hidden'))
+    if optional:
+        return sorted([*times, *(set(early) - set(times))] if early else times)
+    return sorted(time for time in times if time not in early and time not in hidden)
+
+
+def decoded_times(path, info, runner, interval=None):
+    """Times of the pictures that FFmpeg really outputs, for the files whose packets do not tell it."""
+    lines = runner([FFPROBE, '-v', 'error', '-threads', '0', *input_args(info), '-select_streams', str(info['video_index']),
+                    *(['-read_intervals', interval] if interval else []), '-show_frames', '-show_entries',
+                    'frame=best_effort_timestamp_time', '-of', 'default=noprint_wrappers=1', str(path)]).splitlines()
+    times = [value for key, _, value in (line.partition('=') for line in lines) if key == 'best_effort_timestamp_time']
+    known = [(position, float(value)) for position, value in enumerate(times) if value != 'N/A']
+    if not known:
+        return []
+    if info.get('frame_clock'):
+        return [known[0][1] + position / info['fps'] for position in range(len(times))]
+    # A picture without a time takes its place between its neighbours, or follows the rate at both ends.
+    step = statistics.median((b - a) / (j - i) for (i, a), (j, b) in zip(known, known[1:])) if len(known) > 1 else 0
+    result = [known[0][1] - step * (known[0][0] - position) for position in range(known[0][0])]
+    for (i, a), (j, b) in zip(known, known[1:]):
+        result += [a + (b - a) * (position - i) / (j - i) for position in range(i, j)]
+    return sorted([*result, *(known[-1][1] + step * position for position in range(len(times) - known[-1][0]))])
+
+
+def shown_times(path, info, stats, runner):
+    """Times of the pictures that the encoder receives. A short decode tells where a cut recording starts."""
+    index = str(info['video_index'])
+    early = stats.get('early', {}).get(index)
+    if not early:
+        return picture_times(stats, index)
+    first = min(decoded_times(path, info, runner, f'%+#{len(early) + 64}'), default=min(early))
+    hidden = stats.get('hidden', {}).get(index, ())
+    return [time for time in picture_times(stats, index, optional=True) if time >= first and time not in hidden]
 
 
 def video_bitrate_from_packets(stats, info, fallback_duration=None):
@@ -1243,7 +1685,8 @@ def measure_video_bitrate(path, info, sample_start=None, sample_seconds=None, ca
 def copy_streams(info, settings):
     retained = tracks.selected(info, settings, 'audio') + tracks.selected(info, settings, 'subtitle')
     indices = {s['index'] for s in retained}
-    return [s for s in info['streams'] if s['codec_type'] not in ('audio', 'subtitle') or s['index'] in indices]
+    return [s for s in info['streams'] if s['index'] in indices
+            or s['codec_type'] in ('video', 'attachment') and not tracks.empty(info, s)]
 
 
 def plan_copy(source, target, info, settings):
@@ -1251,10 +1694,14 @@ def plan_copy(source, target, info, settings):
     container = output.validate_container(info, settings)
     # Use the same audio selection guard and disposition rules as conversion.
     tracks.mapping(info, settings)
-    args = [FFMPEG, '-hide_banner', '-v', 'error', '-xerror', '-nostdin', '-n', '-i', str(source)]
+    check_order(source, info)
+    args = [FFMPEG, '-hide_banner', '-v', 'error', '-xerror', '-nostdin', '-n', *packet_args(info), '-i', str(source)]
     for stream in copy_streams(info, settings):
         args += ['-map', f"0:{stream['index']}"]
-    args += ['-map_metadata', '0', '-map_chapters', '0', '-c', 'copy', *tracks.disposition_args(info, settings)]
+    args += ['-map_metadata', '0', '-map_chapters', '0', '-c', 'copy', *tracks.codec_args(info, settings),
+             *tracks.disposition_args(info, settings)]
+    if avi_h264(info):
+        args += ['-bsf:v', 'dts2pts']
     if container == 'mkv':
         args += ['-default_mode', 'passthrough']
     else:
@@ -1279,37 +1726,241 @@ def plan_iso_avc_copy(source, target, info, settings, run_aux):
     return [*args, str(source)]
 
 
-def verify_avc_payload(source, target, run_aux):
-    # MKVToolNix removes access unit delimiters (NAL type 9). Compare every
+def reframed_track(info, stream):
+    """MPEG streams and AVI separate H.264 and HEVC units with start codes; other containers store their length."""
+    return (info.get('container') in ('mpegts', 'mpeg', 'avi') and stream['codec_type'] == 'video'
+            and stream.get('codec_name') in ('h264', 'hevc') and not tracks.empty(info, stream))
+
+
+def reframed_video(info):
+    return any(reframed_track(info, stream) for stream in info.get('streams', []))
+
+
+def verify_avc_payload(source, target, run_aux, codec='h264', info=None):
+    # MKVToolNix removes access unit delimiters (type 9, or 35 in HEVC). Compare every
     # other NAL, including parameter sets and SEI, without decoding the video.
-    def digest(path):
-        return run_aux([FFMPEG, '-nostdin', '-v', 'error', '-i', str(path), '-map', '0:v:0',
-                        '-c', 'copy', '-bsf:v', 'filter_units=remove_types=9',
-                        '-f', 'streamhash', '-hash', 'SHA256', '-']).strip()
-    original = digest(source)
+    videos = [s for s in (info or {}).get('streams', []) if s['codec_type'] == 'video' and not tracks.empty(info, s)]
+    pairs = [(stream['index'], f'v:{position}', stream['codec_name'])
+             for position, stream in enumerate(videos) if reframed_track(info, stream)] or [('v:0', 'v:0', codec)]
+
+    def digest(path, options=(), side=1):
+        args = [FFMPEG, '-nostdin', '-v', 'error', *options, '-i', str(path)]
+        for pair in pairs:
+            args += ['-map', f'0:{pair[side]}']
+        args += ['-c', 'copy']
+        for position, pair in enumerate(pairs):
+            args += [f'-bsf:v:{position}', f'filter_units=remove_types={35 if pair[2] == "hevc" else 9}']
+        return run_aux([*args, '-f', 'streamhash', '-hash', 'SHA256', '-']).strip()
+    original = digest(source, input_args(info or {}), 0)
     if not original.startswith('0,v,SHA256=') or original != digest(target):
-        raise ValueError('La copia ha modificado el contenido de vídeo AVC.')
+        raise ValueError('La copia ha modificado el contenido del vídeo.')
 
 
-def verify_copy(info, result, settings, before, after, *, avc_payload_verified=False):
+def rewritten_track(source, info, container):
+    """The output packets differ from the original ones even though nothing is lost."""
+    return tracks.converted(source, container) or ('mpegts' in (info.get('container') or '')
+                                                   and source.get('codec_name') in ('aac', 'hdmv_pgs_subtitle'))
+
+
+def verify_rewritten_track(source, target, before, after, source_anchor, target_anchor):
+    a, b = str(source['index']), str(target['index'])
+    old, new = before['counts'].get(a, 0), after['counts'].get(b, 0)
+    removed = before['sizes'].get(a, 0) - after['sizes'].get(b, 0)
+    if source['codec_type'] == 'subtitle':
+        # The segments of a PGS image are joined in one packet. MOV text fills
+        # the gaps between lines with empty 2-byte packets.
+        complete = (removed == 0 if source.get('codec_name') == 'hdmv_pgs_subtitle'
+                    else new >= old - before.get('empty', {}).get(a, 0))
+        if new > old or not complete:
+            raise ValueError(f'La pista de subtítulos {source["index"]} ha perdido contenido.')
+        return
+    # MPEG-TS repeats a header of 7 or 9 bytes in each AAC packet.
+    if source.get('codec_name') == 'aac' and (old != new or not 7 * old <= removed <= 9 * old):
+        raise ValueError(f'La pista {source["index"]} no conserva todos sus paquetes originales.')
+    times = [list(before['timestamps'].get(a, [])), list(after['timestamps'].get(b, []))]
+    if bool(old) != bool(new) or times[0] and times[1] and (
+            abs(times[0][0] - source_anchor - times[1][0] + target_anchor) > .05
+            or abs(before['durations'].get(a, 0) - after['durations'].get(b, 0)) > .05):
+        raise ValueError(f'La pista de audio {source["index"]} no conserva toda su duración.')
+
+
+def verify_retained_tracks(info, result, settings, before, after):
+    """Check audio and subtitles once the HDR video has been rebuilt."""
+    container = settings.get('container', 'mkv')
+    # A cut original can start with pictures that are not shown. The last one is always the same.
+    source_anchor, target_anchor = ((picture_times(stats, video['video_index']) or [0])[-1]
+                                    for stats, video in ((before, info), (after, result)))
+    for kind in ('audio', 'subtitle'):
+        for source, target in zip(tracks.selected(info, settings, kind),
+                                  [s for s in result['streams'] if s['codec_type'] == kind]):
+            if rewritten_track(source, info, container):
+                verify_rewritten_track(source, target, before, after, source_anchor, target_anchor)
+                continue
+            a, b = str(source['index']), str(target['index'])
+            if before['hashes'].get(a) != after['hashes'].get(b):
+                raise ValueError(f'La pista {kind} copiada ha cambiado durante la restauración HDR.')
+            if not hdr.timeline_matches(before['timestamps'].get(a, []), after['timestamps'].get(b, []),
+                                        source_anchor, target_anchor, .003):
+                raise ValueError(f'La pista {kind} ha cambiado de sincronización durante la restauración HDR.')
+
+
+def verify_tracks(info, result, settings, before, after, decoded=None):
+    """The copied audio and subtitles are complete, and start and end at the same distance from the video.
+
+    'decoded' is only called when the first and the last packets of the video do not explain the distance."""
+    container = settings.get('container', 'mkv')
+
+    def edges(stats, index):
+        times = picture_times(stats, index)
+        return (times[0], times[-1]) if times else tuple(stats.get(key, {}).get(str(index), 0) for key in ('starts', 'lasts'))
+    shown = edges(after, result['video_index'])
+    frame = max(.1, 1 / info['fps']) if info.get('fps') else .1
+
+    def moved(key, a, b, allowed, anchors):
+        # The result can lack pictures that are not shown at one end of the original.
+        return all(abs(before[key][a] - x - after[key][b] + y) > allowed for x, y in zip(anchors, shown))
+    for kind in ('audio', 'subtitle'):
+        for source, target in zip(tracks.selected(info, settings, kind),
+                                  [s for s in result['streams'] if s['codec_type'] == kind]):
+            a, b = str(source['index']), str(target['index'])
+            rewritten = rewritten_track(source, info, container)
+            count, removed = before['counts'].get(a, 0), before['sizes'].get(a, 0) - after['sizes'].get(b, 0)
+            if rewritten:
+                # The times are compared below.
+                verify_rewritten_track(source, target, {**before, 'timestamps': {}}, {**after, 'timestamps': {}}, 0, 0)
+            # An MP4 does not show its last packet when nothing tells how long it is.
+            elif (removed and not (source.get('codec_name') == 'aac' and 7 * count <= removed <= 9 * count)
+                  and not (container == 'mp4' and after['counts'].get(b) == count - 1)):
+                raise ValueError(f'La pista {source["index"]} no conserva todos sus paquetes originales.')
+            if kind == 'subtitle' and tracks.converted(source, container):
+                # MOV text also stores the gaps between lines.
+                continue
+            # The joined segments of a PGS image have times of their own.
+            allowed = 1 if rewritten and kind == 'subtitle' else frame
+            for key in ('starts', 'lasts'):
+                if a in before.get(key, {}) and b in after.get(key, {}) and moved(key, a, b, allowed, edges(before, info['video_index'])):
+                    pictures = decoded() if decoded else []
+                    if not pictures or moved(key, a, b, allowed, (pictures[0], pictures[-1])):
+                        raise ValueError(f'La pista {source["index"]} ha perdido la sincronización con el vídeo.')
+
+
+def verify_empty_tracks(info, before):
+    """Confirm with the packets of the whole original that the skipped tracks hold nothing, and name them."""
+    skipped = [stream['index'] for stream in info.get('streams', []) if tracks.empty(info, stream)]
+    for index in skipped:
+        if before['counts'].get(str(index)):
+            raise ValueError(f'La pista {index} no conserva todos sus paquetes originales.')
+    return f'Pistas sin contenido en el original, no incluidas: {", ".join(map(str, skipped))}.' if skipped else None
+
+
+def comparable_frames(info, stats):
+    """Two fields in separate packets, or packets without a time, cannot be paired with frames."""
+    index = str(info.get('video_index', 0))
+    return (not hdr.interlaced_avc(info) and bool(picture_times(stats, index))
+            and len(stats['timestamps'][index]) == stats['counts'].get(index))
+
+
+def verify_frames(info, result, before, after, decoded=None):
+    """A recompression keeps the frames at their original times, whatever the rate.
+
+    Damaged pictures cannot be decoded: a few of them may be missing. 'decoded' returns the times of the
+    source pictures; it is only called when the packets do not match, as when some hold a single field."""
+    index = str(info.get('video_index', 0))
+    if not before.get('counts', {}).get(index):
+        return
+    source, optional = picture_times(before, index), picture_times(before, index, optional=True)
+    target = picture_times(after, result.get('video_index', 0))
+    if not source or lost_frames(source, optional, target) > len(source) // 1000:
+        source = decoded() if decoded else []
+        optional = source if info.get('frame_clock') else sorted({*source, *optional})
+        if not source or lost_frames(source, optional, target) > len(source) // 1000:
+            raise ValueError('La recompresión no conserva todos los fotogramas del original en su momento exacto.')
+
+
+def lost_frames(source, optional, target):
+    """How many source pictures are absent when every target picture matches one; otherwise infinity."""
+    if not target:
+        return math.inf
+    interval = statistics.median(b - a for a, b in zip(source, source[1:])) if len(source) > 1 else .04
+    tolerance = min(.05, interval / 2) + .002
+    required = set(source)
+
+    def missing(offset):
+        found = position = 0
+        for time in target:
+            while position + 1 < len(optional) and abs(optional[position + 1] + offset - time) < abs(optional[position] + offset - time):
+                position += 1
+            if position == len(optional) or abs(optional[position] + offset - time) > tolerance:
+                return math.inf
+            found += optional[position] in required
+            position += 1
+        return len(source) - found
+    # A cut recording can start with pictures that only some decoders output, so its end is also aligned.
+    return min(missing(target[0] - source[0]), missing(target[-1] - source[-1]))
+
+
+def verify_length(info, result, before, after, decoded=None):
+    """Compare the video itself, because a container can declare a duration that it does not hold."""
+    index, target = str(info.get('video_index', 0)), str(result.get('video_index', 0))
+    lengths = []
+    for stats, key in ((before, index), (after, target)):
+        times = picture_times(stats, key)
+        lengths.append(times[-1] - times[0] if times else stats.get('durations', {}).get(key) or 0)
+    expected, actual = lengths
+    missing, allowed = expected - actual, max(.2, min(2, expected * .1), expected * .001)
+    if missing > allowed:
+        pictures = decoded() if decoded and missing <= max(2, expected * .001) else []
+        # The end of a short original may hold packets that cannot be decoded.
+        if not pictures or pictures[-1] - pictures[0] - actual > allowed:
+            raise ValueError(f'El vídeo de salida está incompleto: termina en {actual:.0f} s de {expected:.0f} s.')
+    times, result_times = picture_times(before, index), picture_times(after, target)
+
+    def hole(pictures):
+        return max((b - a for a, b in zip(pictures, pictures[1:])), default=0)
+    # Pictures missing together are a cut, even if they are few for the whole video.
+    if hole(result_times) > hole(times) + .5 and not (decoded and hole(result_times) <= hole(decoded()) + .5):
+        raise ValueError(f'El vídeo de salida está incompleto: le faltan {hole(result_times):.1f} s seguidos.')
+    expected, actual = (stats.get('counts', {}).get(key) for stats, key in ((before, index), (after, target)))
+    if not expected or actual is None:
+        return
+    expected = len(times) if len(before['timestamps'].get(index, ())) == expected else expected
+
+    def incomplete():
+        return expected - actual > max(2, min(48, expected * .1), expected * .02)
+    if incomplete():
+        # Some packets hold a single field or a hidden frame.
+        expected = decoded and len(decoded()) or expected
+        if incomplete():
+            raise ValueError(f'El vídeo de salida está incompleto: tiene {actual} de {expected} fotogramas.')
+
+
+def verify_copy(info, result, settings, before, after, *, avc_payload_verified=False, video_payload_verified=False):
     retained = copy_streams(info, settings)
-    actual = result['streams']
+    container = settings.get('container', 'mkv')
+    # MP4 chapters appear as an additional data stream.
+    actual = [stream for stream in result['streams'] if stream['codec_type'] != 'data']
     if len(actual) != len(retained):
         raise ValueError('La copia ha modificado la cantidad de pistas que debían conservarse.')
     source_anchor = min(before['timestamps'].get(str(info['video_index']), [0]))
     target_anchor = min(after['timestamps'].get(str(result['video_index']), [0]))
     for source, target in zip(retained, actual):
         a, b = str(source['index']), str(target['index'])
-        if source['codec_type'] != target['codec_type'] or source.get('codec_name') != target.get('codec_name'):
+        if source['codec_type'] != target['codec_type'] or tracks.output_codec(source, container) != target.get('codec_name'):
             raise ValueError('Una pista copiada ha cambiado de formato.')
+        if rewritten_track(source, info, container):
+            verify_rewritten_track(source, target, before, after, source_anchor, target_anchor)
+            continue
         same_payload = before['hashes'].get(a) == after['hashes'].get(b)
         if avc_payload_verified and source['codec_type'] == 'video' and source.get('codec_name') == 'h264':
             same_payload = source.get('extradata_hash') == target.get('extradata_hash')
+        if video_payload_verified and (source['index'] == info['video_index'] or reframed_track(info, source)):
+            same_payload = True
         if not same_payload or before['counts'].get(a) != after['counts'].get(b):
             raise ValueError(f'La pista {source["index"]} no conserva todos sus paquetes originales.')
         if source['codec_type'] == 'attachment' and source.get('extradata_hash') != target.get('extradata_hash'):
             raise ValueError('Un archivo adjunto ha cambiado durante la copia.')
-        if source.get('codec_type') in ('video', 'audio', 'subtitle'):
+        # A cover has no time of its own in the original.
+        if source['codec_type'] in ('video', 'audio', 'subtitle') and not source.get('disposition', {}).get('attached_pic'):
             old_times, new_times = before['timestamps'].get(a, []), after['timestamps'].get(b, [])
             if not hdr.timeline_matches(old_times, new_times, source_anchor, target_anchor, .002):
                 raise ValueError('La copia ha alterado la sincronización de una pista.')

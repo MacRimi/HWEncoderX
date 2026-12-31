@@ -1,14 +1,16 @@
 # Perzeptueller Modus
 
-Der perzeptuelle Modus von HWEncoderX nutzt VMAF, um die Konvertierung oder erneute Komprimierung an deinen Bildschirm und Sitzabstand anzupassen. Die GPU codiert Szenen aus dem Original mit mehreren Einstellungen. Die Codierungsengine vergleicht die Ausschnitte und sucht die Einstellung, die innerhalb der Qualitätsgrenzen am meisten Speicherplatz spart.
+Der perzeptuelle Modus passt die Kompression jedes Videos an den Bildschirm, auf dem es angesehen wird, und an den Abstand zum Sofa an. Die GPU kodiert Szenen des Originals mit mehreren Einstellungen. HWEncoderX vergleicht jeden Testausschnitt per VMAF mit dem Original und sucht die Einstellung, die innerhalb der Qualitätsgrenzen am meisten Speicherplatz spart.
 
-## Wie weit sitzt du vom Fernseher entfernt?
+<span id="wie-weit-sitzt-du-vom-fernseher-entfernt"></span>
 
-Miss den Abstand **D** vom Bildschirm bis zu deinen Augen auf dem Sofa. Die Zollangabe ist die Diagonale. HWEncoderX berechnet die Höhe **H** und teilt D durch H. Mit den Reglern kannst du den Modellwechsel nachvollziehen.
+## Wie groß ist der Abstand zum Fernseher?
+
+Den Abstand **D** vom Bildschirm bis zu den Augen auf dem Sofa messen. Die Größe in Zoll gibt die Diagonale an. HWEncoderX berechnet die Höhe **H** des Bildschirms und teilt D durch H. Mit den Reglern lässt sich nachvollziehen, wie das Modell wechselt.
 
 <div class="viewing" data-viewing>
   <div class="diagram">
-    <img src="../../assets/viewing-distance.png" alt="Abstand zwischen dem Fernseher und den Augen einer Person auf dem Sofa" width="2172" height="724">
+    <img src="../../assets/viewing-distance.png" alt="Abstand zwischen dem Bildschirm und den Augen einer Person auf dem Sofa" width="2172" height="724">
     <span class="height">H = <b data-height>0,81</b> m</span>
     <span class="distance">D = <b data-distance>3,00</b> m</span>
   </div>
@@ -21,50 +23,71 @@ Miss den Abstand **D** vom Bildschirm bis zu deinen Augen auf dem Sofa. Die Zoll
     </label>
   </div>
   <output class="result" aria-live="polite">D / H = <b data-ratio>3,71</b> · 4K <b data-model>3H</b> · SDR <b data-target>6 / 9</b></output>
-  <p>Beispiel für einen 4K-Bildschirm im Format 16:9. Die Grafik ist schematisch. Das Ergebnis zeigt das Modell und die Grenzen für Mittelwert und P95 bei SDR.</p>
+  <p>Beispiel für einen 4K-Bildschirm im Format 16:9. Die Abbildung ist schematisch. Das Ergebnis zeigt das Modell und die Grenzwerte für mittleren Verlust und P95 bei SDR.</p>
 </div>
 
-Ein 65-Zoll-Bildschirm ist etwa 81 cm hoch. Bei 3 m beträgt der Abstand 3,71 Bildschirmhöhen, bei 1,5 m sind es 1,85. Aus der Nähe nehmen Details und Bildfehler einen größeren Teil des Sichtfelds ein. Bei der benutzerdefinierten Einstellung verwendet HWEncoderX für 4K unter 2,25H das Modell 1,5H und ab 2,25H das Modell 3H. Full HD nutzt 3H.
+Ein 65-Zoll-Bildschirm ist etwa 81 cm hoch. Bei 3 m entspricht der Abstand 3,71 Bildschirmhöhen, bei 1,5 m sind es 1,85. Aus der Nähe nehmen Details und Bildfehler mehr Platz im Sichtfeld ein. Bei **Benutzerdefiniert** verwendet HWEncoderX unterhalb von 2,25H das 4K-Modell für 1,5H und ab diesem Wert das Modell für 3H. Full HD verwendet 3H.
 
-## Wie wird der Qualitätsverlust gemessen?
+<span id="wie-wird-der-qualitätsverlust-gemessen"></span>
 
-**VMAF** (*Video Multi-Method Assessment Fusion*) ist eine Metrik für die wahrgenommene Bildqualität. Netflix hat sie gemeinsam mit Forschenden an Universitäten entwickelt und als [Open-Source-Projekt auf GitHub](https://github.com/Netflix/vmaf) veröffentlicht. Die Modelle kombinieren Bildmesswerte, um die Bewertung durch Zuschauer zu schätzen. Als Trainingsdaten dienen unter kontrollierten Bedingungen erhobene Bewertungen. Gehen Details einer Textur verloren oder bilden sich Farbstreifen am Himmel, kann der Wert sinken.
+## So wird der Qualitätsverlust gemessen
 
-HWEncoderX wählt das VMAF-Modell passend zum Zielbildschirm und zum Dynamikumfang des Videos (SDR oder HDR). Ab 48 Bildern pro Sekunde kommt die Variante für hohe Bildraten zum Einsatz.
+**VMAF** (*Video Multi-Method Assessment Fusion*) ist eine Metrik für visuelle Qualität, die Netflix gemeinsam mit Forschenden mehrerer Universitäten entwickelt und als [Open-Source-Projekt auf GitHub](https://github.com/Netflix/vmaf) veröffentlicht hat. Die Modelle kombinieren Bildmesswerte, um zu schätzen, wie Zuschauer die Videoqualität bewerten würden. Trainiert werden sie mit Bewertungen, die unter kontrollierten Bedingungen erhoben wurden. Eine Textur, die Details verliert, oder ein Himmel mit sichtbaren Farbstreifen kann den Punktwert senken.
 
-Bei einem Film von 90 Minuten analysiert HWEncoderX sechs verteilte Ausschnitte. Es richtet die Bilder zeitlich aus und vergleicht das Original mit sich selbst und mit jeder komprimierten Version. Für einen 4K-Fernseher werden beide Bilder mit 3840 × 2160 bewertet. Bei HDR10+ und Dolby Vision 8.1 misst die App die kompatible HDR-Basisschicht und prüft Metadaten separat.
+HWEncoderX wählt das VMAF-Modell passend zum Zielbildschirm und zum Dynamikumfang des Videos (SDR oder HDR). Ab 48 Frames pro Sekunde kommt die Variante für hohe Bildraten zum Einsatz.
 
-Der Verlust pro Bild ist der Referenzwert abzüglich des Ergebniswerts. Negative Unterschiede zählen als null. Von 98 auf 94 sind es 4 Punkte. Der **Mittelwert** beschreibt die Szene. Das **95. Perzentil (P95)** macht Verluste sichtbar, die der Mittelwert verdecken kann. Bei einem P95 von 7 Punkten haben mindestens 95 % der gemessenen Bilder höchstens 7 Punkte verloren.
+Bei einem Film von 90 Minuten entnimmt HWEncoderX sechs über das Video verteilte Testausschnitte. Die Frames werden einander zugeordnet, und das Original wird mit sich selbst und mit jeder komprimierten Version verglichen. Für einen 4K-Fernseher werden beide Bilder bei der Analyse mit 3840 × 2160 dargestellt. Bei HDR10+ und Dolby Vision 8.1 wird die kompatible HDR-Schicht gemessen, die Metadaten werden getrennt geprüft.
 
-## Woher kommen die Grenzwerte?
+Der Verlust eines Frames ist der Punktwert der Referenz abzüglich des Punktwerts des Ergebnisses. Ist die Differenz negativ, zählt sie als null. Ein Rückgang von 98 auf 94 bedeutet einen Verlust von 4 Punkten. Der **Mittelwert** fasst die Szene zusammen. Das **95. Perzentil (P95)** hilft, Verluste zu erkennen, die der Mittelwert verdecken kann. Ein P95 von 7 Punkten bedeutet, dass mindestens 95 % der gemessenen Frames höchstens 7 Punkte verloren haben.
 
-HWEncoderX hat die Grenzen anhand von Kompressionstests mit verschiedenen GPUs festgelegt. VMAF liefert die Punktwerte. Das Projekt legt den zulässigen Verlust je Sehbedingung fest. Beide Grenzen gelten für jede Szene. Die höchsten Werte können in verschiedenen Szenen auftreten. VMAF-Punkte sind weder Einsparungsprozente noch eine Garantie für identische Bilder.
+<span id="woher-kommen-die-grenzwerte"></span>
 
-| Anzeige / Modell | SDR-Ziel | HDR-Ziel |
+## Woher die Grenzwerte stammen
+
+VMAF liefert die Punktwerte. Den zulässigen Verlust legt HWEncoderX anhand von [Kompressionstests mit drei GPUs](validacion-perfiles-gpu.md) fest. In jeder Szene müssen Mittelwert und P95 innerhalb ihres jeweiligen Grenzwerts liegen. Der schlechteste Mittelwert und der schlechteste P95 können in verschiedenen Szenen auftreten. Die Werte sind VMAF-Punkte. Werden sie eingehalten, haben die Testausschnitte die Prüfung bestanden.
+
+| Bildschirm / Modell | SDR-Ziel | HDR-Ziel |
 | --- | ---: | ---: |
 | Full HD · 3H | 3,5 / 7 | 5 / 9 |
-| 4K bei normalem Betrachtungsabstand · 3H | 6 / 9 | 7,5 / 11 |
-| 4K nah dran · 1,5H | 3 / 6 | 4 / 8 |
+| 4K mit üblichem Abstand · 3H | 6 / 9 | 7,5 / 11 |
+| 4K mit geringem Abstand · 1,5H | 3 / 6 | 4 / 8 |
 
-Bei normalem 4K-Abstand beträgt die Grenze für den mittleren SDR-Verlust 6 Punkte. Bei Testvideo 1 sank die Videoersparnis des Ausschnitts mit NVIDIA von 94,67 % auf 91,04 %, als die Grenze auf 4,5 Punkte gesenkt wurde. Der höchste Mittelwert sank von 5,95 auf 4,34 Punkte.
+Bei 4K mit üblichem Abstand liegt der Grenzwert für den mittleren Verlust bei SDR bei 6 Punkten. Als mit NVIDIA an Testvideo 1 ein Grenzwert von 4,5 Punkten getestet wurde, sank die Videoeinsparung des Ausschnitts von 94,67 % auf 91,04 %. Der höchste mittlere Verlust ging von 5,95 auf 4,34 Punkte zurück. Der Vergleich zeigt, wie viel Speicherplatz es in diesem Ausschnitt gekostet hat, mehr Details zu erhalten.
 
-## Ein Video auf drei Bildschirmen
+<span id="ein-video-auf-drei-bildschirmen"></span>
 
-Ein H.264-Ausschnitt mit 1920 × 960 wurde mit Intel Quick Sync (ICQ 14) in HEVC umgewandelt und war 30,69 % kleiner.
+## Dasselbe Video unter drei Betrachtungsbedingungen
 
-| Anzeige / Modell | Mittelwert / P95 | SDR | Ergebnis |
+Ein H.264-Testausschnitt mit 1920 × 960 belegte nach der Konvertierung in HEVC mit Intel Quick Sync (ICQ 14) 30,69 % weniger Speicherplatz.
+
+| Bildschirm / Modell | Mittlerer Verlust / P95 | SDR-Grenzwert | Ergebnis |
 | --- | ---: | ---: | --- |
-| Full HD · 3H | 3,40 / 4,30 | 3,5 / 7 | Beide erfüllt |
-| 4K bei normalem Betrachtungsabstand · 3H | 6,52 / 7,63 | 6 / 9 | Mittelwert zu hoch |
-| 4K nah dran · 1,5H | 5,89 / 7,16 | 3 / 6 | Beide überschritten |
+| Full HD · 3H | 3,40 / 4,30 | 3,5 / 7 | Hält beide ein |
+| 4K mit üblichem Abstand · 3H | 6,52 / 7,63 | 6 / 9 | Überschreitet den Grenzwert für den Mittelwert |
+| 4K mit geringem Abstand · 1,5H | 5,89 / 7,16 | 3 / 6 | Überschreitet beide |
 
-## Eine Regel einrichten
+Für einen 4K-Fernseher mit üblichem Abstand sucht der perzeptuelle Modus eine andere Einstellung. Für Full HD hält diese Einstellung beide Grenzwerte ein. Die Einsparung der gesamten Datei hängt von den übrigen Szenen sowie von den Audio- und Untertitelspuren ab.
 
-Wähle im Konvertierungsprofil Konvertieren oder Neukomprimieren, aktiviere den perzeptuellen Modus und wähle den Bildschirm. Für einen 1080p-Film auf einem 4K-Fernseher wähle deinen Abstand und behalte die Originalauflösung. Die Analyse simuliert 4K, die Datei bleibt bei 1080p.
+<span id="eine-regel-einrichten"></span>
 
-Die Analyse dauert bis zu 90 Sekunden. Bei einzelnen Videos bleibt das Original erhalten, falls keine Einstellung Platz spart und beide Grenzen einhält. HWEncoderX prüft auch Größe und Bitrate der Ausgabe. Bei ISO-Titeln hat die vollständige Verarbeitung Vorrang. Abweichungen werden angezeigt. Über die Dateien kannst du zuerst eine Szene vergleichen.
+## Regel einrichten
 
-Wenn keine Einstellung das H.265-Video innerhalb der Qualitätsgrenzen verkleinert, prüft HWEncoderX den Audiofilter. Entfernt er Spuren, kopiert das Programm das Originalvideo und speichert die gewählten Spuren nur bei einer kleineren Ausgabedatei. Bleiben alle Audiospuren erhalten, wird der Auftrag übersprungen.
+1. Unter **Konvertierungsprofil** eine Regel mit **Video konvertieren** oder **Video neu komprimieren** öffnen.
+2. **Perzeptueller Modus** aktivieren und den **Zielbildschirm** wählen: **Full HD · 1080p**, **4K · Üblicher Abstand**, **4K · Geringer Abstand** oder **Benutzerdefiniert** mit Angabe von Zollgröße und Abstand.
+3. Unter **Ausgabeauflösung** die Einstellung **Original** belassen. Ein 1080p-Film für einen 4K-Fernseher bleibt in 1080p, und die Analyse simuliert die Wiedergabe in 4K. Beim Konvertieren in SDR kann die Analyse mit **Automatisch · Je nach Betrachtung** auch eine niedrigere Auflösung wählen.
+4. Die Regel speichern und mit **Dateien → Einstellungen testen** eine Szene untersuchen, bevor das gesamte Video verarbeitet wird.
+
+Die Analyse dauert bis zu 90 Sekunden pro Video und benötigt [temporären Speicherplatz auf der Festplatte des Containers](guia-hwencoderx.md#freier-speicherplatz).
+
+### Wenn keine Einstellung die Grenzwerte einhält
+
+| Video | Ergebnis |
+| --- | --- |
+| Einzelnes Video | Es wird übersprungen, das Original bleibt erhalten. |
+| **Video neu komprimieren** in H.265 mit einem Audiofilter, der Spuren entfernt | Das Video wird unverändert mit den gewählten Spuren kopiert. Das Ergebnis wird nur gespeichert, wenn es weniger Platz belegt. |
+| Titel einer ISO | Die beste gemessene Option wird mit einem Hinweis gespeichert. |
+
+Bei einer ISO wird das kleinste Ergebnis bevorzugt, das die Grenzwerte einhält und Speicherplatz spart. Werden sie nur mit einer größeren Datei eingehalten, wird die kleinste davon gewählt. Hält keine Option sie ein, wird unter den platzsparenden Optionen die mit der besten Qualität gewählt oder, wenn alle größer werden, die mit der besten gemessenen Qualität. Wird die Analyse nicht rechtzeitig fertig, gilt **Qualität bevorzugen**.
 
 ## Quellen und Messungen
 

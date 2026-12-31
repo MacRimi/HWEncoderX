@@ -99,6 +99,78 @@ def digest(path):
     return checksum.hexdigest()
 
 
+def hdr10plus_sections(path):
+    """Count and hash the entries of each section, reading the file in small parts.
+
+    The metadata of a film exceeds 100 MB and takes several times that once loaded.
+    """
+    decoder = json.JSONDecoder()
+    with Path(path).open(encoding='utf-8') as file:
+        buffer, position, finished = '', 0, False
+
+        def refill():
+            nonlocal buffer, position, finished
+            chunk = file.read(1024**2)
+            finished = not chunk
+            buffer, position = buffer[position:] + chunk, 0
+
+        def character():
+            nonlocal position
+            while True:
+                while position < len(buffer) and buffer[position].isspace():
+                    position += 1
+                if position < len(buffer):
+                    return buffer[position]
+                if finished:
+                    raise ValueError('Los metadatos HDR10+ están incompletos.')
+                refill()
+
+        def expect(allowed):
+            nonlocal position
+            value = character()
+            if value not in allowed:
+                raise ValueError('Los metadatos HDR10+ no son válidos.')
+            position += 1
+            return value
+
+        def element():
+            nonlocal position
+            character()
+            while True:
+                try:
+                    value, end = decoder.raw_decode(buffer, position)
+                    # A number may continue in the next part.
+                    if finished or buffer[end:end + 1] in (',', ':', ']', '}', ' ', '\t', '\r', '\n'):
+                        position = end
+                        return value
+                except ValueError:
+                    if finished:
+                        raise ValueError('Los metadatos HDR10+ no son válidos.') from None
+                refill()
+
+        sections = {}
+        expect('{')
+        while character() != '}':
+            key = element()
+            expect(':')
+            checksum, count = hashlib.sha256(), 0
+            if character() == '[':
+                expect('[')
+                while character() != ']':
+                    checksum.update(json.dumps(element(), sort_keys=True).encode() + b'\n')
+                    count += 1
+                    if character() != ']':
+                        expect(',')
+                expect(']')
+            else:
+                checksum.update(json.dumps(element(), sort_keys=True).encode())
+                count = 1
+            sections[key] = (count, checksum.hexdigest())
+            if character() != '}':
+                expect(',')
+        return sections
+
+
 def extract(source, info, folder, runner=tool_run):
     """Extract full-stream dynamic metadata; only an explicit absence is accepted."""
     from .media import FFMPEG
@@ -128,8 +200,7 @@ def extract(source, info, folder, runner=tool_run):
     if raw:
         raw.unlink()
     if dynamic.is_file():
-        content = json.loads(dynamic.read_text())
-        if not content.get('SceneInfo'):
+        if not hdr10plus_sections(dynamic).get('SceneInfo', (0,))[0]:
             raise ValueError('Los metadatos HDR10+ originales están vacíos.')
     return {'rpu': rpu if rpu.is_file() else None,
             'hdr10plus': dynamic if dynamic.is_file() else None}
@@ -329,9 +400,8 @@ def rebuild(source, encoded, target, info, metadata, folder, runner=tool_run, ca
     if metadata.get('hdr10plus'):
         verified = folder / 'verified.json'
         runner(['hdr10plus_tool', 'extract', str(target), '-o', str(verified)])
-        original = json.loads(metadata['hdr10plus'].read_text())
-        actual = json.loads(verified.read_text())
-        if original.get('SceneInfo') != actual.get('SceneInfo') or original.get('JSONInfo') != actual.get('JSONInfo'):
+        original, actual = hdr10plus_sections(metadata['hdr10plus']), hdr10plus_sections(verified)
+        if any(original.get(key) != actual.get(key) for key in ('SceneInfo', 'JSONInfo')):
             raise ValueError('Los metadatos HDR10+ de salida difieren de los originales.')
     if static_values(info) != static_values(result):
         raise ValueError('Los metadatos HDR10 estáticos de salida difieren de los originales.')

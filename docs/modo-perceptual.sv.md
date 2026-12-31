@@ -1,14 +1,14 @@
 # Perceptuellt läge
 
-Det perceptuella läget i HWEncoderX använder VMAF för att anpassa konvertering eller omkomprimering till din skärm och ditt tittavstånd. Grafikprocessorn kodar scener ur originalet med flera inställningar. Kodningsmotorn jämför klippen och söker efter den inställning som sparar mest utrymme inom kvalitetsgränserna.
+Det perceptuella läget anpassar komprimeringen av varje video till skärmen den visas på och till avståndet från soffan. GPU:n kodar scener ur originalet med flera inställningar. HWEncoderX jämför varje testklipp med originalet med hjälp av VMAF och söker den inställning som sparar mest utrymme inom kvalitetsgränserna.
 
 ## Hur långt från TV:n sitter du?
 
-Mät avståndet **D** från skärmen till dina ögon när du sitter i soffan. Storleken i tum avser diagonalen. HWEncoderX beräknar skärmens höjd **H** och delar D med H. Flytta reglagen för att se hur modellen ändras.
+Mät avståndet **D** från skärmen till dina ögon när du sitter i soffan. Storleken i tum anger diagonalen. HWEncoderX beräknar skärmens höjd **H** och delar D med H. Flytta reglagen för att se hur modellen ändras.
 
 <div class="viewing" data-viewing>
   <div class="diagram">
-    <img src="../../assets/viewing-distance.png" alt="Avståndet mellan TV:n och ögonen på en person i soffan" width="2172" height="724">
+    <img src="../../assets/viewing-distance.png" alt="Avståndet mellan skärmen och ögonen på en person i soffan" width="2172" height="724">
     <span class="height">H = <b data-height>0,81</b> m</span>
     <span class="distance">D = <b data-distance>3,00</b> m</span>
   </div>
@@ -21,50 +21,69 @@ Mät avståndet **D** från skärmen till dina ögon när du sitter i soffan. St
     </label>
   </div>
   <output class="result" aria-live="polite">D / H = <b data-ratio>3,71</b> · 4K <b data-model>3H</b> · SDR <b data-target>6 / 9</b></output>
-  <p>Exempel för en 4K-skärm i formatet 16:9. Bilden är schematisk. Resultatet visar modellen och gränserna för medelförlust och P95 i SDR.</p>
+  <p>Exempel för en 4K-skärm i formatet 16:9. Bilden är schematisk. Resultatet visar modellen och gränserna för genomsnittlig förlust och P95 i SDR.</p>
 </div>
 
-En 65-tumsskärm är cirka 81 cm hög. Vid 3 m motsvarar avståndet 3,71 skärmhöjder och vid 1,5 m motsvarar det 1,85. På nära håll tar detaljer och bildfel större plats i synfältet. Med en egen inställning väljer HWEncoderX 4K-modellen 1,5H under 2,25H och 3H från den gränsen. Full HD använder 3H.
+En skärm på 65 tum är cirka 81 cm hög. På 3 m motsvarar avståndet 3,71 skärmhöjder och på 1,5 m motsvarar det 1,85. På nära håll tar detaljer och bildfel större plats i synfältet. Med **Anpassad** använder HWEncoderX 4K-modellen för 1,5H under 2,25H och modellen för 3H från och med det värdet. Full HD använder 3H.
 
 ## Så mäts kvalitetsförlusten
 
-**VMAF** (*Video Multi-Method Assessment Fusion*) är ett mått på visuell kvalitet som Netflix utvecklade tillsammans med universitetsforskare och publicerade som ett [projekt med öppen källkod på GitHub](https://github.com/Netflix/vmaf). Modellerna kombinerar mätningar av bilden för att uppskatta hur tittare skulle bedöma videokvaliteten. De tränas på omdömen som samlats in under kontrollerade förhållanden. En yta som förlorar detaljer eller en himmel där färgband uppstår kan ge ett lägre värde.
+**VMAF** (*Video Multi-Method Assessment Fusion*) är ett mått på visuell kvalitet som Netflix utvecklade tillsammans med universitetsforskare och publicerade som ett [projekt med öppen källkod på GitHub](https://github.com/Netflix/vmaf). Modellerna kombinerar mätningar av bilden för att uppskatta hur tittare skulle bedöma videokvaliteten. De tränas på omdömen som samlats in under kontrollerade förhållanden. En yta som förlorar detaljer eller en himmel där färgband uppstår kan ge lägre poäng.
 
 HWEncoderX väljer VMAF-modell efter målskärmen och videons dynamiska omfång (SDR eller HDR). Från 48 bildrutor per sekund används varianten för hög bildfrekvens.
 
-För en 90 minuter lång film tar HWEncoderX sex prover från olika delar av videon. Programmet synkroniserar bildrutorna och jämför originalet med sig självt och med varje komprimerad version. För 4K bedöms båda bilderna i 3840 × 2160. För HDR10+ och Dolby Vision 8.1 mäts det kompatibla HDR-baslagret och metadata kontrolleras separat.
+I en film på 90 minuter tar HWEncoderX sex testklipp från olika delar av videon. Bildrutorna synkroniseras och originalet jämförs med sig självt och med varje komprimerad version. För en 4K-TV visas båda bilderna i 3840 × 2160 under analysen. För HDR10+ och Dolby Vision 8.1 mäts det kompatibla HDR-lagret, och metadata kontrolleras separat.
 
-Förlusten per bildruta är referenspoängen minus resultatets poäng. Negativa värden räknas som noll. En minskning från 98 till 94 ger en förlust på 4 poäng. **Medelvärdet** sammanfattar scenen. **95:e percentilen (P95)** visar förluster som medelvärdet kan dölja. Ett P95 på 7 poäng betyder att minst 95 % av de uppmätta bildrutorna förlorade högst 7 poäng.
+Förlusten för en bildruta är referensens poäng minus resultatets. En negativ skillnad räknas som noll. En minskning från 98 till 94 innebär en förlust på 4 poäng. **Medelvärdet** sammanfattar scenen. **95:e percentilen (P95)** hjälper till att upptäcka förluster som medelvärdet kan dölja. Ett P95 på 7 poäng betyder att minst 95 % av de uppmätta bildrutorna förlorade 7 poäng eller mindre.
 
-## Varifrån kommer gränsvärdena?
+<span id="varifrån-kommer-gränsvärdena"></span>
 
-HWEncoderX fastställde gränserna genom komprimeringstester med olika GPU:er. VMAF ger poängen. Projektet bestämmer godtagbar förlust för varje visningsförhållande. Båda gränserna gäller varje scen. Maxvärdena kan förekomma i olika scener. VMAF-poäng anger varken utrymmesbesparing eller garanterad bildlikhet.
+## Varifrån gränserna kommer
 
-| Display / Modell | SDR-mål | HDR-mål |
+VMAF ger poängen. HWEncoderX fastställer den godtagbara förlusten utifrån [komprimeringstester med tre GPU:er](validacion-perfiles-gpu.md). I varje scen måste medelvärdet och P95 ligga inom sina respektive gränser. Det sämsta medelvärdet och det sämsta P95 kan förekomma i olika scener. Värdena är VMAF-poäng, och när de uppfylls betyder det att testklippen klarade provet.
+
+| Skärm / Modell | Mål för SDR | Mål för HDR |
 | --- | ---: | ---: |
 | Full HD · 3H | 3,5 / 7 | 5 / 9 |
-| 4K vid normalt avstånd · 3H | 6 / 9 | 7,5 / 11 |
-| 4K nära · 1,5H | 3 / 6 | 4 / 8 |
+| 4K på normalt avstånd · 3H | 6 / 9 | 7,5 / 11 |
+| 4K nära skärmen · 1,5H | 3 / 6 | 4 / 8 |
 
-Vid normalt 4K-avstånd är gränsen för genomsnittlig förlust i SDR 6 poäng. När gränsen sänktes till 4,5 poäng för video 1 på NVIDIA minskade klippets videobesparing från 94,67 % till 91,04 %. Den högsta medelförlusten sjönk från 5,95 till 4,34 poäng.
+För 4K på normalt avstånd är gränsen för genomsnittlig förlust i SDR 6 poäng. När en gräns på 4,5 poäng testades med NVIDIA på testvideo 1 gick klippets videobesparing från 94,67 % till 91,04 %. Den högsta genomsnittliga förlusten sjönk från 5,95 till 4,34 poäng. Jämförelsen visar hur mycket utrymme det kostade att behålla fler detaljer i det klippet.
 
-## En video på tre skärmar
+<span id="en-video-på-tre-skärmar"></span>
 
-Ett H.264-klipp i 1920 × 960 som konverterades till HEVC med Intel Quick Sync (ICQ 14) blev 30,69 % mindre.
+## Samma video under tre visningsförhållanden
 
-| Display / Modell | Medelvärde / P95 | SDR | Resultat |
+Ett H.264-klipp i 1920 × 960 som konverterades till HEVC med Intel Quick Sync (ICQ 14) tog 30,69 % mindre plats.
+
+| Skärm / Modell | Genomsnittlig förlust / P95 | Gräns för SDR | Resultat |
 | --- | ---: | ---: | --- |
-| Full HD · 3H | 3,40 / 4,30 | 3,5 / 7 | Båda godkända |
-| 4K vid normalt avstånd · 3H | 6,52 / 7,63 | 6 / 9 | För högt medelvärde |
-| 4K nära · 1,5H | 5,89 / 7,16 | 3 / 6 | Båda överskrids |
+| Full HD · 3H | 3,40 / 4,30 | 3,5 / 7 | Klarar båda |
+| 4K på normalt avstånd · 3H | 6,52 / 7,63 | 6 / 9 | Överskrider gränsen för medelvärdet |
+| 4K nära skärmen · 1,5H | 5,89 / 7,16 | 3 / 6 | Överskrider båda |
 
-## Skapa en regel
+Om du ser videon på en 4K-TV på normalt avstånd söker det perceptuella läget en annan inställning. Om du väljer Full HD klarar den här inställningen båda gränserna. Hela filens besparing beror på övriga scener och på ljud- och undertextspåren.
 
-Välj konvertering eller omkomprimering i konverteringsprofilen, aktivera det perceptuella läget och välj skärm. För en 1080p-film på en 4K-TV väljer du avståndet och behåller originalupplösningen. Analysen simulerar 4K och filen förblir i 1080p.
+<span id="skapa-en-regel"></span>
 
-Analysen tar upp till 90 sekunder. För en fristående video behåller HWEncoderX originalet om ingen inställning sparar utrymme och klarar båda gränserna. Programmet kontrollerar även slutstorlek och bithastighet. För ISO prioriteras att slutföra titeln och rapportera avvikelser. Under Filer kan du jämföra en scen.
+## Så konfigurerar du en regel
 
-Om ingen inställning minskar H.265-videon inom kvalitetsgränserna kontrollerar HWEncoderX ljudfiltret. Om filtret tar bort spår kopieras originalvideon och de valda spåren sparas bara om slutfilen blir mindre. Om alla ljudspår behålls hoppas jobbet över.
+1. Öppna en regel med **Konvertera video** eller **Komprimera om video** i **Konverteringsprofil**.
+2. Aktivera **Perceptuellt läge** och välj **Målskärm**: **Full HD · 1080p**, **4K · Normalt avstånd**, **4K · Nära skärmen** eller **Anpassad**, där du anger antal tum och avstånd.
+3. Låt **Utdataupplösning** stå på **Original**. En film i 1080p för en 4K-TV förblir i 1080p, och analysen simulerar uppspelning i 4K. Vid konvertering till SDR kan analysen med **Automatisk · Efter visningsförhållanden** även välja en lägre upplösning.
+4. Spara regeln och använd **Filer → Testa inställningar** för att undersöka en scen innan hela videon bearbetas.
+
+Analysen tar upp till 90 sekunder per video och behöver [tillfälligt utrymme på containerns disk](guia-hwencoderx.md#ledigt-utrymme).
+
+### Om ingen inställning klarar gränserna
+
+| Video | Resultat |
+| --- | --- |
+| Fristående video | Den hoppas över och originalet behålls. |
+| **Komprimera om video** i H.265 med ett ljudfilter som tar bort spår | Videon kopieras oförändrad med de valda spåren. Resultatet sparas bara om det tar mindre plats. |
+| Titel i en ISO | Det bästa uppmätta alternativet sparas, med en varning. |
+
+För en ISO föredras det minsta resultat som klarar gränserna och sparar utrymme. Om de bara klaras med en större fil väljs den minsta av dem. Om inget alternativ klarar dem väljs det med bäst kvalitet bland dem som sparar utrymme eller, om alla blir större, det med bäst uppmätt kvalitet. När analysen inte hinner bli klar i tid används **Prioritera kvalitet**.
 
 ## Källor och mätningar
 

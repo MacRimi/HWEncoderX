@@ -1,5 +1,7 @@
+import functools
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -12,20 +14,56 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
-from . import disc_catalog, iso, media, policy, providers, telegram, quality, tracks, profiles, hdr, perceptual, calibration, output as output_policy
+from . import disc_catalog, hardware, iso, library, media, policy, providers, telegram, quality, tracks, profiles, hdr, perceptual, calibration, storage, output as output_policy
+
+log = logging.getLogger('hwencoderx')
 
 DEFAULTS = {'automatic': False, 'operation': 'convert', 'bitrate_reduction': 30,
             'target_mbps': 10, 'target_gb': 10, 'min_video_mbps': 0, 'min_saving_percent': 0, 'codec': 'hevc', 'backend': 'auto', 'quality': 23,
             'container': 'mkv', 'color': 'sdr', 'resolution': 'original', 'denoise': False, 'deinterlace': False,
             'metadata': False, 'denoise_strength': 'light', 'sharpen': 'off',
             'deinterlace_mode': 'auto', 'brightness': 0, 'contrast': 1,
-            'saturation': 1, 'gamma': 1, 'tone_mapping': 'bt.2390', 'max_parallel': 2, 'gpu': 'auto',
+            'saturation': 1, 'gamma': 1, 'tone_mapping': 'bt.2390', 'max_parallel': 0, 'gpu': 'auto', 'gpus': [],
             'quality_mode': 'balanced', 'perceptual': False, 'perceptual_trial': False, 'viewing_display': 'uhd_living',
             'screen_resolution': '2160', 'screen_inches': 65, 'viewing_distance': 3, 'limit_mode': 'none', 'bit_depth': 'auto', 'scale_mode': 'auto', 'skip_compliant': False,
             'input_extensions': policy.EXTENSIONS, 'input_codecs': policy.CODECS, 'input_ranges': policy.RANGES,
             **policy.INPUT_CONDITIONS,
             'metadata_mode': 'automatic', 'metadata_output': 'organize', 'audio_mode': 'all', 'audio_languages': [],
             'subtitle_mode': 'all', 'subtitle_languages': []}
+# Applied once to a new database. Saved profiles keep their own choices.
+NEW_INSTALL = {'skip_compliant': True}
+AUTOMATIC_RESTARTS = 2
+CARD_RECHECK_SECONDS = 180
+DETECTION_SECONDS = 300
+FAILED_ANALYSIS_SECONDS = 3600
+LOG_SECONDS = 30 * 24 * 3600
+
+
+class GpuRequired(ValueError):
+    pass
+
+
+class WaitForSpace(ValueError):
+    pass
+
+
+# Conversions to try again, newest first, unless the same original or ISO title has another
+# one queued, running or completed later.
+UNFINISHED_JOBS = """SELECT job.id,job.source,job.settings,job.restarts,
+        COALESCE(job.source_fingerprint,job.fingerprint) AS original FROM jobs AS job
+    WHERE job.state IN ({states}) AND COALESCE(job.kind,'full')='full' AND NOT EXISTS (
+        SELECT 1 FROM jobs AS other
+        WHERE COALESCE(other.source_fingerprint,other.fingerprint)=COALESCE(job.source_fingerprint,job.fingerprint)
+        AND COALESCE(other.kind,'full')='full'
+        AND json_extract(other.settings,'$._iso.playlist') IS json_extract(job.settings,'$._iso.playlist')
+        AND json_extract(other.settings,'$._iso.action') IS json_extract(job.settings,'$._iso.action')
+        AND (other.state IN ('queued','running')
+             OR other.state='completed' AND COALESCE(other.finished,other.created)>=job.created))
+    ORDER BY job.created DESC,job.id DESC"""
+
+
+def unfinished_jobs(*states):
+    return UNFINISHED_JOBS.format(states=','.join(f"'{state}'" for state in states))
 
 
 JOB_TABS = {
@@ -83,10 +121,24 @@ class Engine:
         self.scan_status = {'running': False, 'finished': None}
         self.active = {}
         self.enriching = set()
+        self.started = time.time()
+        self.wake = threading.Event()
+        self.queue_cache = {}
+        self.space_waits = {}
+        self.temporary_waits = {}
+        self.blocked = None
+        self.observed = {}
+        self.unavailable = {}
+        self.card_losses = {}
+        self.card_waits = {}
+        # Cards that waiting jobs need, or 'auto' when none works.
+        self.missing_cards = set()
+        self.redetecting = False
+        self.last_detection = time.monotonic()
+        self.thread = self.notification_thread = None
         self.providers = providers.load(self.data)
         self.worker_threads = set()
         self.reservations = {}
-        self.probe_cache = {}
         self.iso_cache = {}
         self.iso_metadata = {}
         self.route_failures = {}
@@ -100,6 +152,7 @@ class Engine:
         self.discarded_samples = set()
         self.sample_access = {}
         self.gpu = {'ready': False, 'backends': [], 'error': 'Comprobando GPU…', 'libplacebo': False}
+        created = not (self.data / 'queue.sqlite3').exists()
         self.db = sqlite3.connect(str(self.data / 'queue.sqlite3'), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript('''PRAGMA journal_mode=WAL;
@@ -108,25 +161,44 @@ class Engine:
                 source TEXT, state TEXT, created REAL, progress REAL DEFAULT 0,
                 detail TEXT DEFAULT '', output TEXT, settings TEXT, info TEXT DEFAULT '{}',
                 input_size INTEGER DEFAULT 0, output_size INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS analysis (path TEXT PRIMARY KEY, size INTEGER, mtime INTEGER,
+                info TEXT, error TEXT, checked REAL);
         ''')
         columns = {row[1] for row in self.db.execute('PRAGMA table_info(jobs)')}
-        for name, kind in (('gpu_id', 'TEXT'), ('gpu_name', 'TEXT'), ('backend', 'TEXT'), ('started', 'REAL'), ('finished', 'REAL'), ('kind', "TEXT DEFAULT 'full'"), ('resolved', "TEXT DEFAULT '{}'"), ('source_fingerprint', 'TEXT')):
+        for name, kind in (('gpu_id', 'TEXT'), ('gpu_name', 'TEXT'), ('backend', 'TEXT'), ('started', 'REAL'), ('finished', 'REAL'), ('kind', "TEXT DEFAULT 'full'"), ('resolved', "TEXT DEFAULT '{}'"), ('source_fingerprint', 'TEXT'), ('restarts', 'INTEGER DEFAULT 0')):
             if name not in columns:
                 self.db.execute(f'ALTER TABLE jobs ADD COLUMN {name} {kind}')
         self.db.execute("CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state)")
+        self.db.execute("CREATE INDEX IF NOT EXISTS jobs_original ON jobs(COALESCE(source_fingerprint,fingerprint))")
         self.db.execute("CREATE INDEX IF NOT EXISTS jobs_completed_order ON jobs(COALESCE(finished, created) DESC, id DESC) WHERE state='completed'")
-        self.db.execute("UPDATE jobs SET state='interrupted', detail='Interrumpido al reiniciar; puedes reintentar.' WHERE state='running'")
         row = self.db.execute('SELECT value FROM config WHERE id=1').fetchone()
         saved = json.loads(row[0]) if row else {}
         if 'operation' not in saved and 'HDR10' in saved.get('input_ranges', []) and 'HDR10+' not in saved['input_ranges']:
             saved['input_ranges'].append('HDR10+')
+        record = self.db.execute('SELECT value FROM config WHERE id=4').fetchone()
+        self.control = {'disabled_gpus': [], 'paused': False, 'new_install': created,
+                        **(json.loads(record[0]) if record else {})}
+        earlier = not record and not created
+        upgraded = earlier and saved.get('max_parallel') == 2
+        if upgraded:
+            # Two jobs was the former default. A later choice of two is kept.
+            saved['max_parallel'] = 0
         self.settings = self.persistent_settings({**DEFAULTS, **saved})
-        if saved.get('perceptual_trial') or saved.get('metadata_output') == 'export' or 'input_resolution' in saved:
+        if upgraded or saved.get('perceptual_trial') or saved.get('metadata_output') == 'export' or 'input_resolution' in saved:
             self.db.execute('INSERT OR REPLACE INTO config VALUES (1,?)', (json.dumps(self.settings),))
+        # Stored analyses are only valid for the code that produced them.
+        revision = hashlib.sha256(Path(media.__file__).read_bytes()).hexdigest()
+        if self.control.get('analysis') != revision:
+            self.db.execute('DELETE FROM analysis')
+        self.save_control(analysis=revision)
         record = self.db.execute('SELECT value FROM config WHERE id=3').fetchone()
         self.calibrations = json.loads(record[0]) if record else {}
         row = self.db.execute('SELECT value FROM config WHERE id=2').fetchone()
         routing = json.loads(row[0]) if row else {'rules': [], 'fallback': 'default'}
+        if earlier:
+            # The general choice of card used to apply to every rule.
+            routing = {**routing, 'rules': [{**rule, 'settings': policy.select_gpus(rule['settings'], self.settings['gpus'])}
+                                            for rule in routing['rules']]}
         self.routing = self.persistent_routing(routing)
         if self.routing != routing:
             self.db.execute('INSERT OR REPLACE INTO config VALUES (2,?)', (json.dumps(self.routing),))
@@ -142,25 +214,107 @@ class Engine:
                 snapshot['perceptual_trial'] = True
                 self.db.execute('UPDATE jobs SET settings=? WHERE id=?', (json.dumps(snapshot), job['id']))
         self.db.commit()
-        from . import library
         library.initialize(self)
         telegram.initialize(self)
+        self.recover_jobs()
+
+    def save_control(self, **values):
+        """Queue and card choices, kept apart from the conversion profile."""
+        with self.lock:
+            self.control = {**self.control, **values}
+            self.db.execute('INSERT OR REPLACE INTO config VALUES (4,?)', (json.dumps(self.control),))
+            self.db.commit()
+        self.wake.set()
+
+    def recover_jobs(self):
+        """Settle the jobs an earlier stop left running and resume them in automatic mode."""
+        for row in self.db.execute("SELECT id,output,output_size FROM jobs WHERE state='running' AND output IS NOT NULL").fetchall():
+            # The name is recorded before publishing, so a stop in between is not a lost result.
+            path = Path(row['output'])
+            try:
+                size = path.stat().st_size if path.is_file() and not path.is_symlink() else None
+                if size == 0:
+                    path.unlink()
+            except OSError:
+                continue
+            if size and size == row['output_size']:
+                self.db.execute("UPDATE jobs SET state='completed',progress=100,finished=? WHERE id=?", (time.time(), row['id']))
+        stopped = {row['id'] for row in self.db.execute("SELECT id FROM jobs WHERE state='running'")}
+        self.db.execute("""UPDATE jobs SET state='interrupted',output=NULL,output_size=0,
+            detail='Interrumpido al reiniciar; puedes reintentar.' WHERE state='running'""")
+        if self.settings['automatic']:
+            missing = self.folders_reason()
+            for row in self.db.execute(unfinished_jobs('failed', 'interrupted')).fetchall():
+                ident = row['id']
+                if ident not in stopped or row['restarts'] >= AUTOMATIC_RESTARTS or not missing and not self.unchanged(row):
+                    continue
+                self.db.execute("""UPDATE jobs SET state='queued',restarts=restarts+1,progress=0,resolved='{}',started=NULL,
+                    finished=NULL,gpu_id=NULL,gpu_name=NULL,backend=NULL,
+                    detail='Reanudado automáticamente tras una interrupción.' WHERE id=?""", (ident,))
+                telegram.register(self, [ident])
+        self.db.commit()
 
     def update(self, ident, **values):
         with self.lock:
             keys = ','.join(f'{key}=?' for key in values)
-            self.db.execute(f'UPDATE jobs SET {keys} WHERE id=?', [*values.values(), ident])
-            if values.get('state') == 'queued':
-                row = self.db.execute('SELECT kind FROM jobs WHERE id=?', (ident,)).fetchone()
-                if row and row['kind'] == 'full':
-                    telegram.register(self, [ident])
-            self.db.commit()
+            try:
+                self.db.execute(f'UPDATE jobs SET {keys} WHERE id=?', [*values.values(), ident])
+                if values.get('state') == 'queued':
+                    row = self.db.execute('SELECT kind FROM jobs WHERE id=?', (ident,)).fetchone()
+                    if row and row['kind'] == 'full':
+                        telegram.register(self, [ident])
+                self.db.commit()
+            except sqlite3.Error:
+                self.db.rollback()
+                raise
+            if values.keys() - {'progress', 'detail'}:
+                self.queue_cache.pop(ident, None)
+        if 'state' in values:
+            self.wake.set()
+
+    def settle(self, ident, **values):
+        """Record how an attempt ended, unless the user cancelled the job or the service is stopping."""
+        with self.lock:
+            if ident not in self.cancelled and not self.stop.is_set():
+                self.update(ident, **values)
+
+    def requeue(self, ident, detail, **values):
+        self.settle(ident, state='queued', started=None, finished=None, progress=0, gpu_id=None, gpu_name=None, backend=None,
+                    resolved='{}', output=None, output_size=0, detail=detail, **values)
+
+    def forget_waits(self, ident):
+        """Drop what the queue remembers of the earlier attempts of a job."""
+        for pending in (self.route_failures, self.space_waits, self.temporary_waits, self.card_losses, self.card_waits):
+            pending.pop(ident, None)
+
+    def output_free(self):
+        """Free bytes in the output folder, or None when it does not answer."""
+        try:
+            return storage.disk_usage(self.destination).free
+        except OSError:
+            return None
+
+    def folders_reason(self):
+        """Why no job can work now. An unmounted share is a missing or an empty input folder."""
+        try:
+            with os.scandir(self.source) as entries:
+                available = next(entries, None) is not None
+        except OSError:
+            available = False
+        if not available:
+            return 'La carpeta de entrada está vacía o no está disponible.'
+        return 'La carpeta de salida no está disponible.' if self.output_free() is None else ''
 
     def configure(self, values):
         with self.lock:
-            self.settings = self.persistent_settings({**self.settings, **values})
+            current = self.settings
+            if 'gpu' in values or 'gpus' in values:
+                current = {**current, 'gpu': 'auto', 'gpus': []}
+            self.settings = self.persistent_settings({**current, **values})
+            self.card_waits.clear()
             self.db.execute('INSERT OR REPLACE INTO config VALUES (1,?)', (json.dumps(self.settings),))
             self.db.commit()
+        self.wake.set()
         return self.settings
 
     @staticmethod
@@ -171,6 +325,11 @@ class Engine:
             result['resolution'] = 'original'
         if 'metadata_mode' in result:
             result['metadata_output'] = metadata_output_mode(result['metadata_mode'])
+        if not rule or 'gpus' in result:
+            result = policy.select_gpus(result, policy.gpu_selection(result))
+        elif 'gpu' in result:
+            # Rules could not choose a card, so this value never had any effect.
+            result['gpu'] = 'auto'
         return result
 
     @staticmethod
@@ -184,14 +343,23 @@ class Engine:
             self.db.execute('INSERT OR REPLACE INTO config VALUES (2,?)', (json.dumps(values),))
             self.db.commit()
             self.routing = values
+            self.card_waits.clear()
+        self.wake.set()
         return values
 
-    def iso_profiles(self):
+    def active_profiles(self):
         with self.lock:
-            profiles = [rule['settings'] for rule in self.routing['rules'] if rule['enabled']]
-            if self.routing['fallback'] == 'default':
-                profiles.append(self.settings)
-            return [profile for profile in profiles if '.iso' in profile.get('input_extensions', [])]
+            enabled = [rule['settings'] for rule in self.routing['rules'] if rule['enabled']]
+            return enabled + ([self.settings] if self.routing['fallback'] == 'default' else [])
+
+    def require_gpu(self, *candidates):
+        """Keeping the video needs no card; every other operation does."""
+        candidates = candidates or self.active_profiles()
+        if not self.gpu['ready'] and not any(profiles.operation(profile) == 'copy' for profile in candidates):
+            raise GpuRequired(self.gpu['error'])
+
+    def iso_profiles(self):
+        return [profile for profile in self.active_profiles() if '.iso' in profile.get('input_extensions', [])]
 
     def iso_codec_enabled(self, codec):
         return any(policy.accepts_codec(profile, codec) for profile in self.iso_profiles())
@@ -208,8 +376,9 @@ class Engine:
         for rule in enabled:
             candidate = {**defaults, **policy.INPUT_CONDITIONS, **rule['settings']}
             # Hardware and service preferences apply to all conversion profiles.
-            for key in ('automatic', 'max_parallel', 'gpu', 'backend', 'metadata', 'metadata_mode', 'metadata_output'):
+            for key in ('automatic', 'max_parallel', 'backend', 'metadata', 'metadata_mode', 'metadata_output'):
                 candidate[key] = defaults[key]
+            candidate = policy.select_gpus(candidate, rule['settings'].get('gpus', policy.gpu_selection(defaults)))
             if policy.input_exclusion(path, candidate):
                 continue
             info = self.inspect_for_profile(path, candidate, info, measure_missing=measure_missing)
@@ -277,12 +446,21 @@ class Engine:
             raise ValueError('Archivo no permitido o fuera de la carpeta de entrada')
         return path
 
+    def unchanged(self, row):
+        """Whether the original of a job is still the file that was added."""
+        try:
+            path = self.resolve_source(row['source'], disc='_iso' in json.loads(row['settings']))
+            stat = path.stat()
+        except (OSError, ValueError):
+            return False
+        return hashlib.sha256(f'{path}:{stat.st_size}:{stat.st_mtime_ns}'.encode()).hexdigest() == row['original']
+
     def inspect_iso(self, relative):
         if Path(relative).is_absolute() or '..' in Path(relative).parts:
             raise ValueError('Selecciona una ISO de la carpeta de entrada.')
         path = self.resolve_source(relative, disc=True)
         stat = path.stat()
-        if time.time() - stat.st_mtime < 30:
+        if not self.settled(path, stat):
             raise ValueError('Espera a que termine de escribirse la ISO.')
         fingerprint = hashlib.sha256(f'{path}:{stat.st_size}:{stat.st_mtime_ns}'.encode()).hexdigest()
         with self.lock:
@@ -334,8 +512,8 @@ class Engine:
                 if not eligible:
                     raise ValueError('Omitido: ningún título principal coincide con los códecs de los perfiles ISO')
                 playlists = eligible
-            if action == 'convert' and not self.gpu['ready']:
-                raise ValueError(self.gpu['error'])
+            if action == 'convert':
+                self.require_gpu(*self.iso_profiles())
             existing = self.db.execute(
                 "SELECT settings FROM jobs WHERE source_fingerprint=? AND state IN ('queued','running')",
                 (fingerprint,)).fetchall()
@@ -361,6 +539,7 @@ class Engine:
                     'VALUES (?,?,?,?,?,?,?,?,?,?)', rows)
                 ids = [row[0] for row in rows]
                 telegram.register(self, ids)
+        self.wake.set()
         return ids
 
     def latest_full_job(self, source_fingerprint):
@@ -389,6 +568,20 @@ class Engine:
                 if not record['result']:
                     record['result'] = job
         return history
+
+    def settled(self, path, stat):
+        """Whether a file has stopped changing. A date in the future needs two equal observations."""
+        age = time.time() - stat.st_mtime
+        if age >= 0:
+            return age >= 30
+        key = os.path.realpath(path)
+        state = (stat.st_size, stat.st_mtime_ns)
+        with self.lock:
+            previous = self.observed.get(key)
+            if previous is None or previous[0] != state:
+                self.observed[key] = (state, time.monotonic())
+                return False
+            return time.monotonic() - previous[1] >= 10
 
     def input_paths(self):
         paths = []
@@ -419,12 +612,12 @@ class Engine:
                     fingerprint = hashlib.sha256(f'{safe}:{stat.st_size}:{stat.st_mtime_ns}'.encode()).hexdigest()
                     record = history.get(fingerprint, {})
                     item = {'path': relative, 'size': stat.st_size, 'iso': True, 'iso_convert': iso_enabled, 'excluded': False,
-                            'stable': time.time() - stat.st_mtime >= 30, 'source_fingerprint': fingerprint,
+                            'stable': self.settled(safe, stat), 'source_fingerprint': fingerprint,
                             'job': record.get('active') or record.get('latest'), 'result': record.get('result'),
                             'completed_count': record.get('completed_count', 0)}
                     yield {'processed': processed, 'total': total, 'file': item}
                     continue
-                stable = time.time() - stat.st_mtime >= 30
+                stable = self.settled(safe, stat)
                 profile, info, reason = {}, {}, None
                 if stable:
                     try:
@@ -471,33 +664,70 @@ class Engine:
     def files(self, include_bitrate=True):
         return [event['file'] for event in self.file_inventory(include_bitrate) if event['file'] is not None]
 
+    def stored_analysis(self, path, st):
+        with self.lock:
+            row = self.db.execute('SELECT info,error,checked FROM analysis WHERE path=? AND size=? AND mtime=?',
+                                  (str(path), st.st_size, st.st_mtime_ns)).fetchone()
+        if row and row['error'] is not None:
+            if time.time() - row['checked'] < FAILED_ANALYSIS_SECONDS:
+                raise ValueError(row['error'])
+            return None
+        return json.loads(row['info']) if row else None
+
+    def store_analysis(self, path, st, info=None, error=None):
+        # A file that could not be read because its share went away is not a bad file.
+        if self.source not in path.parents or error and self.folders_reason():
+            return
+        with self.lock:
+            self.db.execute('INSERT OR REPLACE INTO analysis VALUES (?,?,?,?,?,?)',
+                            (str(path), st.st_size, st.st_mtime_ns, json.dumps(info) if info else None, error, time.time()))
+            self.db.commit()
+
+    def forget_failed_analysis(self, path):
+        """An explicit request for one file always reads it again."""
+        with self.lock:
+            self.db.execute('DELETE FROM analysis WHERE path=? AND error IS NOT NULL', (str(path),))
+            self.db.commit()
+
+    def prune_analysis(self, paths):
+        """Forget files that have left the input folder."""
+        present = {os.path.realpath(path) for path in paths}
+        if not present:
+            # An unmounted share looks like an empty folder.
+            return
+        with self.lock:
+            gone = [(row['path'],) for row in self.db.execute('SELECT path FROM analysis') if row['path'] not in present]
+            if gone:
+                self.db.executemany('DELETE FROM analysis WHERE path=?', gone)
+                self.db.commit()
+            self.observed = {key: value for key, value in self.observed.items() if key in present}
+
     def inspect(self, path, measure_bitrate=False):
         st = path.stat()
-        key = (str(path), st.st_size, st.st_mtime_ns)
-        with self.lock:
-            cached = self.probe_cache.get(key)
-        if cached is None:
+        info = self.stored_analysis(path, st)
+        if info is None:
             try:
-                cached = media.probe(path)
+                info = media.probe(path)
             except subprocess.TimeoutExpired:
-                raise ValueError('El análisis de vídeo ha superado el tiempo de espera') from None
-            with self.lock:
-                if len(self.probe_cache) > 500:
-                    self.probe_cache.clear()
-                self.probe_cache[key] = cached
-        if measure_bitrate and not cached.get('source_video_bitrate'):
-            if time.time() - st.st_mtime < 30:
+                error = 'El análisis de vídeo ha superado el tiempo de espera'
+                self.store_analysis(path, st, error=error)
+                raise ValueError(error) from None
+            except (ValueError, KeyError, TypeError, ZeroDivisionError) as exc:
+                self.store_analysis(path, st, error=str(exc))
+                raise ValueError(str(exc)) from exc
+            self.store_analysis(path, st, info)
+        if measure_bitrate and not info.get('source_video_bitrate'):
+            if not self.settled(path, st):
                 raise ValueError('Archivo reciente: espera a que termine de escribirse')
-            bitrate = media.measure_video_bitrate(path, cached, cancelled=self.stop.is_set)
+            bitrate = media.measure_video_bitrate(path, info, cancelled=self.stop.is_set)
             current = path.stat()
             if (current.st_size, current.st_mtime_ns) != (st.st_size, st.st_mtime_ns):
                 raise ValueError('El archivo cambió durante la medición del bitrate')
             if not bitrate:
                 raise ValueError('No se pudo determinar el bitrate de vídeo')
-            cached = {**cached, 'source_video_bitrate': bitrate}
-            with self.lock:
-                self.probe_cache[key] = cached
-        return cached
+            info = {**info, 'source_video_bitrate': bitrate}
+            self.store_analysis(path, st, info)
+        return info
 
     def inspect_for_profile(self, path, profile, info=None, measure_missing=True):
         info = info or self.inspect(path)
@@ -509,16 +739,17 @@ class Engine:
 
     def enqueue(self, relative, sample=False, version=False, profile=None, retry_existing=False, force_repeat=False,
                 optimize=False, auto_resolution=False, *, discovery=False, automatic=False, language=None):
-        if not self.gpu['ready']:
-            raise ValueError(self.gpu['error'])
+        self.require_gpu(*([profile] if profile else []))
         path = self.resolve_source(relative)
         stat = path.stat()
-        if time.time() - stat.st_mtime < 30:
+        if not self.settled(path, stat):
             raise ValueError('Archivo reciente: espera al menos 30 segundos desde la última escritura')
         fingerprint = hashlib.sha256(f'{path}:{stat.st_size}:{stat.st_mtime_ns}'.encode()).hexdigest()
         source_fingerprint = fingerprint
         if discovery and self.latest_full_job(source_fingerprint):
             return None
+        if not discovery:
+            self.forget_failed_analysis(path)
         profile, inspected = self.route_profile(path) if profile is None else (dict(profile), {})
         if not sample and language:
             profile['_catalog_language'] = language
@@ -539,10 +770,12 @@ class Engine:
             reason = policy.exclusion(path, profile, inspected)
         if reason:
             raise ValueError(reason)
+        self.require_gpu(profile)
         if discovery:
             # Check selected tracks before acquiring a slot or attempting a full encode.
             tracks.validate_audio(inspected, profile)
             output_policy.color(inspected, profile)
+        if inspected and not sample:
             output_policy.validate_container(inspected, profile)
         if version:
             fingerprint = hashlib.sha256((fingerprint + ':version:' + uuid.uuid4().hex).encode()).hexdigest()
@@ -593,11 +826,12 @@ class Engine:
             if not sample:
                 telegram.register(self, [ident])
             self.db.commit()
+        self.wake.set()
         return ident
-
 
     def preview_source(self, relative):
         path = self.resolve_source(relative)
+        self.forget_failed_analysis(path)
         info = self.inspect(path)
         profile, info = self.route_profile(path, info)
         info = self.inspect_for_profile(path, profile, info)
@@ -614,10 +848,10 @@ class Engine:
 
     def enqueue_comparison(self, relative, start, duration, output_profiles):
         if not self.gpu['ready']:
-            raise ValueError(self.gpu['error'])
+            raise GpuRequired(self.gpu['error'])
         path = self.resolve_source(relative)
         stat = path.stat()
-        if time.time() - stat.st_mtime < 30:
+        if not self.settled(path, stat):
             raise ValueError('Archivo reciente: espera a que termine de escribirse.')
         info = self.inspect(path)
         if start < 0 or duration <= 0 or start + duration > info['duration'] + .01:
@@ -650,6 +884,7 @@ class Engine:
                          json.dumps(info), stat.st_size, 'sample', source_fingerprint))
         with self.lock, self.db:
             self.db.executemany('INSERT INTO jobs (id,fingerprint,source,state,created,settings,info,input_size,kind,source_fingerprint) VALUES (?,?,?,?,?,?,?,?,?,?)', rows)
+        self.wake.set()
         return group
 
     def comparison(self, group):
@@ -737,7 +972,7 @@ class Engine:
             # Apply the exact hardware route and effective scaler used for the selected preview.
             resolved = json.loads(row['resolved'] or '{}')
             if row['gpu_id'] and row['backend']:
-                profile.update(gpu=row['gpu_id'], backend=row['backend'])
+                profile = policy.select_gpus({**profile, 'backend': row['backend']}, [row['gpu_id']])
             if resolved.get('scale_mode') in ('fast', 'quality', 'restore'):
                 profile['scale_mode'] = resolved['scale_mode']
             if resolved.get('tone_mapping_backend'):
@@ -786,17 +1021,19 @@ class Engine:
             raise ValueError('Ya hay un escaneo en curso')
         try:
             self.scan_status = {**self.scan_status, 'running': True}
-            if not self.gpu['ready']:
-                raise ValueError(self.gpu['error'])
+            self.require_gpu()
             if not self.source.is_dir():
                 raise ValueError('La carpeta de entrada no está disponible')
-            added, skipped, errors = 0, 0, []
-            for path in self.input_paths():
+            added, skipped, errors, gpu_error = 0, 0, [], None
+            paths = self.input_paths()
+            for path in paths:
                 if self.stop.is_set() or (automatic and not self.settings['automatic']):
                     break
                 try:
                     stat = path.stat()
-                    if time.time() - stat.st_mtime < 30:
+                    if not self.settled(path, stat):
+                        if stat.st_mtime > time.time():
+                            errors.append(f'{path.name} · La fecha del archivo es futura. Se añadirá cuando deje de cambiar.')
                         continue
                     relative = str(path.relative_to(self.source))
                     if path.suffix.lower() == '.iso':
@@ -807,15 +1044,20 @@ class Engine:
                         added += len(ids)
                     else:
                         added += self.enqueue(relative, discovery=True, automatic=automatic, language=language) is not None
+                except GpuRequired as exc:
+                    gpu_error = str(exc)
                 except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError) as exc:
                     if str(exc).startswith('Omitido:'):
                         skipped += 1
                     else:
                         errors.append(f'{path.name} · {exc}')
+            if gpu_error:
+                errors.insert(0, gpu_error)
+            self.prune_analysis(paths)
             self.scan_status = {'running': False, 'finished': time.time(), 'added': added,
                                 'skipped': skipped, 'errors': len(errors), 'issues': errors[:10]}
             return {'added': added, 'errors': errors, 'skipped': skipped}
-        except (ValueError, OSError) as exc:
+        except Exception as exc:
             self.scan_status = {'running': False, 'finished': time.time(), 'error': str(exc)}
             raise
         finally:
@@ -827,6 +1069,8 @@ class Engine:
         except (ValueError, OSError):
             # scan() records the failure for the activity panel.
             pass
+        except Exception:
+            log.exception('Automatic scan failed')
         finally:
             with self.lock:
                 self.worker_threads.discard(threading.current_thread())
@@ -837,7 +1081,7 @@ class Engine:
             if not row or row[0] not in ('queued', 'running'):
                 raise ValueError('Este trabajo ya no se puede cancelar')
             self.cancelled.add(ident)
-            self.route_failures.pop(ident, None)
+            self.forget_waits(ident)
             process = self.active.get(ident, {}).get('process')
             if process and process.poll() is None:
                 process.terminate()
@@ -880,19 +1124,100 @@ class Engine:
                 retry_settings['skip_compliant'] = False
             if retry_settings.get('sample_seconds') and profiles.operation(retry_settings) == 'copy':
                 raise ValueError('La regla actual conserva el vídeo. Selecciona el archivo completo.')
-            info_update = {'info': json.dumps(info)} if current.get('_rule_id') else {}
+            # What an earlier attempt read may be the reason it failed.
+            info_update = {'info': json.dumps(info)}
         with self.lock:
             current_state = self.db.execute('SELECT state FROM jobs WHERE id=?', (ident,)).fetchone()
             if not current_state or current_state[0] not in ('failed', 'cancelled', 'interrupted') or ident in self.active:
                 raise ValueError('El trabajo no se puede reintentar')
             self.cancelled.discard(ident)
-            self.route_failures.pop(ident, None)
-            self.update(ident, state='queued', progress=0, detail='', settings=json.dumps(retry_settings), resolved='{}', started=None, finished=None, gpu_id=None, gpu_name=None, backend=None, **info_update)
+            self.forget_waits(ident)
+            self.requeue(ident, '', settings=json.dumps(retry_settings), restarts=0, **info_update)
 
-    def publish_output(self, temporary, base, version=False):
+    def cancel_queued(self):
+        with self.lock, self.db:
+            ids = [row['id'] for row in self.db.execute("SELECT id FROM jobs WHERE state='queued'")]
+            # A job looking for another card is queued while its thread is still ending.
+            self.cancelled.update(ident for ident in ids if ident in self.active)
+            for ident in ids:
+                self.forget_waits(ident)
+            self.db.execute("UPDATE jobs SET state='cancelled',detail='Cancelado por el usuario' WHERE state='queued'")
+            telegram.discard_cancelled(self)
+        self.wake.set()
+        return len(ids)
+
+    def retry_failed(self):
+        """Queue again every failed or interrupted conversion whose original has not changed."""
+        return self.queue_again('failed', 'interrupted')
+
+    def restore_cancelled(self):
+        """Queue again every cancelled conversion whose original has not changed."""
+        return self.queue_again('cancelled')
+
+    def queue_again(self, *states):
+        with self.lock:
+            rows = self.db.execute(unfinished_jobs(*states)).fetchall()
+        retried, queued = 0, set()
+        for row in rows:
+            disc = json.loads(row['settings']).get('_iso', {})
+            title = (row['original'], disc.get('playlist'), disc.get('action'))
+            if title in queued or not self.unchanged(row):
+                continue
+            try:
+                self.forget_failed_analysis((self.source / row['source']).resolve())
+                self.retry(row['id'])
+            except (OSError, ValueError):
+                continue
+            queued.add(title)
+            retried += 1
+        return retried
+
+    def pause(self, paused):
+        self.save_control(paused=paused)
+
+    def enable_gpu(self, card, enabled):
+        with self.lock:
+            disabled = [ident for ident in self.control['disabled_gpus'] if ident != card]
+            if not enabled:
+                if card not in self.physical_cards():
+                    raise ValueError('La GPU seleccionada no está disponible.')
+                disabled.append(card)
+            self.save_control(disabled_gpus=disabled)
+            return disabled
+
+    def queue_snapshot(self):
+        with self.lock:
+            paused = self.control['paused']
+            reason = ''
+            if self.blocked:
+                ident, text = self.blocked
+                row = self.db.execute('SELECT state,kind FROM jobs WHERE id=?', (ident,)).fetchone()
+                reason = text if row and row['state'] == 'queued' and (not paused or row['kind'] == 'sample') else ''
+            return {'paused': paused, 'waiting': reason}
+
+    def name_taken(self, ident, output, fingerprint):
+        """Whether another original already uses this name. An unknown file is left alone."""
+        with self.lock:
+            if any(value.get('output') == output for key, value in self.active.items() if key != ident):
+                return True
+            if not output.exists():
+                self.active[ident]['output'] = output
+                return False
+            owner = self.db.execute("SELECT COALESCE(source_fingerprint,fingerprint) AS original FROM jobs "
+                                    "WHERE output=? AND state='completed'", (str(output),)).fetchone()
+        if owner and owner['original'] != fingerprint:
+            return True
+        raise ValueError('La salida ya existe. No se sobrescribirá.')
+
+    def publish_output(self, temporary, base, version=False, claim=lambda path: None):
         if not version:
-            os.link(temporary, base)
-            return base
+            try:
+                claim(base)
+                storage.place(temporary, base)
+                return base
+            except FileExistsError:
+                # The name was used during the encode. Keep both files.
+                pass
         with self.lock:
             pattern = re.compile(re.escape(base.stem) + r'_(\d+)' + re.escape(base.suffix) + r'$')
             names = [entry.name for entry in base.parent.iterdir()]
@@ -902,10 +1227,18 @@ class Engine:
             while True:
                 output = base.with_name(f'{base.stem}_{number}{base.suffix}')
                 try:
-                    os.link(temporary, output)
+                    claim(output)
+                    storage.place(temporary, output)
                     return output
                 except FileExistsError:
                     number += 1
+
+    @staticmethod
+    def flush_folder(folder):
+        try:
+            storage.flush(folder)
+        except OSError as exc:
+            log.warning('The names of %s could not be written to the disk: %s', folder, exc)
 
     def run_aux(self, ident, args, timeout=7200):
         """Track the current auxiliary remux/extraction process for cancellation."""
@@ -992,12 +1325,156 @@ class Engine:
         self.run_aux(ident, [sys.executable, '-m', 'hwencoderx.iso', 'extract',
                              str(source), str(disc['playlist']), str(target)])
         info = media.probe(target)
+        if json.loads(job['info']).get('hdr10plus'):
+            # An earlier attempt found it after the part that the analysis reads.
+            info = {**info, 'hdr10plus': True}
         current = source.stat()
         fingerprint = hashlib.sha256(f'{source}:{current.st_size}:{current.st_mtime_ns}'.encode()).hexdigest()
         if job['source_fingerprint'] != fingerprint:
             raise ValueError('La ISO cambió durante la extracción.')
         self.update(ident, input_size=target.stat().st_size, info=json.dumps(info))
         return info
+
+    @staticmethod
+    def output_space(settings, info, size, repack=False):
+        """Free space a job needs in the output folder, including an extracted ISO title."""
+        disc = settings.get('_iso')
+        if disc and disc['action'] == 'extract':
+            return size + storage.MARGIN
+        seconds = settings.get('sample_seconds')
+        fraction = 1
+        if seconds:
+            fraction = min(1, seconds / max(1, info['duration'])) if info.get('duration') else 0
+        required = max(size * fraction * (3.5 if repack else 2 if seconds else 1.2), storage.MARGIN)
+        return required + size if disc else required
+
+    def free_space(self, ident=None):
+        """Disk usage of the output and the bytes running jobs have not claimed yet."""
+        usage = storage.disk_usage(self.destination)
+        free = usage.free
+        for other, value in self.active.items():
+            if other != ident and other in self.reservations:
+                free -= max(0, self.reservations[other] - storage.job_bytes(value.get('folders', ()), other))
+        return usage, free
+
+    @staticmethod
+    def space_reason(required, free):
+        return (f'No hay espacio suficiente en la carpeta de salida: se necesitan {telegram.size(required)} '
+                f'y quedan {telegram.size(max(0, free))} libres.')
+
+    def reserve_space(self, ident, required):
+        with self.lock:
+            usage, free = self.free_space(ident)
+            if required > usage.total:
+                raise ValueError(f'El trabajo necesita {telegram.size(required)} libres y la carpeta de salida tiene '
+                                 f'{telegram.size(usage.total)} en total ({telegram.size(usage.free)} libres).')
+            written = storage.job_bytes(self.active[ident].get('folders', ()), ident)
+            if free < required - written:
+                self.space_waits[ident] = required
+                raise WaitForSpace(self.space_reason(required - written, free))
+            self.reservations[ident] = required
+
+    def wait_for_space(self, ident):
+        """Queue a job again until the disk can hold more than it had already written."""
+        with self.lock:
+            written = storage.job_bytes(self.active[ident].get('folders', ()), ident)
+            self.space_waits[ident] = max(self.reservations.get(ident, 0), self.space_waits.get(ident, 0),
+                                          int(written * 1.25) + storage.MARGIN)
+            self.requeue(ident, 'En espera de espacio libre en la carpeta de salida.')
+
+    def wait_for_temporary_space(self, ident, required):
+        """Queue a job again when the analysis folder can hold it once other files are gone."""
+        if not required:
+            return False
+        with self.lock:
+            # Files the analysis had already written are not part of the figure, so it grows with each attempt.
+            required = max(required, self.temporary_waits.get(ident, 0) * 1.5)
+            if required > shutil.disk_usage(tempfile.gettempdir()).total:
+                return False
+            self.temporary_waits[ident] = required
+            self.requeue(ident, 'En espera de espacio libre para el análisis perceptual.')
+        return True
+
+    def wait_for_card(self, ident, settings, info):
+        """Take one free card for an extracted title while the other cards keep working."""
+        with self.lock:
+            self.active[ident]['wants'] = (settings, info)
+        detail = None
+        while True:
+            with self.lock:
+                if ident in self.cancelled or self.stop.is_set():
+                    return None
+                self.serve_iso()
+                if engine := self.active[ident]['engine']:
+                    self.active[ident].pop('wants')
+                    return engine
+                gpu, engines = self.routes(ident, settings, info)
+                failure, reason = (None, self.card_reason(engines)) if engines else self.no_route(ident, settings, info, gpu)
+                if failure:
+                    raise ValueError(failure)
+                if engines and reason or not gpu['backends']:
+                    # Its cards may be away for long. Leave the ISO slot to the titles that can use another one.
+                    self.active[ident].pop('wants')
+                    self.card_waits[ident] = (settings, info)
+                    self.requeue(ident, reason)
+                    return None
+                if detail != (reason or 'Título extraído. En espera de una GPU libre.'):
+                    detail = reason or 'Título extraído. En espera de una GPU libre.'
+                    self.update(ident, detail=detail)
+            self.stop.wait(.25)
+
+    def card_lost(self, ident, engine, info):
+        """Test the card after a failure, so a GPU that stopped answering does not fail the file."""
+        card = media.gpu_id(engine)
+        if ident in self.cancelled or self.stop.is_set() or self.card_losses.get(ident, 0) >= 2 or self.card_works(card):
+            return False
+        with self.lock:
+            if ident in self.cancelled or self.stop.is_set():
+                return False
+            self.card_losses[ident] = self.card_losses.get(ident, 0) + 1
+            if card not in self.unavailable:
+                log.warning('GPU %s stopped answering; its jobs wait', card)
+                self.unavailable[card] = {'retry': time.monotonic() + CARD_RECHECK_SECONDS, 'checking': False}
+                telegram.notify(self, f'La GPU {engine.get("name", card)} no responde. '
+                                      'Sus trabajos quedan en espera y se comprobará cada pocos minutos.')
+            self.requeue(ident, 'La GPU no responde. El trabajo continuará cuando haya una GPU compatible.',
+                         info=json.dumps(info))
+        return True
+
+    def card_works(self, card):
+        """Encode a generated pattern with the engines that passed the last check."""
+        for engine in [e for e in self.gpu['backends'] if media.gpu_id(e) == card]:
+            try:
+                media.probe_engine(engine, engine['codecs'][0])
+                return True
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                continue
+        return False
+
+    def recheck_cards(self):
+        now = time.monotonic()
+        with self.lock:
+            due = [card for card, value in self.unavailable.items() if not value['checking'] and now >= value['retry']]
+            for card in due:
+                thread = threading.Thread(target=self.recheck_card, args=(card,), daemon=True, name='gpu-recheck')
+                thread.start()
+                self.worker_threads.add(thread)
+                self.unavailable[card]['checking'] = True
+
+    def recheck_card(self, card):
+        works = False
+        try:
+            works = self.card_works(card)
+        finally:
+            with self.lock:
+                self.worker_threads.discard(threading.current_thread())
+                if works and card in self.unavailable:
+                    self.unavailable.pop(card)
+                    name = self.physical_cards().get(card, {}).get('name', card)
+                    telegram.notify(self, f'La GPU {name} vuelve a estar disponible.')
+                elif card in self.unavailable:
+                    self.unavailable[card] = {'retry': time.monotonic() + CARD_RECHECK_SECONDS, 'checking': False}
+            self.wake.set()
 
     def execute(self, job, assigned=None):
         ident = job['id']
@@ -1008,9 +1485,10 @@ class Engine:
         completed_full = False
         try:
             with self.lock:
+                self.active.setdefault(ident, {'process': None, 'engine': assigned})
+                folders = self.active[ident].setdefault('folders', set())
                 if ident in self.cancelled or self.stop.is_set():
                     return
-                self.active.setdefault(ident, {'process': None, 'engine': assigned})
                 self.update(ident, state='running', started=time.time(), detail='Analizando vídeo y comprobando GPU…')
             stored_settings = json.loads(job['settings'])
             disc = stored_settings.get('_iso')
@@ -1025,7 +1503,7 @@ class Engine:
             relative = Path(job['source'])
             if disc:
                 if disc['action'] == 'convert' and not self.iso_codec_enabled(json.loads(job['info'])['codec']):
-                    self.update(ident, state='skipped', finished=time.time(),
+                    self.settle(ident, state='skipped', finished=time.time(),
                                 detail='Omitido: códec desactivado para ISO')
                     return
                 if disc['action'] == 'extract' and disc['multiple']:
@@ -1035,17 +1513,19 @@ class Engine:
                     raise ValueError('Destino no permitido')
                 folder.mkdir(parents=True, exist_ok=True)
                 relative = relative.with_suffix('.mkv')
-                if shutil.disk_usage(folder).free < disc['size'] + 100 * 1024**2:
-                    raise ValueError('No hay espacio suficiente para extraer el título.')
+                self.reserve_space(ident, self.output_space(stored_settings, {}, disc['size']))
+                folders.add(folder)
                 iso_work = tempfile.TemporaryDirectory(prefix='.iso-' + ident + '-', dir=folder)
                 staged = Path(iso_work.name) / 'title.mkv'
                 info = self.extract_iso(job, source, staged, disc)
                 if disc['action'] == 'extract':
+                    storage.flush(staged)
                     with self.lock:
                         if ident in self.cancelled or self.stop.is_set():
                             return
                         base = self.destination / relative
                         output = self.publish_output(staged, base, version=base.exists())
+                        self.flush_folder(output.parent)
                         self.update(ident, state='completed', progress=100, output=str(output),
                                     output_size=output.stat().st_size, finished=time.time(),
                                     resolved=json.dumps({'mode': 'copy', 'label': 'Extracción ISO',
@@ -1060,10 +1540,10 @@ class Engine:
                 except ValueError as exc:
                     if not str(exc).startswith('Omitido:'):
                         raise
-                    self.update(ident, state='skipped', finished=time.time(), detail=str(exc))
+                    self.settle(ident, state='skipped', finished=time.time(), detail=str(exc))
                     return
                 if reason := policy.input_exclusion(source, stored_settings, info):
-                    self.update(ident, state='skipped', finished=time.time(), detail=reason)
+                    self.settle(ident, state='skipped', finished=time.time(), detail=reason)
                     return
                 tracks.validate_audio(info, stored_settings)
                 output_policy.color(info, stored_settings)
@@ -1079,9 +1559,7 @@ class Engine:
                 stored_settings.update(skip_compliant=False)
                 self.update(ident, settings=json.dumps(stored_settings), info=json.dumps(info))
                 job['info'] = json.dumps(info)
-            settings = {**DEFAULTS, **stored_settings}
-            if job.get('kind') != 'sample':
-                settings['perceptual_trial'] = perceptual.enabled(settings) and not settings.get('_fixed_perceptual')
+            settings = self.job_settings(stored_settings, job.get('kind'))
             if 'operation' not in stored_settings and 'HDR10' in settings.get('input_ranges', []) and 'HDR10+' not in settings['input_ranges']:
                 settings['input_ranges'] = [*settings['input_ranges'], 'HDR10+']
             copy_mode = profiles.operation(settings) == 'copy'
@@ -1090,18 +1568,13 @@ class Engine:
                 info = self.inspect_for_profile(source, self.settings, info)
             settings = profiles.effective(settings, info)
             iso_encoding = profiles.iso_encoding(settings)
-            if copy_mode:
-                if not self.gpu['ready']:
-                    raise ValueError(self.gpu['error'])
-            elif assigned is None:
-                if not disc:
-                    self.gpu = calibration.attach(media.detect_gpu(), self.calibrations)
+            if disc and not copy_mode and assigned is None:
+                assigned = self.wait_for_card(ident, settings, info)
+                if assigned is None:
+                    return
+            elif not copy_mode and assigned is None:
+                self.gpu = calibration.attach(media.detect_gpu(), self.calibrations)
                 choices = media.compatible_engines(settings, self.gpu, info)
-                if disc:
-                    failures = self.route_failures.get(ident, {})
-                    choices = [card for card in choices if (media.gpu_id(card), card['id']) not in failures]
-                    if not choices and failures:
-                        raise ValueError('Ninguna GPU compatible: ' + ' | '.join(failures.values()))
                 if not choices:
                     raise ValueError(media.incompatibility_reason(settings, self.gpu, info))
                 assigned = choices[0]
@@ -1119,12 +1592,12 @@ class Engine:
                     current_rules = {**current_rules, 'operation': 'convert', 'skip_compliant': False}
                 reason = policy.exclusion(source, current_rules, info) or policy.exclusion(source, settings, info)
             if reason:
-                self.update(ident, state='skipped', finished=time.time(), info=json.dumps(info), detail=reason)
+                self.settle(ident, state='skipped', finished=time.time(), info=json.dumps(info), detail=reason)
                 return
             target_color = output_policy.color(info, settings)
             output_policy.validate_container(info, settings)
             if not copy_mode and not media.compatible_engines(settings, {**self.gpu, 'backends': [assigned]}, info):
-                self.update(ident, state='queued', info=json.dumps(info), gpu_id=None, gpu_name=None, backend=None, started=None, detail='Buscando GPU compatible con el rango dinámico, profundidad de color y memoria disponible…')
+                self.requeue(ident, 'Buscando GPU compatible con el rango dinámico, profundidad de color y memoria disponible…', info=json.dumps(info))
                 return
             if copy_mode:
                 self.update(ident, gpu_id=None, gpu_name=None, backend='copy')
@@ -1137,35 +1610,35 @@ class Engine:
             source_stats = None
             source_times = None
             measure = bool(info.get('streams')) and all('index' in s for s in info['streams'])
+            run_aux = lambda args, timeout=7200: self.run_aux(ident, args, timeout)
             def read_source_stats():
                 nonlocal source_times
                 stats = self.analyze_packets(ident, source, 'input',
-                    'Analizando tamaño real de vídeo y pistas…', hashes=copy_mode or repack)
+                    'Analizando tamaño real de vídeo y pistas…', hashes=copy_mode or repack, info=info)
                 updated = {**info, 'packet_sizes': stats['sizes'],
                            'source_video_bitrate': media.video_bitrate_from_packets(stats, info)}
                 if repack and not has_samples:
                     index = str(updated['video_index'])
-                    source_times = sorted(stats['timestamps'].get(index, []))
-                    if len(source_times) != stats['counts'].get(index, 0):
+                    if len(stats['timestamps'].get(index, [])) != stats['counts'].get(index, 0):
                         raise ValueError('No se pudieron comprobar todas las marcas temporales antes de la recompresión HDR.')
+                    source_times = media.shown_times(source, info, stats, run_aux)
                     hdr.validate_source_timeline(source_times)
                 return stats, updated
 
-            if (profiles.needs_packet_stats(settings, sample=has_samples) or repack and not has_samples) and measure:
+            # The analysis may keep the original. Read a whole HDR film only after it finds a valid setting,
+            # unless its search needs the measured bitrate and cadence.
+            postponed = (repack and not has_samples and perceptual.trial_enabled(settings)
+                         and not profiles.needs_packet_stats(settings)
+                         and not quality.native_perceptual_rate(settings, info, assigned))
+            if (profiles.needs_packet_stats(settings, sample=has_samples) or repack and not has_samples and not postponed) and measure:
                 source_stats, info = read_source_stats()
             self.destination.mkdir(parents=True, exist_ok=True)
-            fraction = min(1, settings['sample_seconds'] / max(1, info['duration'])) if settings.get('preview_group') else 1
-            if has_samples:
-                fraction = min(1, settings['sample_seconds'] / max(1, info['duration']))
-            required = max(original.st_size * fraction * (3.5 if repack else 2 if has_samples else 1.2), 100 * 1024**2)
-            with self.lock:
-                if shutil.disk_usage(self.destination).free - sum(self.reservations.values()) < required:
-                    raise ValueError('No hay espacio libre suficiente para los trabajos en paralelo')
-                self.reservations[ident] = required
+            self.reserve_space(ident, self.output_space(settings, info, original.st_size, repack))
             folder = self.destination / ('HWEncoderX-Pruebas' if job.get('kind') == 'sample' else '') / relative.parent
             folder.mkdir(parents=True, exist_ok=True)
             if self.destination not in folder.resolve().parents and folder.resolve() != self.destination:
                 raise ValueError('Destino no permitido')
+            folders.add(folder)
             extension = settings.get('container', 'mkv')
             sample = job.get('kind') == 'sample'
             numbered_version = bool(settings.get('_version') and not sample)
@@ -1177,13 +1650,14 @@ class Engine:
                 output = folder / f'{relative.stem}_{output_tag}{suffix}.{extension}'
             if disc and output.exists():
                 numbered_version = True
-            if not numbered_version and output.exists():
-                raise ValueError('La salida ya existe. No se sobrescribirá.')
+            if not numbered_version:
+                numbered_version = self.name_taken(ident, output, fingerprint)
             temporary = folder / f'.{ident}.partial.{extension}'
+            # An abrupt stop can leave a partial from an earlier attempt.
+            temporary.unlink(missing_ok=True)
             resolved = {} if profiles.bitrate_mode(settings) else quality.resolve(settings, info, assigned)
             self.update(ident, resolved=json.dumps(resolved))
             encode_source, encode_info, encode_settings, encode_target = source, info, settings, temporary
-            run_aux = lambda args, timeout=7200: self.run_aux(ident, args, timeout)
             sample_timeline = None
             if settings.get('preview_reference') and has_samples:
                 self.update(ident, detail='Preparando fragmento original de referencia…')
@@ -1192,8 +1666,10 @@ class Engine:
                 encode_source = reference_dir / 'original.mkv'
                 encode_source.unlink(missing_ok=True)
                 clip_duration = media.preview_cut_duration(source, info, settings['sample_start'], settings['sample_seconds'], run_aux)
-                run_aux([media.FFMPEG, '-nostdin', '-v', 'error', '-n', '-ss', str(settings['sample_start']),
-                         '-i', str(source), '-map', f"0:{info['video_index']}", '-c:v', 'copy',
+                seek, clip_duration = media.clip_range(source, info, settings['sample_start'], clip_duration, run_aux)
+                run_aux([media.FFMPEG, '-nostdin', '-v', 'error', '-n', *seek,
+                         *media.packet_args(info), '-i', str(source), '-map', f"0:{info['video_index']}",
+                         '-c:v', 'copy', *media.clip_start(source, info),
                          '-an', '-sn', '-dn', '-map_chapters', '-1', '-t', str(clip_duration),
                          '-avoid_negative_ts', 'make_zero', '-f', 'matroska', str(encode_source)], timeout=180)
                 encode_info = {**media.probe(encode_source), 'quality_basis': info}
@@ -1201,6 +1677,20 @@ class Engine:
                 info['preview_original'] = {k: encode_info.get(k) for k in ('codec', 'width', 'height', 'bit_depth', 'hdr', 'hdr10plus', 'fps', 'duration')}
                 info['preview_original']['size'] = encode_source.stat().st_size
             hdr_metadata = {'rpu': None, 'hdr10plus': None}
+            def read_hdr_metadata():
+                nonlocal encode_info, info
+                self.update(ident, detail='Extrayendo metadatos Dolby Vision / HDR10+ originales…')
+                if settings.get('color') != 'preserve':
+                    return hdr_metadata
+                metadata = hdr.extract(encode_source, encode_info, Path(metadata_work.name), run_aux)
+                if source_times is not None and any(metadata.values()) and len(source_times) != source_stats['counts'][str(info['video_index'])]:
+                    raise ValueError('El original empieza cortado u oculta fotogramas. No se pueden conservar sus metadatos Dolby Vision o HDR10+.')
+                encode_info = {**encode_info, 'hdr10plus': bool(metadata['hdr10plus'])}
+                if not has_samples:
+                    info = {**info, 'hdr10plus': encode_info['hdr10plus']}
+                output_policy.color(encode_info, encode_settings)
+                return metadata
+
             if not repack and not copy_mode and settings.get('color') == 'preserve' and target_color == 'HDR10' and info['codec'] == 'hevc':
                 # HDR10+ can appear later than the initial ffprobe sample. Check
                 # the entire stream even on a GPU with only native static HDR.
@@ -1209,8 +1699,7 @@ class Engine:
                 if metadata['hdr10plus']:
                     info = {**info, 'hdr10plus': True}
                     output_policy.color(info, settings)
-                    self.update(ident, state='queued', started=None, info=json.dumps(info), gpu_id=None,
-                                gpu_name=None, backend=None, detail='HDR10+ detectado · buscando GPU con conservación validada')
+                    self.requeue(ident, 'HDR10+ detectado · buscando GPU con conservación validada', info=json.dumps(info))
                     return
             if repack:
                 metadata_work = tempfile.TemporaryDirectory(prefix=f'.{ident}.hdr-', dir=folder)
@@ -1220,12 +1709,14 @@ class Engine:
                     # Align metadata to the exact packets of the sample, including
                     # the preceding keyframe needed to decode the requested scene.
                     encode_source = work / 'sample.mkv'
-                    clip = [media.FFMPEG, '-nostdin', '-v', 'error', '-n', '-ss', str(settings.get('sample_start', 0)),
-                            '-i', str(source), '-map', f"0:{info['video_index']}"]
+                    clip_duration = media.preview_cut_duration(source, info, settings.get('sample_start', 0), settings['sample_seconds'], run_aux)
+                    seek, clip_duration = media.clip_range(source, info, settings.get('sample_start', 0), clip_duration, run_aux)
+                    clip = [media.FFMPEG, '-nostdin', '-v', 'error', '-n', *seek,
+                            *media.packet_args(info), '-i', str(source), '-map', f"0:{info['video_index']}"]
                     if not settings.get('preview_group'):
                         clip += tracks.mapping(info, settings)
-                    clip_duration = media.preview_cut_duration(source, info, settings.get('sample_start', 0), settings['sample_seconds'], run_aux)
-                    clip += ['-c', 'copy', '-map_chapters', '-1', '-t', str(clip_duration),
+                    clip += ['-c', 'copy', *media.clip_start(source, info), *([] if settings.get('preview_group') else tracks.codec_args(info, settings)),
+                             '-map_chapters', '-1', '-t', str(clip_duration),
                              '-avoid_negative_ts', 'make_zero', '-f', 'matroska', str(encode_source)]
                     run_aux(clip, timeout=180)
                     encode_info = {**media.probe(encode_source), 'quality_basis': info}
@@ -1233,31 +1724,36 @@ class Engine:
                 if has_samples:
                     sample_timeline = hdr.frame_times(encode_source, encode_info['video_index'], run_aux)
                     hdr.validate_source_timeline(sample_timeline)
-                self.update(ident, detail='Extrayendo metadatos Dolby Vision / HDR10+ originales…')
-                if settings.get('color') == 'preserve':
-                    hdr_metadata = hdr.extract(encode_source, encode_info, work, run_aux)
-                    encode_info = {**encode_info, 'hdr10plus': bool(hdr_metadata['hdr10plus'])}
-                    if not has_samples:
-                        info = {**info, 'hdr10plus': encode_info['hdr10plus']}
-                    output_policy.color(encode_info, encode_settings)
+                if not postponed:
+                    hdr_metadata = read_hdr_metadata()
                 encode_settings = {**encode_settings, '_hdr_repacked': True}
                 if reference_dir and perceptual.trial_enabled(encode_settings):
                     reserve = sum(path.stat().st_size for path in hdr_metadata.values() if path)
                     encode_settings['_perceptual_metadata_reserve'] = int(reserve * 1.15)
-            if (not copy_mode and assigned['id'] == 'qsv' and encode_settings['codec'] == 'hevc'
-                    and (profiles.bitrate_mode(settings) or quality.native_perceptual_rate(encode_settings, encode_info, assigned)
-                         or quality.native_automatic_scale(encode_settings, encode_info, assigned) is not None)):
-                # QSV's reordered B-frame DTS can become non-monotonic with
-                # variable presentation intervals. Use its non-reordering path
-                # only when the already available source timeline requires it.
+            def steady_card():
+                # QSV's reordered B-frame DTS can become non-monotonic with variable presentation
+                # intervals, and its frame clock moves the pictures. Such originals use neither.
                 timeline = sample_timeline
                 if timeline is None and reference_dir:
                     timeline = hdr.frame_times(encode_source, encode_info['video_index'], run_aux)
                 elif timeline is None and source_stats is not None and not has_samples:
-                    timeline = source_times if source_times is not None else sorted(
-                        source_stats['timestamps'].get(str(info['video_index']), []))
-                if hdr.variable_cadence(timeline, encode_info.get('fps')):
-                    assigned = {**assigned, 'qsv_no_b_frames': True}
+                    index = str(info['video_index'])
+                    # AVI leaves pictures without a time.
+                    complete = len(source_stats['timestamps'].get(index, [])) == source_stats['counts'].get(index)
+                    timeline = source_times or (media.picture_times(source_stats, index) if complete else None)
+                variable = not hdr.interlaced_avc(encode_info) and hdr.variable_cadence(timeline, encode_info.get('fps'))
+                return {**assigned, 'qsv_no_b_frames': True} if variable else assigned
+
+            if not copy_mode and assigned['id'] == 'qsv':
+                # The packets have to be read anyway to verify the result.
+                if source_stats is None and measure and not has_samples and not postponed:
+                    source_stats, info = read_source_stats()
+                assigned = steady_card()
+            if not copy_mode and measure and not has_samples and media.program_avc(info):
+                if source_stats is None:
+                    source_stats, info = read_source_stats()
+                info = media.frame_clock(info, source_stats)
+                encode_info = {**encode_info, 'frame_clock': info.get('frame_clock', False)}
             limit = None
             if profiles.bitrate_mode(settings):
                 scene_bitrate = None
@@ -1295,19 +1791,21 @@ class Engine:
                             if not settings.get('preview_group') and not iso_encoding:
                                 if (disc or sample or has_samples or profiles.operation(settings) != 'recompress'
                                         or info['codec'] != 'hevc' or not tracks.removes_tracks(info, settings, ('audio',))):
-                                    self.update(ident, state='skipped', finished=time.time(), info=json.dumps(info),
+                                    self.settle(ident, state='skipped', finished=time.time(), info=json.dumps(info),
                                                 resolved=json.dumps({**resolved, 'perceptual': exc.result}), detail=str(exc))
                                     return
                                 # Keep the requested rule in the job history and verify the actual copy.
                                 copy_mode = True
                                 repack = False
+                                if source_stats and not source_stats['hashes']:
+                                    source_stats = None
                                 encode_settings = {**settings, 'operation': 'copy', 'perceptual': False,
                                                    'perceptual_trial': False}
                                 resolved = quality.resolve(encode_settings, info, None)
                                 resolved.update(perceptual_audio_only=True, perceptual=exc.result)
                                 output = folder / f'{relative.stem}_COPY.{extension}'
-                                if not numbered_version and output.exists():
-                                    raise ValueError('La salida ya existe. No se sobrescribirá.')
+                                if not numbered_version:
+                                    numbered_version = self.name_taken(ident, output, fingerprint)
                                 with self.lock:
                                     self.active[ident].update(engine=None, copy=True)
                                     self.update(ident, gpu_id=None, gpu_name=None, backend='copy',
@@ -1332,16 +1830,28 @@ class Engine:
                                 self.active[ident].pop('analysis', None)
                     else:
                         args, backend = media.plan_verified(encode_source, encode_target, encode_info, encode_settings, self.gpu, assigned, resolved)
+                except perceptual.NoTemporarySpace:
+                    raise
                 except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                    if self.folders_reason():
+                        raise
+                    if self.card_lost(ident, assigned, info):
+                        return
                     with self.lock:
                         if ident in self.cancelled or self.stop.is_set():
                             return
                         route = (media.gpu_id(assigned), assigned['id'])
                         failure = f'{assigned.get("name", media.gpu_id(assigned))} / {assigned["id"].upper()}: {str(exc)[-1200:]}'
                         self.route_failures.setdefault(ident, {})[route] = failure
-                        self.update(ident, state='queued', started=None, info=json.dumps(info), gpu_id=None, gpu_name=None, backend=None, detail='Buscando otra GPU con decodificación, filtros y codificación verificados…',
-                                    resolved='{}')
+                        self.requeue(ident, 'Buscando otra GPU con decodificación, filtros y codificación verificados…', info=json.dumps(info))
                     return
+            if postponed and repack:
+                if measure:
+                    source_stats, info = read_source_stats()
+                hdr_metadata = read_hdr_metadata()
+                if assigned['id'] == 'qsv' and (steady := steady_card()) != assigned:
+                    assigned = steady
+                    args, backend = media.plan_verified(encode_source, encode_target, encode_info, encode_settings, self.gpu, assigned, resolved)
             iso_avc_copy = copy_mode and bool(disc) and settings['container'] == 'mkv' and hdr.interlaced_avc(info)
             if copy_mode:
                 if iso_avc_copy:
@@ -1360,7 +1870,7 @@ class Engine:
                         source_stats, info = read_source_stats()
                     reason = self.estimate_growth(ident, args, info, settings, resolved, original.st_size, run_aux)
                     if reason:
-                        self.update(ident, state='skipped', finished=time.time(), info=json.dumps(info),
+                        self.settle(ident, state='skipped', finished=time.time(), info=json.dumps(info),
                                     resolved=json.dumps(resolved), detail=reason)
                         return
                 decoder = {'cuda': 'NVDEC', 'qsv': 'QSV', 'vaapi': 'VAAPI'}[args[args.index('-hwaccel') + 1]]
@@ -1416,10 +1926,11 @@ class Engine:
                         fields.clear()
                         if progress is not None:
                             self.update(ident, progress=progress)
-                        if shutil.disk_usage(self.destination).free < 100 * 1024**2:
+                        free = self.output_free()
+                        if free is not None and free < storage.MARGIN:
                             process.kill()
                             process.wait()
-                            raise RuntimeError('Espacio libre crítico; conversión detenida sin publicar la salida')
+                            raise WaitForSpace('Espacio libre crítico; conversión detenida sin publicar la salida')
                 code = process.wait()
                 elapsed = time.monotonic() - encode_start
                 metrics = {**metrics, 'encode_seconds': round(elapsed, 2)}
@@ -1438,10 +1949,10 @@ class Engine:
                             failed = self.route_failures.setdefault(ident, {})
                             failed[route] = 'Quick Sync: marcas DTS fuera de orden durante la prueba.'
                             if any((media.gpu_id(e), e['id']) not in failed for e in media.compatible_engines(settings, self.gpu, info)):
-                                self.update(ident, state='queued', started=None, progress=0, gpu_id=None,
-                                            gpu_name=None, backend=None, resolved='{}',
-                                            detail='La muestra QSV tiene marcas DTS inválidas. Probando otra ruta de GPU…')
+                                self.requeue(ident, 'La muestra QSV tiene marcas DTS inválidas. Probando otra ruta de GPU…')
                                 return
+                    if not copy_mode and self.card_lost(ident, assigned, info):
+                        return
                     raise ValueError('FFmpeg: ' + error)
             if repack:
                 self.update(ident, detail='Restaurando y verificando metadatos HDR originales…')
@@ -1452,7 +1963,18 @@ class Engine:
                 self.update(ident, resolved=json.dumps(resolved))
             self.update(ident, detail='Verificando duración y pistas…')
             verify_info = {**encode_info, 'duration': duration}
-            verified = media.verify_output(verify_info, temporary, settings['codec'], encode_settings)
+            def original_packets():
+                nonlocal source_stats
+                if has_samples:
+                    seconds = encode_settings.get('sample_seconds')
+                    start = (encode_info.get('start_time') or 0) + encode_settings.get('sample_start', 0)
+                    return media.packet_stats(encode_source, stream_index=encode_info['video_index'], info=encode_info,
+                                              interval=(start, start + seconds) if seconds else None)
+                if source_stats is None and measure:
+                    source_stats = self.analyze_packets(ident, source, 'source_verification',
+                                                        'Verificando tamaño de las pistas originales…', info=info)
+                return source_stats
+            verified = media.verify_output(verify_info, temporary, settings['codec'], encode_settings, original_packets)
             if reference_dir and encode_info['codec'] in ('h264', 'hevc') and verified['codec'] in ('h264', 'hevc'):
                 before = hdr.preview_frame_times(encode_source, encode_info, run_aux)
                 after_frames = hdr.preview_frame_times(temporary, verified, run_aux)
@@ -1478,26 +2000,30 @@ class Engine:
                     after['sizes'].get(str(verified['video_index'])))
                 resolved['compression_limit'] = measured
                 self.update(ident, resolved=json.dumps(resolved))
-            if not has_samples and measure and source_stats is None:
-                source_stats = self.analyze_packets(ident, source, 'source_verification', 'Verificando tamaño de las pistas originales…')
+            if not has_samples:
+                original_packets()
             if source_stats is not None and not has_samples:
+                if skipped := media.verify_empty_tracks(info, source_stats):
+                    resolved['skipped_tracks'] = skipped
                 after = after or self.analyze_packets(ident, temporary, 'output_verification', 'Verificando tamaño e integridad de las pistas de salida…', hashes=copy_mode or repack)
+                @functools.cache
+                def decoded():
+                    self.update(ident, detail='Contando los fotogramas del original…')
+                    return media.decoded_times(source, info, run_aux)
                 if copy_mode:
-                    if iso_avc_copy:
-                        media.verify_avc_payload(source, temporary, run_aux)
-                    media.verify_copy(info, verified, encode_settings, source_stats, after, avc_payload_verified=iso_avc_copy)
+                    reframed = media.reframed_video(info)
+                    if iso_avc_copy or reframed:
+                        media.verify_avc_payload(source, temporary, run_aux, info['codec'], info)
+                    media.verify_copy(info, verified, encode_settings, source_stats, after,
+                                      avc_payload_verified=iso_avc_copy, video_payload_verified=reframed)
                 elif repack:
-                    for kind in ('audio', 'subtitle'):
-                        for a, b in zip(tracks.selected(info, settings, kind), [s for s in verified['streams'] if s['codec_type'] == kind]):
-                            a_index, b_index = str(a['index']), str(b['index'])
-                            if source_stats['hashes'].get(a_index) != after['hashes'].get(b_index):
-                                raise ValueError(f'La pista {kind} copiada ha cambiado durante la restauración HDR.')
-                            a_times = source_stats['timestamps'].get(a_index, [])
-                            b_times = after['timestamps'].get(b_index, [])
-                            a_anchor = min(source_stats['timestamps'].get(str(info['video_index']), [0]))
-                            b_anchor = min(after['timestamps'].get(str(verified['video_index']), [0]))
-                            if not hdr.timeline_matches(a_times, b_times, a_anchor, b_anchor, .003):
-                                raise ValueError(f'La pista {kind} ha cambiado de sincronización durante la restauración HDR.')
+                    media.verify_retained_tracks(info, verified, settings, source_stats, after)
+                elif profiles.operation(settings) == 'recompress':
+                    media.verify_frames(info, verified, source_stats, after, decoded)
+                if not copy_mode:
+                    media.verify_length(info, verified, source_stats, after, decoded)
+                    if not repack:
+                        media.verify_tracks(info, verified, settings, source_stats, after, decoded)
                 savings = {}
                 for kind in ('video', 'audio', 'subtitle'):
                     a = sum(source_stats['sizes'].get(str(s['index']), 0) for s in info['streams'] if s['codec_type'] == kind)
@@ -1591,7 +2117,7 @@ class Engine:
                     if before_rate and after_rate and after_rate > before_rate:
                         reason = 'el bitrate de vídeo supera al original.'
                 if reason and not iso_encoding:
-                    self.update(ident, state='skipped', finished=time.time(), info=json.dumps(info),
+                    self.settle(ident, state='skipped', finished=time.time(), info=json.dumps(info),
                                 resolved=json.dumps(resolved), detail='Omitido: ' + reason)
                     return
                 if iso_encoding:
@@ -1621,47 +2147,53 @@ class Engine:
                     detail += ' · Objetivo de compresión no alcanzado'
                 if reason:
                     detail += ' · ' + reason
+            if resolved.get('skipped_tracks'):
+                detail += ' · ' + resolved['skipped_tracks']
+            # A power cut must not leave a short file recorded as complete.
+            storage.flush(temporary)
             with self.lock:
                 if ident in self.cancelled or self.stop.is_set():
                     return
-                # Exclusive publication: a concurrently created output is never overwritten.
-                output = self.publish_output(temporary, output, numbered_version)
-                temporary.unlink()
-                self.update(ident, state='completed', progress=100, output=str(output), finished=time.time(),
-                            output_size=output.stat().st_size, resolved=json.dumps(resolved), info=json.dumps({**info, 'performance': metrics, 'output': {k: verified.get(k) for k in ('width', 'height', 'codec', 'bit_depth', 'hdr', 'fps', 'duration', 'streams', 'dv_profile', 'dv_compatibility_id', 'dv_el_present', 'hdr10plus')}}),
-                            detail=detail)
+                # The complete record goes first: a stop during publication loses neither
+                # the file nor its details. Existing files are never overwritten.
+                record = {'output_size': temporary.stat().st_size, 'resolved': json.dumps(resolved), 'detail': detail,
+                          'info': json.dumps({**info, 'performance': metrics, 'output': {k: verified.get(k) for k in ('width', 'height', 'codec', 'bit_depth', 'hdr', 'fps', 'duration', 'streams', 'dv_profile', 'dv_compatibility_id', 'dv_el_present', 'hdr10plus')}})}
+                output = self.publish_output(temporary, output, numbered_version,
+                                             lambda path: self.update(ident, output=str(path), **record))
+                self.flush_folder(output.parent)
+                self.update(ident, state='completed', progress=100, finished=time.time())
             completed_full = not sample
         except Exception as exc:
             if ident not in self.cancelled and not self.stop.is_set():
-                self.update(ident, state='failed', finished=time.time(), detail=str(exc)[-2200:])
+                if isinstance(exc, perceptual.NoTemporarySpace) and self.wait_for_temporary_space(ident, exc.required):
+                    pass
+                elif reason := self.folders_reason():
+                    self.requeue(ident, reason)
+                elif isinstance(exc, WaitForSpace) or (self.output_free() or 0) < storage.MARGIN:
+                    self.wait_for_space(ident)
+                else:
+                    self.settle(ident, state='failed', finished=time.time(), output=None, output_size=0,
+                                detail=str(exc)[-2200:])
         finally:
-            if temporary and temporary.exists():
-                temporary.unlink()
-            if metadata_work is not None:
-                metadata_work.cleanup()
-            if iso_work is not None:
-                iso_work.cleanup()
+            self.discard_work(ident, temporary, metadata_work, iso_work)
             with self.lock:
-                process = self.active.get(ident, {}).get('process')
-                if process and process.poll() is None:
-                    process.kill()
-                    process.wait()
                 if completed_full:
                     self.enriching.add(ident)
                 self.active.pop(ident, None)
                 self.reservations.pop(ident, None)
-                row = self.db.execute('SELECT state FROM jobs WHERE id=?', (ident,)).fetchone()
-                if reference_dir and (not row or row['state'] != 'completed'):
-                    shutil.rmtree(reference_dir, ignore_errors=True)
-                if not row or row['state'] != 'queued':
-                    self.route_failures.pop(ident, None)
-                if self.stop.is_set() and ident not in self.cancelled and row and row['state']!='completed':
-                    self.update(ident, state='interrupted', finished=time.time(), detail='Interrumpido al detener el servicio; puedes reintentar.')
-                if ident in self.discarded_samples:
-                    try:
+                try:
+                    row = self.db.execute('SELECT state FROM jobs WHERE id=?', (ident,)).fetchone()
+                    if reference_dir and (not row or row['state'] != 'completed'):
+                        shutil.rmtree(reference_dir, ignore_errors=True)
+                    if not row or row['state'] != 'queued':
+                        self.forget_waits(ident)
+                    if row and row['state'] in ('completed', 'skipped'):
+                        (self.data / f'{ident}.log').unlink(missing_ok=True)
+                    if ident in self.discarded_samples:
                         self.discard_sample(ident)
-                    except OSError:
-                        pass
+                except (OSError, sqlite3.Error):
+                    log.warning('Could not clean up job %s', ident, exc_info=True)
+            self.wake.set()
             # Enrichment runs after releasing the encoder's physical GPU slot.
             try:
                 if completed_full and not self.stop.is_set():
@@ -1674,83 +2206,284 @@ class Engine:
                     self.enriching.discard(ident)
                     self.worker_threads.discard(threading.current_thread())
 
-    def dispatch_once(self):
-        """Claim jobs atomically, one slot per physical card, never one per API."""
+    def discard_work(self, ident, temporary, *folders):
+        """Stop the encoder and delete partial files. A folder that does not answer must not keep the card."""
+        def stop():
+            process = self.active.get(ident, {}).get('process')
+            if process and process.poll() is None:
+                process.kill()
+                process.wait(timeout=10)
+        steps = [stop, *([lambda: temporary.unlink(missing_ok=True)] if temporary else []),
+                 *(folder.cleanup for folder in folders if folder)]
+        for step in steps:
+            try:
+                step()
+            except Exception:
+                log.warning('Could not clean up job %s', ident, exc_info=True)
+
+    def physical_cards(self):
+        """One engine per physical card, including cards whose encoders failed the check."""
+        cards = {}
+        for engine in [*self.gpu.get('backends', []), *self.gpu.get('diagnostics', [])]:
+            if engine.get('codecs') or engine.get('vendor'):
+                cards.setdefault(media.gpu_id(engine), engine)
+        return cards
+
+    def usable_cards(self):
+        return ({media.gpu_id(engine) for engine in self.gpu.get('backends', [])}
+                - set(self.control['disabled_gpus']) - self.unavailable.keys())
+
+    def idle_cards(self):
+        """Free cards and how many of them may start under the parallel limit."""
+        busy = {media.gpu_id(value['engine']) for value in self.active.values() if value.get('engine')}
+        idle = self.usable_cards() - busy
+        limit = int(self.settings.get('max_parallel', 0))
+        return idle, max(0, min(len(idle), limit - len(busy))) if limit else len(idle)
+
+    def gpu_slots(self):
         with self.lock:
-            if self.checking_gpu or self.calibrating:
+            busy = {media.gpu_id(value['engine']): ident for ident, value in self.active.items() if value.get('engine')}
+            working = {media.gpu_id(engine) for engine in self.gpu.get('backends', [])}
+            slots = []
+            for card, engine in self.physical_cards().items():
+                lost = self.unavailable.get(card)
+                state, reason = ('busy' if card in busy else 'idle'), ''
+                if card in self.control['disabled_gpus']:
+                    state, reason = 'disabled', 'Reservada para otros usos.'
+                elif self.checking_gpu or self.calibrating or lost and lost['checking']:
+                    state, reason = 'checking', 'Calibración en curso.' if self.calibrating else 'Comprobación en curso.'
+                elif lost:
+                    state, reason = 'unavailable', 'La GPU no responde. Se comprueba cada pocos minutos.'
+                elif card not in working:
+                    state, reason = 'unavailable', 'La GPU no supera la prueba de codificación.'
+                slots.append({'gpu_id': card, 'name': engine.get('name') or card,
+                              'vendor': engine.get('vendor') or {'nvenc': 'NVIDIA', 'qsv': 'Intel'}.get(engine['id'], ''),
+                              'state': state, 'job_id': busy.get(card), 'reason': reason})
+            return slots
+
+    def routes(self, ident, settings, info):
+        """Compatible engines of the chosen cards, without the routes that already failed."""
+        chosen = policy.gpu_selection(settings)
+        gpu = {**self.gpu, 'backends': [engine for engine in self.gpu.get('backends', [])
+                                        if not chosen or media.gpu_id(engine) in chosen]}
+        failures = self.route_failures.get(ident, {})
+        return gpu, [engine for engine in media.compatible_engines(settings, gpu, info)
+                     if (media.gpu_id(engine), engine['id']) not in failures]
+
+    def no_route(self, ident, settings, info, gpu):
+        """Why no engine accepts a job: a final failure, or a condition worth waiting for."""
+        failures = self.route_failures.get(ident, {})
+        chosen = policy.gpu_selection(settings)
+        if chosen and not gpu['backends']:
+            self.missing_cards.update(chosen)
+            return None, 'No se detectan las GPU elegidas para el trabajo.'
+        def compatible_with(**memory):
+            engines = [{**engine, **memory} for engine in gpu['backends']]
+            return any((media.gpu_id(engine), engine['id']) not in failures
+                       for engine in media.compatible_engines(settings, {**gpu, 'backends': engines}, info))
+        if compatible_with(memory_free=True):
+            return None, 'La GPU no tiene memoria libre suficiente para el trabajo.'
+        if failures:
+            return 'Ninguna GPU supera la ruta completa de vídeo. ' + ' | '.join(failures.values()), None
+        # Without a bus address the engine is judged only by its features.
+        if compatible_with(pci_bus=None):
+            return 'El vídeo necesita más memoria de la que tiene la GPU. Elige otra GPU o cambia el perfil.', None
+        return media.incompatibility_reason(settings, gpu, info), None
+
+    def card_reason(self, engines):
+        """Why none of these compatible engines can start; empty when they are only busy."""
+        cards = {media.gpu_id(engine) for engine in engines}
+        if cards & self.usable_cards():
+            return ''
+        if not self.physical_cards().keys() - set(self.control['disabled_gpus']):
+            return 'Todas las GPU están reservadas.'
+        if cards & self.unavailable.keys() - set(self.control['disabled_gpus']):
+            return 'La GPU no responde. Se comprueba cada pocos minutos.'
+        return 'Las GPU compatibles con el trabajo están reservadas.'
+
+    def iso_reason(self, codec):
+        """Why a title cannot be extracted yet. Only the extracted title tells which ISO profile applies."""
+        choices = [profile for profile in self.iso_profiles() if policy.accepts_codec(profile, codec)]
+        if not choices or any(profiles.operation(profile) == 'copy' for profile in choices):
+            return ''
+        general = policy.gpu_selection(self.settings)
+        cards = [profile.get('gpus', general) for profile in choices]
+        wanted = set().union(*cards)
+        engines = [engine for engine in self.gpu['backends'] if not all(cards) or media.gpu_id(engine) in wanted]
+        if engines:
+            return self.card_reason(engines)
+        self.missing_cards.update(wanted)
+        return 'No se detectan las GPU elegidas para el trabajo.'
+
+    def serve_iso(self):
+        """An extracted title goes before queued jobs, so a long queue cannot hold it back."""
+        for ident, value in self.active.items():
+            if value.get('wants') and not value['engine']:
+                idle, capacity = self.idle_cards()
+                engines = self.routes(ident, *value['wants'])[1] if capacity else []
+                value['engine'] = next((engine for engine in engines if media.gpu_id(engine) in idle), None)
+
+    @staticmethod
+    def job_settings(stored, kind):
+        settings = {**DEFAULTS, **stored}
+        if kind != 'sample':
+            settings['perceptual_trial'] = perceptual.enabled(settings) and not settings.get('_fixed_perceptual')
+        return settings
+
+    def queued_job(self, ident):
+        job = self.queue_cache.get(ident)
+        if job is None:
+            row = self.db.execute('SELECT source,settings,info,input_size,kind FROM jobs WHERE id=?', (ident,)).fetchone()
+            job = self.queue_cache[ident] = {'source': row['source'], 'size': row['input_size'] or 0,
+                                             'settings': self.job_settings(json.loads(row['settings']), row['kind']),
+                                             'info': json.loads(row['info'])}
+        return job
+
+    def launch(self, ident, name, detail, engine=None, required=0, **slot):
+        """Start one claimed job. An error releases its slot and leaves it queued."""
+        job = dict(self.db.execute('SELECT * FROM jobs WHERE id=?', (ident,)).fetchone())
+        backend = {'backend': engine['id'] if engine else 'copy'} if not slot.get('iso') else {}
+        thread = threading.Thread(target=self.execute, args=(job, engine), daemon=True, name=name + '-' + ident[:8])
+        self.cancelled.discard(ident)
+        self.active[ident] = {'engine': engine, 'process': None, **slot}
+        self.reservations[ident] = required
+        try:
+            self.update(ident, state='running', started=time.time(), detail=detail, **backend,
+                        gpu_id=media.gpu_id(engine) if engine else None,
+                        gpu_name=engine.get('name', media.gpu_id(engine)) if engine else None)
+            self.worker_threads.add(thread)
+            thread.start()
+        except Exception:
+            self.active.pop(ident, None)
+            self.reservations.pop(ident, None)
+            self.worker_threads.discard(thread)
+            self.update(ident, state='queued', started=None)
+            raise
+
+    def dispatch_once(self):
+        """Fill the free cards in order of arrival, one job per physical card and never one per API."""
+        with self.lock:
+            # Pausing holds the conversions; a comparison is something the user is waiting for.
+            queued = "SELECT id FROM jobs WHERE state='queued'" if not self.control['paused'] else (
+                "SELECT id FROM jobs WHERE state='queued' AND kind='sample'")
+            waiting = self.db.execute(queued + ' LIMIT 1').fetchone()
+        # A share can take long to answer, so it is not read with the lock.
+        unavailable = self.folders_reason() if waiting else ''
+        with self.lock:
+            if self.checking_gpu or self.calibrating or self.stop.is_set():
                 return
-            if any(value.get('iso') and not value.get('engine') and not value.get('copy')
-                   for value in self.active.values()):
+            self.serve_iso()
+            if self.control['paused'] and not waiting:
                 return
-            busy = {media.gpu_id(value['engine']) for value in self.active.values() if value.get('engine')}
-            slots = max(0, int(self.settings.get('max_parallel', 2)) - len(busy))
-            copy_busy = any(value.get('copy') for value in self.active.values())
-            rows = self.db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY created").fetchall()
-            for row in rows:
-                if self.stop.is_set():
+            if unavailable:
+                self.blocked = (waiting['id'], unavailable)
+                return
+            idle, capacity = self.idle_cards()
+            copying = any(value.get('copy') for value in self.active.values())
+            extracting = any(value.get('iso') and not value.get('engine') for value in self.active.values())
+            iso_copies = all(profiles.operation(profile) == 'copy' for profile in self.iso_profiles())
+            assigned = {}
+            blocked = None
+            examined = False
+            usage = None
+
+            def assign(item, visited):
+                cards = [card for card in dict.fromkeys(media.gpu_id(engine) for engine in item['engines']) if card in idle]
+                for card in cards:
+                    if card not in assigned:
+                        assigned[card] = item
+                        return True
+                # An earlier job moves to another compatible card when that lets a later one start.
+                for card in cards:
+                    if card not in visited:
+                        visited.add(card)
+                        if assign(assigned[card], visited):
+                            assigned[card] = item
+                            return True
+                return False
+
+            ids = [row['id'] for row in self.db.execute(queued + ' ORDER BY created,rowid')]
+            self.queue_cache = {ident: self.queue_cache[ident] for ident in ids if ident in self.queue_cache}
+            for order, ident in enumerate(ids):
+                room = len(assigned) < capacity
+                if copying and not room and examined:
                     break
-                job = dict(row)
-                ident = job['id']
                 if ident in self.active:
                     continue
-                settings = {**DEFAULTS, **json.loads(job['settings'])}
+                job = self.queued_job(ident)
+                settings, info = job['settings'], job['info']
                 disc = settings.get('_iso')
-                if not self.gpu['ready'] and not (disc and disc['action'] == 'extract'):
+                extract = bool(disc and disc['action'] == 'extract')
+                copy = extract or not disc and profiles.operation(settings) == 'copy'
+                if copy and copying or disc and extracting:
                     continue
-                if disc:
-                    if any(value.get('iso') for value in self.active.values()):
-                        continue
-                    extracting = disc['action'] == 'extract'
-                    if (extracting and copy_busy) or (not extracting and self.active):
-                        continue
-                    self.active[ident] = {'engine': None, 'iso': True, 'copy': extracting, 'process': None}
-                    self.update(ident, state='running', started=time.time(), detail='Preparando extracción ISO…')
-                    thread = threading.Thread(target=self.execute, args=(job,), daemon=True, name='iso-' + ident[:8])
-                    self.worker_threads.add(thread)
-                    thread.start()
-                    break
-                if profiles.operation(settings) == 'copy':
-                    if copy_busy:
-                        continue
-                    self.active[ident] = {'engine': None, 'copy': True, 'process': None}
-                    self.update(ident, state='running', started=time.time(), gpu_id=None, gpu_name=None,
-                                backend='copy', detail='Preparando copia directa…')
-                    thread = threading.Thread(target=self.execute, args=(job, None), daemon=True, name='copy-' + ident[:8])
-                    self.worker_threads.add(thread)
-                    copy_busy = True
-                    thread.start()
+                needs_card = not copy and not (disc and iso_copies)
+                if needs_card and not room and examined:
                     continue
-                if not slots:
+                if needs_card and not self.gpu['ready']:
+                    examined = True
+                    self.missing_cards.add('auto')
+                    blocked = blocked or (ident, self.gpu['error'])
                     continue
-                info = json.loads(job['info'])
-                if profiles.operation(settings) == 'recompress' and not info:
-                    try:
-                        info = self.inspect(self.resolve_source(job['source']))
+                engines = None
+                if needs_card and (not disc or ident in self.card_waits):
+                    examined = True
+                    settings, info = self.card_waits.get(ident, (settings, info))
+                    if not info and profiles.operation(settings) == 'recompress':
+                        try:
+                            info = self.inspect(self.resolve_source(job['source']))
+                        except (OSError, ValueError) as exc:
+                            if self.folders_reason():
+                                continue
+                            self.update(ident, state='failed', finished=time.time(), detail=str(exc)[-2000:])
+                            continue
                         self.update(ident, info=json.dumps(info))
-                        job['info'] = json.dumps(info)
-                    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
-                        self.update(ident, state='failed', finished=time.time(), detail=str(exc)[-2000:])
+                    gpu, engines = self.routes(ident, settings, info)
+                    failure, reason = (None, self.card_reason(engines)) if engines else self.no_route(ident, settings, info, gpu)
+                    if failure:
+                        self.update(ident, state='failed', finished=time.time(), detail=failure[:2400])
+                        self.forget_waits(ident)
                         continue
-                failures = self.route_failures.get(ident, {})
-                engines = [engine for engine in media.compatible_engines(settings, self.gpu, info)
-                           if (media.gpu_id(engine), engine['id']) not in failures]
-                if not engines:
-                    detail = ('Ninguna GPU supera la ruta completa de vídeo. ' + ' | '.join(failures.values())
-                              if failures else media.incompatibility_reason(settings, self.gpu, json.loads(job['info'])))
-                    self.update(ident, state='failed', finished=time.time(), detail=detail[:2400])
-                    self.route_failures.pop(ident, None)
+                    if reason:
+                        blocked = blocked or (ident, reason)
+                        continue
+                elif needs_card and (reason := self.iso_reason(info.get('codec', 'other'))):
+                    examined = True
+                    blocked = blocked or (ident, reason)
                     continue
-                engine = next((engine for engine in engines if media.gpu_id(engine) not in busy), None)
-                if engine is None:
+                if needs_card and not room:
                     continue
-                self.active[ident] = {'engine': engine, 'process': None}
-                self.update(ident, state='running', started=time.time(), gpu_id=media.gpu_id(engine),
-                            gpu_name=engine.get('name', media.gpu_id(engine)), backend=engine['id'], detail='Preparando GPU…')
-                thread = threading.Thread(target=self.execute, args=(job, engine), daemon=True, name='encode-' + ident[:8])
-                self.worker_threads.add(thread)
-                busy.add(media.gpu_id(engine))
-                slots -= 1
-                thread.start()
+                required = self.space_waits.get(ident) or self.output_space(settings, info, job['size'])
+                if usage is None:
+                    usage, free = self.free_space()
+                if required > usage.total:
+                    self.update(ident, state='failed', finished=time.time(), detail=(
+                        f'El trabajo necesita {telegram.size(required)} libres y la carpeta de salida tiene '
+                        f'{telegram.size(usage.total)} en total ({telegram.size(usage.free)} libres).'))
+                    continue
+                if required > free:
+                    blocked = blocked or (ident, self.space_reason(required, free))
+                    continue
+                if self.temporary_waits.get(ident, 0) > shutil.disk_usage(tempfile.gettempdir()).free:
+                    blocked = blocked or (ident, 'No hay espacio libre suficiente para el análisis perceptual.')
+                    continue
+                if copy:
+                    copying = True
+                    extracting = extracting or extract
+                    self.launch(ident, 'iso' if extract else 'copy',
+                                'Preparando extracción ISO…' if extract else 'Preparando copia directa…',
+                                required=required, copy=True, **({'iso': True} if extract else {}))
+                elif disc:
+                    # The title takes a card once extracted; until then other jobs may use them all.
+                    extracting = True
+                    self.launch(ident, 'iso', 'Preparando extracción ISO…', required=required, iso=True, copy=False)
+                elif not assign({'ident': ident, 'order': order, 'engines': engines, 'required': required}, set()):
+                    continue
+                free -= required
+            self.blocked = blocked
+            for card, item in sorted(assigned.items(), key=lambda pair: pair[1]['order']):
+                engine = next(engine for engine in item['engines'] if media.gpu_id(engine) == card)
+                self.launch(item['ident'], 'encode', 'Preparando GPU…', engine=engine, required=item['required'])
 
     def calibration_snapshot(self):
         with self.lock:
@@ -1763,13 +2496,13 @@ class Engine:
         """Use inspected media and history before probing a bounded set of new files."""
         with self.lock:
             recent = self.db.execute("SELECT source,source_fingerprint,info FROM jobs ORDER BY created DESC LIMIT 300").fetchall()
-            cached = list(self.probe_cache.items())
+            cached = self.db.execute('SELECT path,size,mtime,info FROM analysis WHERE info IS NOT NULL LIMIT 300').fetchall()
         sources = {}
         def add(relative, info, fingerprint=None, stat_key=None):
             try:
                 path = self.resolve_source(relative)
                 stat = path.stat()
-                if path in sources or time.time()-stat.st_mtime < 30:
+                if path in sources or not self.settled(path, stat):
                     return
                 if fingerprint and fingerprint != hashlib.sha256(f'{path}:{stat.st_size}:{stat.st_mtime_ns}'.encode()).hexdigest():
                     return
@@ -1782,12 +2515,12 @@ class Engine:
         for row in recent:
             if row['source_fingerprint']:
                 add(row['source'],json.loads(row['info'] or '{}'),row['source_fingerprint'])
-        for key,info in cached:
+        for row in cached:
             try:
-                relative = str(Path(key[0]).relative_to(self.source))
+                relative = str(Path(row['path']).relative_to(self.source))
             except ValueError:
                 continue
-            add(relative,info,stat_key=key)
+            add(relative,json.loads(row['info']),stat_key=(row['path'],row['size'],row['mtime']))
         missing = {'sdr','hdr','dv'} - {calibration.source_kind(i) for i in sources.values()}
         if missing:
             # Fresh installations may not have an inventory or completed jobs.
@@ -1824,7 +2557,8 @@ class Engine:
                 raise ValueError('Espera a que las GPU estén libres para calibrarlas.')
             if not self.gpu['ready'] or not perceptual.available():
                 raise ValueError('La calibración requiere una GPU y VMAF disponibles.')
-            cards = [card for card in self.gpu['backends'] if gpu_id in ('auto', media.gpu_id(card))]
+            usable = self.usable_cards()
+            cards = [card for card in self.gpu['backends'] if gpu_id in ('auto', media.gpu_id(card)) and media.gpu_id(card) in usable]
             if not cards:
                 raise ValueError('La GPU seleccionada no está disponible.')
             self.calibrating = True
@@ -1947,6 +2681,68 @@ class Engine:
             return {**check, 'steps': steps,
                     'completed': sum(step['state'] != 'running' for step in steps)}
 
+    def redetect_gpu(self):
+        """Look for the missing cards in the background while the others keep working."""
+        with self.lock:
+            if self.redetecting or self.checking_gpu or self.calibrating:
+                return
+            thread = threading.Thread(target=self.find_cards, args=(set(self.missing_cards),), daemon=True, name='gpu-detection')
+            thread.start()
+            self.worker_threads.add(thread)
+            self.redetecting = True
+
+    def find_cards(self, wanted):
+        try:
+            if self.card_returned(wanted):
+                found = media.detect_gpu()
+                with self.lock:
+                    if found['ready']:
+                        self.gpu = calibration.attach(self.add_cards(found), self.calibrations)
+        except Exception:
+            log.exception('Could not look for the missing GPUs')
+        finally:
+            with self.lock:
+                self.redetecting = False
+                self.missing_cards.clear()
+                self.last_detection = time.monotonic()
+                self.worker_threads.discard(threading.current_thread())
+            self.wake.set()
+
+    def card_returned(self, wanted):
+        """Whether a missing card may work now. The complete check also tests the busy cards, so it needs a reason."""
+        with self.lock:
+            gpu = self.gpu
+        if not gpu['backends']:
+            return True
+        devices = hardware.nvidia_cards(hardware.inventory(timeout=hardware.DETECTION_TIMEOUT)['devices'])
+        present = wanted & {'pci:' + device['pci_bus'] if device.get('pci_bus') else device['device'] for device in devices}
+        failed = [engine for engine in gpu.get('diagnostics', []) if media.gpu_id(engine) in present]
+        if present - {media.gpu_id(engine) for engine in failed}:
+            return True
+        for engine in failed:
+            for codec in media.CODECS:
+                try:
+                    media.probe_engine(engine, codec)
+                    return True
+                except (OSError, ValueError, subprocess.TimeoutExpired):
+                    continue
+        return False
+
+    def add_cards(self, found):
+        """Add the new cards. The ones already in use keep their results and only change position."""
+        known = {(media.gpu_id(engine), engine['id']): engine for engine in self.gpu['backends']}
+        tested = []
+        for engine in found['diagnostics']:
+            if earlier := known.pop((media.gpu_id(engine), engine['id']), None):
+                # A new card of the same model also makes the Vulkan name ambiguous.
+                changing = ('gpu_index', 'device', *(['vulkan_route'] if earlier.get('vulkan_route') == 'name' else []))
+                engine = {**earlier, **{key: engine[key] for key in changing if key in engine}}
+            tested.append(engine)
+        tested.extend(known.values())
+        backends = [engine for engine in tested if engine['codecs']]
+        return {**found, 'diagnostics': tested, 'backends': backends,
+                'device_count': len({media.gpu_id(engine) for engine in backends})}
+
     def recheck_gpu(self):
         with self.lock:
             if self.active or self.checking_gpu or self.calibrating:
@@ -1958,6 +2754,7 @@ class Engine:
             gpu = media.detect_gpu(report=self.gpu_check_event)
             with self.lock:
                 self.gpu = calibration.attach(gpu, self.calibrations)
+                self.unavailable.clear()
                 self.gpu_check.update(state='completed', ready=gpu['ready'],
                                       device_count=gpu.get('device_count', 0), error=gpu.get('error', ''))
             return gpu
@@ -1972,6 +2769,8 @@ class Engine:
             with self.lock:
                 self.gpu_check['finished'] = time.time()
                 self.checking_gpu = False
+                self.last_detection = time.monotonic()
+            self.wake.set()
 
     def process_snapshot(self):
         with self.lock:
@@ -1986,31 +2785,101 @@ class Engine:
                     for ident, value in self.active.items()
                     if value.get('engine') and value.get('process') and value['process'].poll() is None]
 
-    def work(self):
-        self.cleanup_samples(all_samples=True)
+    def clean_leftovers(self, known):
+        """Remove what an abrupt stop left behind, only for jobs of this application."""
+        try:
+            storage.clean_temporary(self.started)
+            storage.clean_output(self.destination, known, self.active, self.lock)
+            with self.lock:
+                states = {row['id']: row['state'] for row in self.db.execute('SELECT id,state FROM jobs')}
+            for path in self.data.glob('*.log'):
+                if re.fullmatch(r'[a-f0-9]{32}', path.stem) and (
+                        states.get(path.stem) in ('completed', 'skipped') or path.stat().st_mtime < self.started - LOG_SECONDS):
+                    path.unlink()
+        except Exception:
+            log.exception('Could not clean the leftovers of earlier jobs')
+        finally:
+            with self.lock:
+                self.worker_threads.discard(threading.current_thread())
+
+    def recover_orphans(self):
+        """Release jobs whose thread ended without being able to record it."""
+        with self.lock:
+            for row in self.db.execute("SELECT id FROM jobs WHERE state='running'").fetchall():
+                if row['id'] not in self.active:
+                    self.update(row['id'], state='interrupted', finished=time.time(), output=None, output_size=0,
+                                detail='Interrumpido por un error interno; puedes reintentar.')
+
+    def start_work(self):
+        with self.lock:
+            known = {row['id'] for row in self.db.execute('SELECT id FROM jobs')}
+            thread = threading.Thread(target=self.clean_leftovers, args=(known,), daemon=True, name='leftovers')
+            self.worker_threads.add(thread)
+            thread.start()
+        try:
+            self.cleanup_samples(all_samples=True)
+        except sqlite3.Error:
+            log.exception('Could not discard earlier samples')
         try:
             self.recheck_gpu()
         except ValueError:
             # A request can already be checking GPUs while the worker starts.
             pass
-        last_scan = None
-        last_cleanup = time.monotonic()
+
+    def work_once(self, times):
+        now = time.monotonic()
+        if now - times['cleanup'] >= 60:
+            times['cleanup'] = now
+            self.cleanup_samples()
+            self.recover_orphans()
+        self.recheck_cards()
+        if self.settings['automatic'] and not self.gpu['ready'] and any(
+                profiles.operation(profile) != 'copy' for profile in self.active_profiles()):
+            # Nothing is queued without a GPU, so no job asks for one.
+            self.missing_cards.add('auto')
+        if self.missing_cards and now - self.last_detection >= DETECTION_SECONDS:
+            self.redetect_gpu()
+        try:
+            self.require_gpu()
+            ready = self.settings['automatic']
+        except GpuRequired:
+            ready = False
+        if not ready:
+            times['scan'] = None
+        elif (times['scan'] is None or now - times['scan'] >= 30) and not self.scan_lock.locked():
+            with self.lock:
+                worker = threading.Thread(target=self.automatic_scan, daemon=True, name='automatic-scan')
+                self.worker_threads.add(worker)
+                worker.start()
+            times['scan'] = now
+        self.dispatch_once()
+
+    def work(self):
+        times = {'cleanup': time.monotonic(), 'scan': None}
+        started = False
         while not self.stop.is_set():
-            if time.monotonic()-last_cleanup >= 60:
-                self.cleanup_samples()
-                last_cleanup = time.monotonic()
-            if not self.settings['automatic'] or not self.gpu['ready']:
-                last_scan = None
-            elif (last_scan is None or time.monotonic() - last_scan >= 30) and not self.scan_lock.locked():
-                with self.lock:
-                    worker = threading.Thread(target=self.automatic_scan, daemon=True, name='automatic-scan')
-                    self.worker_threads.add(worker)
-                    worker.start()
-                last_scan = time.monotonic()
-            self.dispatch_once()
+            self.wake.clear()
+            try:
+                if not started:
+                    started = True
+                    self.start_work()
+                self.work_once(times)
+            except Exception:
+                # The queue has to outlive a full disk or any other unexpected error.
+                log.exception('Queue worker failed; trying again')
+                self.stop.wait(5)
+                continue
+            # Changes wake the queue at once. The interval covers free space and memory.
             self.stop.wait(.25)
+            self.wake.wait(2)
+
+    def alive(self):
+        return all(thread is not None and thread.is_alive() for thread in (self.thread, self.notification_thread))
 
     def start(self):
+        if self.control['new_install']:
+            self.configure(NEW_INSTALL)
+            self.save_control(new_install=False)
         self.thread = threading.Thread(target=self.work, daemon=True)
         self.thread.start()
         self.notification_thread = threading.Thread(target=telegram.work, args=(self,), daemon=True)
@@ -2018,6 +2887,7 @@ class Engine:
 
     def close(self):
         self.stop.set()
+        self.wake.set()
         with self.lock:
             processes = [value['process'] for value in self.active.values() if value.get('process')]
             if self.calibration_process:
@@ -2032,9 +2902,9 @@ class Engine:
                 process.wait(timeout=max(.1, deadline - time.monotonic()))
             except subprocess.TimeoutExpired:
                 process.kill()
-        self.thread.join(timeout=20)
-        self.notification_thread.join(timeout=20)
-        for thread in workers:
-            thread.join(timeout=20)
-        if not self.thread.is_alive() and not self.notification_thread.is_alive() and not any(thread.is_alive() for thread in workers):
+        deadline = time.monotonic() + 15
+        threads = [self.thread, self.notification_thread, *workers]
+        for thread in threads:
+            thread.join(timeout=max(.1, deadline - time.monotonic()))
+        if not any(thread.is_alive() for thread in threads):
             self.db.close()

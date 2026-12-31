@@ -1,0 +1,14 @@
+{#- Material adds the navigation title as a heading. The home pages open without a visible one. -#}
+{% include "partials/tags.html" %}
+{% include "partials/actions.html" %}
+{% if "\u003ch1" not in page.content %}
+  {% if page.is_homepage or page.url.rstrip('/') == config.theme.language %}
+    <h1 class="visually-hidden">{{ config.site_name }}</h1>
+  {% else %}
+    <h1>{{ page.title | d(config.site_name, true)}}</h1>
+  {% endif %}
+{% endif %}
+{{ page.content }}
+{% include "partials/source-file.html" %}
+{% include "partials/feedback.html" %}
+{% include "partials/comments.html" %}

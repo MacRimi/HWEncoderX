@@ -27,7 +27,7 @@ Run HWEncoderX on Docker or as a native LXC with ProxMenux OCI manager Apps. Cho
 
 ![HWEncoderX Activity view with two GPUs processing video and one job waiting](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/images/workspace-v4.png)
 
-*Activity with example jobs. The size reduction shows the difference between originals and outputs. The originals still occupy disk space.*
+*Activity with example jobs. The size reduction is the difference between originals and outputs. The originals still take up disk space.*
 
 ## What you can do
 
@@ -45,16 +45,16 @@ The interface supports English, Spanish, German, French, Italian, Portuguese, Sl
 
 ## Quick start
 
-Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenux OCI manager Apps](#proxmenux-oci-manager-apps). Both registries publish the same Linux amd64 image under the `latest` tag. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI on the available hardware. Each physical GPU can run one video job at a time.
+Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenux OCI manager Apps](#proxmenux-oci-manager-apps). Both registries publish the same Linux amd64 image under the `latest` tag. HWEncoderX tests Intel Quick Sync, NVIDIA NVENC and VAAPI on the available hardware. Each physical GPU runs one video job at a time, and by default all GPUs work in parallel. You can limit the number of simultaneous jobs, choose which GPUs each rule uses or reserve a GPU for something else.
 
 | Registry | Image |
 | --- | --- |
 | Docker Hub | `macrimi/hwencoderx:latest` |
 | GitHub Container Registry | `ghcr.io/macrimi/hwencoderx:latest` |
 
-The commands below use Docker Hub. To use GHCR, substitute its image reference in `HWENCODERX_IMAGE`, the `docker run` command or the ProxMenux Compose definition.
+The commands below use Docker Hub. To use GHCR, substitute its image reference in `HWENCODERX_IMAGE` or the `docker run` command. The ProxMenux catalog selects the image for you.
 
-The web interface starts without a GPU on Docker and ProxMenux OCI. You can sign in, browse files and configure the app. Video processing waits for a compatible GPU. For Docker, use a Linux host. For `docker run`, start in a new directory. For Compose, first clone the project to get [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) and [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml).
+On both Docker and ProxMenux, the web interface starts without a GPU. You can sign in, browse files, configure the app and use **Keep video**. Converting and recompressing require a compatible GPU. For Docker, use a Linux host. For `docker run`, start in a new directory. For Compose, first clone the project to get [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) and [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml).
 
 ```sh
 git clone https://github.com/MacRimi/HWEncoderX.git
@@ -69,13 +69,13 @@ sudo chown 10001:10001 data/output data/config
 (umask 077; set -C; printf 'HWENCODERX_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env)
 ```
 
-Sign in as `admin` with the password in `.env`. If the file already exists, add `HWENCODERX_ADMIN_PASSWORD` manually for the first start. Use 8–256 characters. The examples publish port 8098 on localhost. To connect from another computer, use the server’s LAN address in place of `127.0.0.1`. For access outside the LAN, use HTTPS through a reverse proxy.
+Sign in as `admin` with the password in `.env`. If the file already exists, add `HWENCODERX_ADMIN_PASSWORD` manually for the first start. Use 8–256 characters. The examples publish port 8098 on localhost. To connect from another computer, use the server’s LAN address in place of `127.0.0.1`. For access from outside the LAN, use HTTPS through a reverse proxy and set `HWENCODERX_SECURE_COOKIES=1`. From then on, you can only sign in over HTTPS.
 
 Mount your originals read-only at `/input`, keep `/output` separate and preserve `/config` across upgrades. UID 10001 needs write access to the last two directories. For NAS storage, check the mount before starting and use the actual paths in `INPUT_PATH` and `OUTPUT_PATH` for Compose or in the `--volume` arguments for `docker run`.
 
 ### Docker Compose
 
-Add `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` to `.env`. See [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) for `BIND_ADDRESS` and the other settings. Set `RENDER_GID` and `VIDEO_GID` to the numeric device groups on your host and `MEDIA_GID` to the group that can read the original files.
+Add `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` to `.env`. See [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) for `BIND_ADDRESS` and the other settings. Set `RENDER_GID` and `VIDEO_GID` to the numeric device groups on your host and `MEDIA_GID` to the group that can read the original files. Compose limits the container to 2 CPU cores and 2 GB of memory. With several GPUs, raise `HWENCODERX_CPUS` and `HWENCODERX_MEMORY`.
 
 To start the web interface, run the base configuration. For Intel or AMD acceleration, also set `COMPOSE_FILE=compose.yaml:compose.dri.yaml` in `.env`. This setting also applies when upgrading an existing Intel/AMD installation to these Compose files.
 
@@ -112,7 +112,7 @@ docker run -d --pull always --name hwencoderx --restart unless-stopped --init \
   --volume "$PWD/data/output:/output" \
   --volume "$PWD/data/config:/config" \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  --cpus 2 --memory 2g --pids-limit 256 \
+  --cpus 2 --memory 2g --pids-limit 512 \
   macrimi/hwencoderx:latest
 ```
 
@@ -131,15 +131,24 @@ docker run -d --pull always --name hwencoderx --restart unless-stopped --init \
   --volume "$PWD/data/output:/output" \
   --volume "$PWD/data/config:/config" \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  --cpus 2 --memory 2g --pids-limit 256 \
+  --cpus 2 --memory 2g --pids-limit 512 \
   macrimi/hwencoderx:latest
 ```
 
 ### ProxMenux OCI manager Apps
 
-On Proxmox VE 9.1 or later, [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/) can install the image as a native LXC. Follow the [ProxMenux installation steps](https://github.com/MacRimi/HWEncoderX/blob/main/docs/guia-hwencoderx.en.md#proxmenux-oci-manager-apps) to import the custom Compose definition, set the initial password, mount the folders and optionally assign a GPU. You can leave the devices empty during setup and add hardware when you are ready to process videos.
+On Proxmox VE 9.1 or later, HWEncoderX is in the catalog of [OCI manager Apps](https://proxmenux.com/en/docs/oci-manager/), which installs it as a native LXC.
 
-Open [http://127.0.0.1:8098](http://127.0.0.1:8098) for local Docker access or use the LXC’s IP address on port 8098 for ProxMenux. Sign in as `admin` and select **GPU acceleration → Check GPU**.
+1. In the ProxMenux menu, open **OCI manager Apps (Technology Preview)**, choose **Search applications** and select HWEncoderX.
+2. Choose **Install with default settings**. The installer asks for the folder with your originals, mounted read-only, and where to store the output.
+3. Under **GPU for video processing**, choose Intel/AMD, NVIDIA or both. The NVIDIA option passes every NVIDIA card in the host to the container and needs the host driver and NVIDIA Container Toolkit. You can also start with **Web interface only (no GPU)**.
+4. Note the address and the generated password for `admin` shown at the end.
+
+In an unprivileged container, the application’s UID 10001 is UID 110001 on the Proxmox host. That user needs read access to the originals and write access to the output. The [user guide](https://github.com/MacRimi/HWEncoderX/blob/main/docs/guia-hwencoderx.en.md#proxmenux-oci-manager-apps) covers every step and the permissions.
+
+To change the GPUs, memory or variables later, open **Manage installed OCI applications**, select HWEncoderX and choose **Modify: edit resources, network, paths and GPU**.
+
+Open [http://127.0.0.1:8098](http://127.0.0.1:8098) for local Docker access or use the LXC’s IP address on port 8098 for ProxMenux. Sign in as `admin` and select **GPU acceleration → Check GPUs**.
 
 ### Administrator accounts
 
@@ -163,6 +172,12 @@ docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 
 ## Update HWEncoderX
 
+Pause the queue and let the videos in progress finish. Updating keeps the settings, queue, accounts and videos. To return to an earlier image, restore the backup of `/config` made before the update.
+
+- **ProxMenux.** Open **Manage installed OCI applications**, select HWEncoderX and choose **Update the image with the saved configuration**. ProxMenux makes a backup first and restores it if the new version does not start.
+- **Docker Compose.** Back up `data/config`, then run `git pull`, `docker compose pull` and `docker compose up -d --no-build`.
+- **docker run.** Back up `data/config`, remove the container and run the same command again.
+
 <a name="upgrade-to-hwencoderx-40"></a>
 
 **From 3.0 to 4.0** — If your old installation uses `:latest`, pause automatic updates until you have prepared the new configuration. To stay on v3, select `macrimi/hwencoderx:3.0` in the old deployment.
@@ -174,13 +189,13 @@ docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 
 To roll back, stop the new container and restart the original container with `docker compose start` in the old project or `docker start hwencoderx`. Keep the old image and settings until you have verified the new installation.
 
-**From an earlier 4.0 image** — Finish active jobs, stop the service and back up the entire `/config` volume. Keep your paths and GPU settings. If you previously signed in with a shared key, replace `HWENCODERX_TOKEN` with `HWENCODERX_ADMIN_PASSWORD` in your deployment and set a new password before starting the new image. Use the updated [Compose files](#docker-compose), recreate the [docker run](#docker-run) container with the same mounts or edit the environment in OCI manager Apps before updating. Sign in as `admin`. If `/config/admins.json` already exists, keep your current accounts.
+**From an earlier 4.0 image** — Finish active jobs, stop the service and back up the entire `/config` volume. Keep your paths and GPU settings. If you previously signed in with a shared key, replace `HWENCODERX_TOKEN` with `HWENCODERX_ADMIN_PASSWORD` in your deployment and set a new password before starting the new image. Use the updated [Compose files](#docker-compose), recreate the [docker run](#docker-run) container with the same mounts or edit **Variables** under **Modify** in OCI manager Apps before updating. Sign in as `admin`. If `/config/admins.json` already exists, keep your current accounts.
 
 ## TMDB access
 
-Both official images include the shared HWEncoderX application key for TMDB. Everyone can look up films and episodes and download artwork without a personal TMDB account or API key. In **Settings → Catalogue and metadata**, use **Check connection** to verify access. The key field appears only when the server has no configured access.
+Both official images include the shared HWEncoderX application key for TMDB. You can look up movies and episodes and download artwork without a personal TMDB account or API key. In **Settings → Catalog and metadata**, use **Test connection** to verify access. The key field appears only when the server has no configured access.
 
-For a local build from source, enter a TMDB application key in **Settings**. The [technical reference](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#catalogue-access) explains how to use a custom credential.
+For a local build from source, enter a TMDB application key in **Settings**. The [technical reference](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#catalog-access) explains how to use a custom credential.
 
 ## Your first conversion
 
@@ -189,7 +204,16 @@ For a local build from source, enter a TMDB application key in **Settings**. The
 3. In **Files**, refresh the folder and choose a video. Compare a scene with **Test settings** or start the job with **Process**.
 4. Follow progress in **Activity**. Open the completed row to inspect the output, including the actual savings and retained tracks.
 
-Rules run from top to bottom. The first matching rule wins. Automatic mode checks for new files every 30 seconds. Turning it off stops discovery while queued jobs continue.
+Rules run from top to bottom. The first matching rule applies. Automatic mode checks for new files every 30 seconds. Turning it off stops discovery while queued jobs continue. **Scan folder** shows how many files will be examined and which profiles apply before adding anything.
+
+## Queue and several GPUs
+
+- **One video per GPU.** All enabled GPUs work at once. In **GPU acceleration** you can limit the number of simultaneous videos or reserve a card for another application. Each rule can use any GPU or only the ones you select.
+- **Unresponsive GPUs.** If a card stops responding, its job returns to the queue and continues on another compatible GPU. The card is checked every few minutes and receives jobs again as soon as it responds.
+- **Queue controls.** Pause and resume the queue, cancel everything that is waiting, or retry all failed jobs in one step. None of this interrupts the videos in progress.
+- **Waiting jobs.** Jobs wait for free space or for a suitable GPU without holding back the others, and **Activity** shows the reason. The whole queue waits while the input folder is empty or not available, or the output folder does not respond. A typical conversion needs 1.2 times the size of the original in the output folder. HEVC in MKV that preserves HDR needs 3.5 times. Perceptual analysis also uses up to 5 GB in the container’s `/tmp`.
+- **Restarts and power cuts.** Waiting jobs stay in the queue. Interrupted conversions start again in automatic mode. Otherwise they appear in **Issues**, ready to be retried.
+- **Safe results.** A file appears in the output folder only after its duration, frames, tracks and HDR metadata have been checked. Existing files are never overwritten.
 
 ## Quality, size and HDR
 
@@ -203,9 +227,11 @@ For standalone videos, HWEncoderX skips a conversion that increases the file siz
 
 For ISO titles, HWEncoderX completes the selected encoding operation and reports missed size or quality targets alongside the verified result. Choose **Keep video** to copy the original video stream and filter the tracks.
 
+Selected tracks are copied without re-encoding. In MKV, LPCM audio from Blu-ray and DVD is stored losslessly as standard PCM, and MP4 text subtitles become SRT. If a track does not fit the container, the job reports which one.
+
 HDR preservation requires a compatible, verified path. Dolby Vision 8.1 and HDR10+ preservation use 10-bit HEVC in MKV. See the [technical reference](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#color-support-and-limits) for supported formats.
 
-The [test bench](https://github.com/MacRimi/HWEncoderX/blob/main/docs/validacion-perfiles-gpu.en.md) covered three GPUs across two systems. The main system used an NVIDIA Quadro P1000 and Intel Alder Lake-P GT1 (UHD Graphics). The second system used an AMD Rembrandt Radeon 680M.
+The [test bench](https://github.com/MacRimi/HWEncoderX/blob/main/docs/validacion-perfiles-gpu.en.md) covered three GPUs in two systems. The main system used an NVIDIA Quadro P1000 and an Intel Alder Lake-P GT1 (UHD Graphics). The second system used an AMD Rembrandt Radeon 680M.
 
 ## Development
 
@@ -228,7 +254,7 @@ To preview the website, install `requirements-docs.txt` and run `python -m mkdoc
 
 [MIT](https://github.com/MacRimi/HWEncoderX/blob/main/LICENSE) · Original project by MacRimi. [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg), VMAF and the other bundled tools retain their own licenses.
 
-HWEncoderX uses the [TMDB](https://www.themoviedb.org/) API for catalogue data and artwork. TMDB does not endorse or certify this project. Catalogue access is optional.
+HWEncoderX uses the [TMDB](https://www.themoviedb.org/) API for catalog data and artwork. TMDB does not endorse or certify this project. Catalog access is optional.
 
 ## ⭐ Support the Project
 

@@ -93,7 +93,7 @@ class QueueTests(unittest.TestCase):
         ident = self.e.enqueue('movie.mkv')
         job = dict(self.e.db.execute('SELECT * FROM jobs WHERE id=?', (ident,)).fetchone())
         engine = GPU['backends'][0]
-        with patch.object(media, 'probe', return_value=INFO), patch.object(media, 'probe_gpu_plan', side_effect=ValueError('unsupported hardware decoder')), patch('hwencoderx.engine.subprocess.Popen') as start:
+        with patch.object(media, 'probe', return_value=INFO), patch.object(media, 'probe_gpu_plan', side_effect=ValueError('unsupported hardware decoder')), patch.object(media, 'probe_engine'), patch('hwencoderx.engine.subprocess.Popen') as start:
             self.e.execute(job, engine)
         start.assert_not_called()
         self.assertEqual(self.e.jobs()[0]['state'], 'queued')
@@ -452,6 +452,72 @@ class QueueTests(unittest.TestCase):
                 self.assertEqual(result['info']['stream_savings']['audio']['reduction'], 2)
                 self.assertTrue(Path(result['output']).is_file())
 
+    def test_the_result_names_the_announced_tracks_without_content(self):
+        video = {'index': 0, 'codec_type': 'video', 'codec_name': 'mpeg2video', 'width': 1920}
+        audio = {'index': 1, 'codec_type': 'audio', 'codec_name': 'mp2', 'sample_rate': '48000'}
+        info = {**INFO, 'codec': 'mpeg2video', 'width': 1920, 'height': 1080, 'fps': 25, 'bit_depth': 8, 'container': 'mpegts',
+                'deep_read': True, 'streams': [video, audio, {**audio, 'index': 2, 'sample_rate': '0'}]}
+        stats = {'sizes': {'0': 2, '1': 1}, 'hashes': {'0': 'video', '1': 'audio'}, 'counts': {'0': 1, '1': 1},
+                 'timestamps': {'0': [0], '1': [0]}}
+        broadcast = self.file.with_name('broadcast.ts')
+        broadcast.write_bytes(b'video')
+        os.utime(broadcast, (1, 1))
+
+        def copy(args, **kwargs):
+            Path(args[-1]).write_bytes(b'abc')
+            return Mock(stdout=[], wait=Mock(return_value=0), poll=Mock(return_value=0))
+
+        for before, expected in ((stats, 'completed'), ({**stats, 'counts': {**stats['counts'], '2': 5}}, 'failed')):
+            with self.subTest(expected), patch.object(media, 'probe', return_value=info) as probe, \
+                    patch.object(self.e, 'analyze_packets', side_effect=[before, stats]) as packets, \
+                    patch('hwencoderx.engine.subprocess.Popen', side_effect=copy), patch('hwencoderx.library.record'):
+                ident = self.e.enqueue(broadcast.name, profile={**DEFAULTS, 'operation': 'copy'}, version=True)
+                job = dict(self.e.db.execute('SELECT * FROM jobs WHERE id=?', (ident,)).fetchone())
+                probe.return_value = {**info, 'container': 'matroska', 'streams': [video, audio]}
+                self.e.execute(job, None)
+                result = next(j for j in self.e.jobs() if j['id'] == ident)
+                self.assertEqual(result['state'], expected, result['detail'])
+                self.assertEqual(sum(call.args[2] != 'output_verification' for call in packets.call_args_list), 1)
+                if expected == 'completed':
+                    skipped = 'Pistas sin contenido en el original, no incluidas: 2.'
+                    self.assertEqual(result['resolved']['skipped_tracks'], skipped)
+                    self.assertTrue(result['detail'].endswith(' · ' + skipped))
+                else:
+                    self.assertIn('pista 2 no conserva', result['detail'])
+
+    def test_hdr_film_is_read_in_full_only_after_the_analysis_accepts_it(self):
+        info = {**INFO, 'codec': 'hevc', 'hdr': 'Dolby Vision', 'dv_profile': 8, 'dv_compatibility_id': 1, 'dv_el_present': False,
+                'hdr10plus': False, 'width': 3840, 'height': 2160, 'fps': 24, 'bit_depth': 10, 'bit_rate': 90_000_000,
+                'color_primaries': 'bt2020', 'color_space': 'bt2020nc', 'color_transfer': 'smpte2084', 'color_range': 'tv',
+                'container': 'matroska', 'streams': [{'index': 0, 'codec_type': 'video', 'codec_name': 'hevc'}]}
+        engine = {**GPU['backends'][0], 'hdr_repack_verified': True, 'pixel_formats': {'hevc': ['nv12', 'p010le']}}
+        adaptive = {**engine, 'id': 'qsv', 'qsv_adaptive_bitrate_formats': {'hevc': ['p010le']}}
+        profile = {**DEFAULTS, 'operation': 'recompress', 'perceptual': True, 'quality_mode': 'disabled', 'limit_mode': 'none'}
+        stats = {'sizes': {'0': 5}, 'counts': {'0': 2}, 'hashes': {}, 'timestamps': {'0': [0, .04]}, 'durations': {'0': .08}}
+        rejected = perceptual.NoCandidate({'selected': {'passed': False}})
+        accepted = (['ffmpeg', '-hwaccel', 'cuda', '-vf', 'scale_cuda', '-progress', 'pipe:1', 'out'], 'nvenc', {**profile, 'color': 'preserve'})
+        for card, outcome, expected in ((engine, rejected, ['analysis']), (engine, accepted, ['analysis', 'packets', 'metadata']),
+                                        (adaptive, rejected, ['packets', 'metadata', 'analysis'])):
+            steps = []
+            def step(name, result):
+                def call(*args, **kwargs):
+                    steps.append(name)
+                    if isinstance(result, Exception):
+                        raise result
+                    return result
+                return call
+            with self.subTest(card=card['id'], expected=expected), patch.object(media, 'probe', return_value=info), \
+                    patch.object(media, 'compatible_engines', return_value=[card]), \
+                    patch.object(perceptual, 'optimize', side_effect=step('analysis', outcome)), \
+                    patch.object(self.e, 'analyze_packets', side_effect=step('packets', stats)), \
+                    patch.object(hdr, 'extract', side_effect=step('metadata', {'rpu': None, 'hdr10plus': None})), \
+                    patch('hwencoderx.engine.subprocess.Popen', side_effect=OSError('encoder reached')):
+                ident = self.e.enqueue('movie.mkv', profile=profile, version=True)
+                self.e.execute(dict(self.e.db.execute('SELECT * FROM jobs WHERE id=?', (ident,)).fetchone()), card)
+                result = next(j for j in self.e.jobs() if j['id'] == ident)
+                self.assertEqual(steps, expected, result['detail'])
+                self.assertEqual(result['state'], 'skipped' if outcome is rejected else 'failed')
+
     def test_estimate_requires_consistent_growth_and_counts_only_retained_tracks(self):
         info = {**INFO, 'duration': 120, 'packet_sizes': {'1': 6000000, '2': 20000000},
                 'streams': [{'index': 0, 'codec_type': 'video'},
@@ -557,7 +623,7 @@ class QueueTests(unittest.TestCase):
             return INFO
         with patch.object(media, 'probe', side_effect=disable):
             self.assertEqual(self.e.scan(automatic=True)['added'], 0)
-        self.e.probe_cache.clear()
+        self.e.db.execute('DELETE FROM analysis')
         def rewrite(path):
             path.write_bytes(b'changed while probing')
             return INFO
@@ -632,11 +698,23 @@ class QueueTests(unittest.TestCase):
     def test_config_and_interrupted_jobs_survive_restart(self):
         self.e.enqueue('movie.mkv')
         self.e.update(self.e.jobs()[0]['id'], state='running')
-        self.e.configure({'automatic': True})
+        self.e.configure({'codec': 'h264'})
         other = Engine(self.base/'config', self.source, self.base/'output')
         self.assertEqual(other.jobs()[0]['state'], 'interrupted')
-        self.assertTrue(other.settings['automatic'])
+        self.assertEqual(other.settings['codec'], 'h264')
         other.db.close()
+
+    def test_automatic_mode_resumes_interrupted_jobs_twice_at_most(self):
+        ident = self.e.enqueue('movie.mkv')
+        sample = self.e.enqueue('movie.mkv', sample=True)
+        self.e.configure({'automatic': True})
+        for state in ('queued', 'queued', 'interrupted'):
+            self.e.update(ident, state='running')
+            self.e.update(sample, state='running')
+            other = Engine(self.base/'config', self.source, self.base/'output')
+            states = {job['id']: job['state'] for job in other.jobs()}
+            other.db.close()
+            self.assertEqual(states, {ident: state, sample: 'interrupted'})
 
 
 class MediaTests(unittest.TestCase):
@@ -744,6 +822,12 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(args[args.index('-bf')+1],'0')
         ordinary = media.encoder_args('qsv','hevc',None,{**card,'qsv_no_b_frames':False},54_000_000,57_000_000,57_000_000,'vbr','p010le')
         self.assertNotIn('-bf',ordinary)
+        qsv = {'id': 'qsv', 'codecs': ['hevc'], 'pixel_formats': {'hevc': ['p010le']}}
+        for engine, clock in ((qsv, False), ({**qsv, 'qsv_no_b_frames': True}, True), ({**qsv, 'id': 'vaapi'}, True)):
+            args, _ = media.plan('input.mkv', 'output.mkv', INFO, {**DEFAULTS, 'codec': 'hevc'}, {**GPU, 'backends': [engine]})
+            self.assertEqual(args[args.index('-fps_mode') + 1], 'passthrough')
+            self.assertEqual('-enc_time_base' in args, clock)
+            self.assertEqual('-bf' in args, 'qsv_no_b_frames' in engine)
 
     def test_preview_plan_seeks_and_only_encodes_the_video(self):
         info = {**INFO, 'duration': 60, 'width': 3840, 'height': 2160}

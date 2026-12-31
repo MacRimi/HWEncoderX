@@ -42,6 +42,26 @@ class BudgetExpired(ValueError):
     pass
 
 
+class NoTemporarySpace(ValueError):
+    """The analysis folder is full. The GPU and the file are not at fault."""
+
+    def __init__(self, message, required=0):
+        super().__init__(message)
+        self.required = required
+
+
+def require_space(folder, required):
+    free = shutil.disk_usage(folder).free
+    if free < required:
+        needed, missing = (f'{math.ceil(value / 1024**3 * 10) / 10:.1f} GB'.replace('.', ',')
+                           for value in (required, required - free))
+        raise NoTemporarySpace(f'Falta espacio en {Path(folder).parent} para el análisis perceptual: necesita {needed} y faltan {missing}.', required)
+
+
+def disk_full(exc):
+    return 'no space left on device' in str(exc).lower()
+
+
 VIEWING_FIELDS = ('viewing_display', 'screen_resolution', 'screen_inches', 'viewing_distance')
 
 
@@ -544,8 +564,7 @@ def optimize(source, target, info, settings, gpu, engine, resolved, run_aux, rep
             width, height = analysis_raster(screen)
             frame_bytes = width * height * 3
             sample_reserve = source.stat().st_size * 2 if whole_sample else 0
-            if shutil.disk_usage(work).free < frame_bytes * count * (len(fractions) + 1) + 128 * 1024**2 + sample_reserve:
-                raise ValueError('No hay espacio temporal suficiente para el análisis perceptual.')
+            require_space(work, frame_bytes * count * (len(fractions) + 1) + 128 * 1024**2 + sample_reserve)
             reference_settings = {**settings, 'resolution': 'original', 'limit_mode': 'none',
                                   'quality_mode': 'balanced', 'preview_group': 'perceptual'}
             for k in ('sample_start', 'sample_seconds', '_compression_limit', '_metadata_bitrate', '_perceptual_value'):
@@ -571,9 +590,7 @@ def optimize(source, target, info, settings, gpu, engine, resolved, run_aux, rep
                     clip = source
                 else:
                     clip = work / f'scene-{index}.mkv'
-                    run([media.FFMPEG, '-nostdin', '-v', 'error', '-n', '-ss', str(offset), '-i', str(source),
-                         '-map', f"0:{info['video_index']}", '-c:v', 'copy', '-an', '-sn', '-dn', '-map_chapters', '-1',
-                         '-t', '5', '-avoid_negative_ts', 'make_zero', '-f', 'matroska', str(clip)])
+                    run(media.scene_args(source, info, offset, 5, clip, run))
                 log = run(raw_args(reference_plan, clip, reference, screen, reference_format, count, seek=seek, frame_start=frame_start))
                 frames, remainder = divmod(reference.stat().st_size, frame_bytes)
                 if remainder or frames < 12:
@@ -639,8 +656,8 @@ def optimize(source, target, info, settings, gpu, engine, resolved, run_aux, rep
                         sampled = evaluate(plan, work, value, resolution, early_reject=early_reject)
                     except BudgetExpired:
                         raise
-                    except (OSError, ValueError):
-                        if not candidate.get('_nvenc_cq_maxrate') or cancelled():
+                    except (OSError, ValueError) as exc:
+                        if not candidate.get('_nvenc_cq_maxrate') or cancelled() or disk_full(exc):
                             raise
                         candidate = {**candidate, '_nvenc_cq_maxrate': 0}
                         plan, _ = media.plan(source, target, info, candidate, {**gpu, 'backends': [engine]})
@@ -650,7 +667,7 @@ def optimize(source, target, info, settings, gpu, engine, resolved, run_aux, rep
                     result['time_limited'] = True
                     break
                 except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
-                    if cancelled():
+                    if cancelled() or disk_full(exc):
                         raise
                     sampled = {'resolution': resolution, 'value': value, 'passed': False, 'error': str(exc)[-500:]}
                 if rate_search:
@@ -721,6 +738,10 @@ def optimize(source, target, info, settings, gpu, engine, resolved, run_aux, rep
     except BudgetExpired as exc:
         result.update(seconds=round(time.monotonic() - start, 1), time_limited=True)
         raise NoCandidate(result) from exc
+    except (OSError, ValueError) as exc:
+        if disk_full(exc):
+            raise NoTemporarySpace(f'Falta espacio en {tempfile.gettempdir()} para el análisis perceptual.') from exc
+        raise
     finally:
         _ANALYSIS_SLOT.release()
 
@@ -765,6 +786,8 @@ def measure_preview(source, target, info, verified, settings, gpu, engine, run_a
             n = min(n,len(points))
             if n < 12:
                 raise ValueError('Muestra demasiado corta para VMAF.')
+            width, height = analysis_raster(screen)
+            require_space(work, width * height * 3 * n * 2)
             plan,_ = media.plan(source,work/'unused.mkv',info,ref_settings,{**gpu,'backends':[engine]})
             fmt = quality.resolve(ref_settings,info,engine)['pixel_format']
             output_fmt = 'p010le' if verified['bit_depth']==10 else 'nv12'

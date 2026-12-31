@@ -1,6 +1,9 @@
 import json
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from hwencoderx import media, perceptual, quality, profiles
 from hwencoderx.app import Settings
@@ -212,6 +215,28 @@ class PerceptualTests(unittest.TestCase):
         self.assertTrue(perceptual.near_miss(candidate, 7, 12))
         self.assertFalse(perceptual.near_miss({**candidate, 'estimated_video_saving_percent': 0}, 7, 12))
         self.assertFalse(perceptual.near_miss({**candidate, 'worst_drop': 10}, 7, 12))
+
+    def test_missing_temporary_space_is_not_a_gpu_failure(self):
+        usage = shutil.disk_usage(tempfile.gettempdir())
+        info = {'width': 1920, 'height': 1080, 'fps': 24, 'duration': 7200, 'codec': 'h264', 'hdr': 'SDR', 'bit_depth': 8, 'video_index': 0}
+        with tempfile.NamedTemporaryFile() as source, patch.object(perceptual, 'available', return_value=True), \
+                patch.object(perceptual.shutil, 'disk_usage', return_value=usage._replace(free=1024**3)):
+            with self.assertRaises(perceptual.NoTemporarySpace) as failure:
+                perceptual.optimize(Path(source.name), Path('out'), info, {**DEFAULTS, 'perceptual': True, 'quality_mode': 'disabled'},
+                                    {}, {'id': 'nvenc'}, {}, None, lambda *_: None, lambda: False)
+            self.assertIn(str(Path(tempfile.gettempdir())), str(failure.exception))
+            self.assertRegex(str(failure.exception), r'necesita 2,8 GB y faltan 1,8 GB\.$')
+        self.assertFalse(perceptual._ANALYSIS_SLOT.locked())
+
+    def test_full_temporary_disk_during_the_analysis_has_the_same_reason(self):
+        info = {'width': 1920, 'height': 1080, 'fps': 24, 'duration': 7200, 'codec': 'h264', 'hdr': 'SDR', 'bit_depth': 8, 'video_index': 0}
+        def full(*args, **kwargs):
+            raise ValueError('av_interleaved_write_frame(): No space left on device')
+        with tempfile.NamedTemporaryFile() as source, patch.object(perceptual, 'available', return_value=True), \
+                patch.object(perceptual, 'require_space'), patch.object(perceptual.media, 'plan', side_effect=full):
+            with self.assertRaisesRegex(perceptual.NoTemporarySpace, 'Falta espacio en'):
+                perceptual.optimize(Path(source.name), Path('out'), info, {**DEFAULTS, 'perceptual': True, 'quality_mode': 'disabled'},
+                                    {}, {'id': 'nvenc'}, {}, None, lambda *_: None, lambda: False)
 
     def test_raw_timeline_requires_matching_frame_count(self):
         log = 'sample_pts=0.0\nsample_pts=0.042\nsample_pts=0.083\n'

@@ -2,6 +2,10 @@
 from . import tracks, profiles
 
 CONTAINERS = {'mkv': 'Matroska', 'mp4': 'MP4'}
+UNORDERED = 'El AVI no indica el orden de los fotogramas de este vídeo. Solo se puede convertir el archivo completo.'
+UNORDERED_SCENE = 'El AVI no indica el orden de los fotogramas de este vídeo. Desactiva el modo perceptual para convertirlo.'
+UNTIMED = 'El MPG no indica el momento de cada fotograma y su cadencia no es constante. No se puede convertir sin perder la sincronización.'
+SUBTITLE_NAMES = {'dvb_teletext': 'teletexto', 'eia_608': 'subtítulos CEA-608', 'ttml': 'TTML', 'xsub': 'XSUB'}
 
 
 def dynamic_preservation(info, settings):
@@ -51,6 +55,8 @@ def validate_container(info, settings):
     container = settings.get('container', 'mkv')
     if container not in CONTAINERS:
         raise ValueError('Contenedor de salida no permitido')
+    if profiles.operation(settings) == 'copy' and tracks.reordered(info):
+        raise ValueError(UNORDERED)
     if container == 'mp4':
         if profiles.operation(settings) == 'copy' and any(s['codec_type'] == 'attachment' for s in info.get('streams', [])):
             raise ValueError('MP4 no puede conservar todos los archivos adjuntos. Selecciona MKV.')
@@ -60,4 +66,10 @@ def validate_container(info, settings):
                 raise ValueError(f'MP4: la pista de audio {codec} no está habilitada para copia compatible. Selecciona MKV; las pistas seleccionadas se copian sin recodificar.')
             if kind == 'subtitle' and codec != 'mov_text':
                 raise ValueError(f'MP4: el subtítulo {codec} no se puede copiar en esta ruta. Selecciona MKV para conservarlo.')
+    else:
+        for stream in tracks.selected(info, settings, 'subtitle'):
+            codec = tracks.output_codec(stream)
+            if codec not in tracks.MKV_SUBTITLES:
+                name = SUBTITLE_NAMES.get(codec, codec or 'desconocido')
+                raise ValueError(f'MKV no admite los subtítulos de la pista {stream["index"]} ({name}). Elige en el perfil otros idiomas de subtítulos.')
     return container

@@ -661,6 +661,7 @@ p {
 .empty-state .text-button {
   margin-top: 12px;
 }
+.empty-state .button { margin-top: 18px; }
 .queue-foot {
   padding: 13px 22px;
   border-top: 1px solid var(--border);
@@ -1475,9 +1476,9 @@ dialog form > .button {
   .sidebar-bottom > a {
     margin-top: 0;
   }
-  nav {
-    display: flex;
-    flex-wrap: wrap;
+  .sidebar nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
   }
   .nav-item {
@@ -1486,6 +1487,8 @@ dialog form > .button {
     padding: 10px 5px;
     margin: 0;
     gap: 5px;
+    hyphens: auto;
+    overflow-wrap: anywhere;
   }
   .nav-item svg {
     width: 15px;
@@ -2383,29 +2386,38 @@ select:disabled {
   gap:12px;
   margin-top:16px;
 }
+.gpu-card { display:flex;align-items:flex-start;min-width:0;background:#151c20;border:1px solid #36424b;border-radius:8px; }
+.gpu-card:hover { border-color:#806052; }
+.gpu-card.selected { background:#342a26; border-color:var(--accent); }
+.gpu-card .switch { margin:16px 14px 0 0; }
 .gpu-dashboard .gpu-selector-button {
+  flex:1;
   min-width:0;
   max-width:none;
   padding:12px;
   flex-direction:row;
-  align-items:center;
+  align-items:flex-start;
   gap:11px;
-  background:#151c20;
-  border-color:#36424b;
-  border-radius:8px;
+  background:none;
+  border:0;
 }
-.gpu-dashboard .gpu-selector-button:hover { border-color:#806052; }
-.gpu-dashboard .gpu-selector-button.selected { background:#342a26; border-color:var(--accent); }
 .gpu-selector-icon { display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:7px;background:#25323a;color:#a6b8c5; }
 .gpu-selector-icon svg { width:21px;height:21px; }
-.gpu-selector-button.selected .gpu-selector-icon { color:var(--accent);background:#513529; }
+.gpu-card.selected .gpu-selector-icon { color:var(--accent);background:#513529; }
 .gpu-selector-identity { display:flex;flex-direction:column;gap:3px;flex:1;min-width:0; }
 .gpu-selector-identity b { font-size:13px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;color:var(--text); }
-.gpu-selector-identity small { font-size:11px;color:var(--muted); }
+.gpu-selector-identity small { font-size:11px;color:var(--muted);overflow-wrap:anywhere; }
 .gpu-selector-button .gpu-selector-status { display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);white-space:nowrap; }
 .gpu-selector-status i { width:6px;height:6px;flex-shrink:0;border-radius:50%;background:currentColor; }
 .gpu-selector-status.ready { color:var(--green); }
 .gpu-selector-status.working { color:var(--accent); }
+.gpu-selector-status.failed, .activity-gpu-device.failed .activity-device-status { color:#f7a79c; }
+.gpu-parallel { display:grid;grid-template-columns:auto minmax(190px,260px) minmax(0,1fr);align-items:center;gap:8px 14px;margin-top:16px; }
+.gpu-parallel label, .gpu-parallel select, .gpu-parallel .field-help { margin:0; }
+@media (max-width: 860px) {
+  .gpu-parallel { grid-template-columns:auto minmax(0,1fr); }
+  .gpu-parallel .field-help { grid-column:1 / -1; }
+}
 .gpu-dashboard .gpu-parallel-note {
   font-size: 11px;
   margin-top: 9px;
@@ -2483,6 +2495,10 @@ select:disabled {
   flex-wrap: wrap;
   gap: 8px;
 }
+.option-tools { display: flex; gap: 16px; margin: -4px 0 8px; }
+.option-tools .text-button { padding: 4px 0; font-size: 12px; }
+#gpu-choices { margin-top: 12px; }
+#gpu-choices small { color: var(--muted); }
 .option-checks label {
   display: flex;
   align-items: center;
@@ -3015,7 +3031,7 @@ select option:disabled {
 .activity-gpu-name small { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; }
 .activity-device-status { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
 .activity-device-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
-.activity-gpu-device.available .activity-device-status { color: var(--green); }
+.activity-gpu-device.ready .activity-device-status { color: var(--green); }
 .activity-gpu-device.working .activity-device-status { color: var(--accent); }
 .activity-automation { min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; }
 .activity-automation .card-heading { gap: 8px; flex-wrap: wrap; }
@@ -4275,3 +4291,28 @@ details.settings-advanced { margin-top: 24px; }
 #gpu-required svg { width: 22px; height: 22px; color: var(--accent); }
 #gpu-required div { flex: 1 1 22rem; }
 #gpu-required p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+
+/* Queue controls and the check before scanning the whole folder. */
+.queue-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 22px; border-bottom: 1px solid var(--border); }
+.queue-tools:not(:has(button:not([hidden]))):has(> p[hidden]) { display: none; }
+#queue-notice { flex: 1 1 260px; font-size: 13px; }
+#queue-notice strong { color: #f5ac89; font-weight: 600; }
+.queue-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.queue-actions .button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+.job-gpu { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; font-size: 12px; color: #a9b8c2; }
+.job-gpu svg { width: 15px; height: 15px; color: var(--accent); }
+.job-gpu b { font-weight: 500; overflow-wrap: anywhere; }
+.job-gpu span { color: var(--muted); }
+#scan-dialog .file-modal-actions { margin-top: 16px; }
+#scan-dialog h3 { margin: 18px 0 0; font-size: 14px; }
+#scan-total { margin: 14px 0 0; color: var(--text); font-size: 15px; }
+#scan-profiles { display: grid; gap: 8px; margin: 10px 0 14px; padding: 0; list-style: none; }
+#scan-profiles li { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid #36424a; border-radius: 8px; background: #141b20; overflow-wrap: anywhere; }
+#scan-profiles b { font-size: 13px; font-weight: 600; }
+#scan-profiles small, #scan-profiles span { color: #9cabb5; font-size: 12px; }
+.preview-origin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-bottom: 14px; color: var(--muted); font-size: 13px; }
+@media (max-width: 720px) {
+  .queue-tools { padding: 12px 16px; }
+  .queue-actions { flex: 1 1 100%; margin: 0; }
+  .queue-actions .button { flex: 1 1 auto; }
+}

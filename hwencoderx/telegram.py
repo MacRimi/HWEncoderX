@@ -1,5 +1,6 @@
 """Deliver one notification for each full conversion or submitted set of ISO titles."""
 import json
+import logging
 import time
 import urllib.error
 import urllib.parse
@@ -8,6 +9,8 @@ import uuid
 from pathlib import Path
 
 from . import catalog, library
+
+log = logging.getLogger('hwencoderx')
 
 
 WELCOME = {
@@ -28,6 +31,8 @@ def initialize(engine):
         status TEXT NOT NULL DEFAULT 'pending', detail TEXT, welcome_locale TEXT)''')
     if 'welcome_locale' not in {row[1] for row in engine.db.execute('PRAGMA table_info(telegram_outbox)')}:
         engine.db.execute('ALTER TABLE telegram_outbox ADD COLUMN welcome_locale TEXT')
+    if 'message' not in {row[1] for row in engine.db.execute('PRAGMA table_info(telegram_outbox)')}:
+        engine.db.execute('ALTER TABLE telegram_outbox ADD COLUMN message TEXT')
     # A request interrupted after transmission may already have reached the chat.
     engine.db.execute("CREATE INDEX IF NOT EXISTS telegram_pending ON telegram_outbox(status) WHERE status='pending'")
     engine.db.execute("UPDATE telegram_outbox SET status='failed', detail='Envío interrumpido' WHERE status='sending'")
@@ -56,6 +61,22 @@ def register(engine, ids):
         return
     engine.db.execute('INSERT INTO telegram_outbox(id,members,created) VALUES (?,?,?)',
                       (uuid.uuid4().hex, json.dumps(ids), time.time()))
+
+
+def notify(engine, message):
+    """Queue an incident that does not belong to a job."""
+    config = engine.providers.get('telegram', {})
+    if config.get('enabled') and config.get('incidents', True):
+        engine.db.execute("INSERT INTO telegram_outbox(id,members,created,message) VALUES (?,'[]',?,?)",
+                          (uuid.uuid4().hex, time.time(), message))
+        engine.db.commit()
+
+
+def discard_cancelled(engine):
+    """Cancelling the whole queue must not send one notification per file."""
+    engine.db.execute("""UPDATE telegram_outbox SET status='filtered' WHERE status='pending' AND members!='[]'
+        AND NOT EXISTS (SELECT 1 FROM json_each(members) AS member JOIN jobs ON jobs.id=member.value
+                        WHERE jobs.state!='cancelled')""")
 
 
 def queue_welcome(engine, language):
@@ -221,7 +242,7 @@ def process(engine):
         if not config.get('enabled'):
             return
         batches = engine.db.execute(
-            "SELECT id,members,welcome_locale FROM telegram_outbox WHERE status='pending' ORDER BY rowid"
+            "SELECT id,members,welcome_locale,message FROM telegram_outbox WHERE status='pending' ORDER BY rowid"
         ).fetchall()
         for batch in batches:
             ids = json.loads(batch['members'])
@@ -246,13 +267,17 @@ def process(engine):
         if batch['welcome_locale']:
             photo = welcome(config, batch['welcome_locale'])
             result = ('sent', 'Bienvenida con logo enviada' if photo else 'Bienvenida enviada sin imagen')
+        elif batch['message']:
+            send(config, batch['message'])
+            result = ('sent', 'Último aviso entregado')
         else:
             for item in jobs:
                 item['settings'] = json.loads(item['settings'])
                 item['info'] = json.loads(item['info'])
             sent = deliver(engine, config, jobs)
             result = ('sent', 'Último aviso entregado') if sent else ('filtered', '')
-    except (OSError, ValueError, KeyError, TypeError):
+    except Exception:
+        log.exception('Could not deliver a notification')
         result = ('failed', 'No se pudo entregar el último aviso')
     with engine.lock:
         engine.db.execute('UPDATE telegram_outbox SET status=?,detail=? WHERE id=?', (*result, batch['id']))
@@ -261,4 +286,8 @@ def process(engine):
 
 def work(engine):
     while not engine.stop.wait(1):
-        process(engine)
+        try:
+            process(engine)
+        except Exception:
+            log.exception('Notification worker failed; trying again')
+            engine.stop.wait(5)

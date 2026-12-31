@@ -260,6 +260,9 @@ class IsoTests(unittest.TestCase):
         self.assertIn('--no-subtitle', args)
         digest = '0,v,SHA256=' + 'a' * 64
         media.verify_avc_payload('in.mkv', 'out.mkv', Mock(return_value=digest))
+        runner = Mock(return_value=digest)
+        media.verify_avc_payload('in.ts', 'out.mkv', runner, info={'deep_read': True})
+        self.assertEqual(['-probesize' in call.args[0] for call in runner.call_args_list], [True, False])
         with self.assertRaises(ValueError):
             media.verify_avc_payload('in.mkv', 'out.mkv', Mock(side_effect=[digest, digest + 'b']))
 

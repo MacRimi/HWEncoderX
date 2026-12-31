@@ -27,8 +27,23 @@ def stream_language(stream):
     return language_code(next((value for key, value in tags.items() if key.lower() == 'language'), None))
 
 
+def empty(info, stream):
+    """A transport stream can announce a track that it does not broadcast. No container accepts it."""
+    if not info.get('deep_read'):
+        return False
+    return (stream['codec_type'] == 'audio' and not int(stream.get('sample_rate') or 0)
+            or stream['codec_type'] == 'video' and not stream.get('width'))
+
+
+def reordered(info):
+    """AVI stores H.264 and HEVC in decoding order, without the time of each picture."""
+    video = next((s for s in info.get('streams', []) if s.get('index') == info.get('video_index')), {})
+    return info.get('container') == 'avi' and (
+        info.get('codec') == 'hevc' or info.get('codec') == 'h264' and bool(video.get('has_b_frames')))
+
+
 def selected(info, settings, kind):
-    streams = [stream for stream in info.get('streams', []) if stream['codec_type'] == kind]
+    streams = [stream for stream in info.get('streams', []) if stream['codec_type'] == kind and not empty(info, stream)]
     if settings.get(f'{kind}_mode', 'all') == 'all':
         return streams
     wanted = {language_code(tag) for tag in settings.get(f'{kind}_languages', [])}
@@ -37,15 +52,45 @@ def selected(info, settings, kind):
 
 def validate_audio(info, settings):
     if (settings.get('audio_mode', 'all') != 'all' and not selected(info, settings, 'audio')
-            and any(s['codec_type'] == 'audio' for s in info.get('streams', []))):
+            and selected(info, {}, 'audio')):
         raise ValueError('Ninguna pista de audio coincide con los idiomas seleccionados. Ajusta el perfil para conservar al menos una pista.')
+
+
+LPCM = ('pcm_bluray', 'pcm_dvd')
+MKV_SUBTITLES = ('subrip', 'srt', 'ass', 'ssa', 'text', 'webvtt', 'hdmv_pgs_subtitle', 'hdmv_text_subtitle',
+                 'dvd_subtitle', 'dvb_subtitle', 'arib_caption')
+
+
+def output_codec(stream, container='mkv'):
+    """Codec of a retained track. Only disc PCM and MP4 text change, as Matroska cannot hold them."""
+    codec = stream.get('codec_name')
+    if container == 'mkv' and codec in LPCM:
+        return 'pcm_s16le' if stream.get('sample_fmt') == 's16' else 'pcm_s24le'
+    if container == 'mkv' and codec == 'mov_text':
+        return 'subrip'
+    return codec
+
+
+def converted(stream, container='mkv'):
+    return output_codec(stream, container) != stream.get('codec_name')
+
+
+def codec_args(info, settings):
+    args = []
+    container = settings.get('container', 'mkv')
+    for kind, letter in [('audio', 'a'), ('subtitle', 's')]:
+        for index, stream in enumerate(selected(info, settings, kind)):
+            if converted(stream, container):
+                args += [f'-c:{letter}:{index}', output_codec(stream, container)]
+    return args
 
 
 def mapping(info, settings):
     validate_audio(info, settings)
     args = []
     for kind, letter in [('audio', 'a'), ('subtitle', 's')]:
-        if settings.get(f'{kind}_mode', 'all') == 'all':
+        if settings.get(f'{kind}_mode', 'all') == 'all' and not any(
+                s['codec_type'] == kind and empty(info, s) for s in info.get('streams', [])):
             args += ['-map', f'0:{letter}?']
             continue
         matches = selected(info, settings, kind)
@@ -55,12 +100,11 @@ def mapping(info, settings):
 
 
 def removes_tracks(info, settings, kinds=('audio', 'subtitle')):
-    return any(len(selected(info, settings, kind)) < sum(s['codec_type'] == kind for s in info.get('streams', []))
-               for kind in kinds)
+    return any(len(selected(info, settings, kind)) < len(selected(info, {}, kind)) for kind in kinds)
 
 
-def signature(streams):
-    return [(stream['codec_name'], stream_language(stream)) for stream in streams]
+def signature(streams, container=None):
+    return [(output_codec(stream, container), stream_language(stream)) for stream in streams]
 
 
 def disposition(stream, key):

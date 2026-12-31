@@ -9,7 +9,7 @@ import subprocess
 import time
 import unicodedata
 from pathlib import Path
-from . import catalog, media, metadata, local_metadata
+from . import catalog, media, metadata, local_metadata, storage
 
 _THUMBNAIL_SLOTS = threading.BoundedSemaphore(2)
 
@@ -101,7 +101,7 @@ def ensure_artwork(e, job):
                                       '-threads','1',str(target)],timeout=25,capture_output=True)
             if result.returncode==0 and target.is_file():
                 try:
-                    os.link(target,image)
+                    storage.place(target,image)
                 except FileExistsError:
                     pass
     except (OSError,ValueError,subprocess.TimeoutExpired):
@@ -444,16 +444,22 @@ def organize(e, job):
             index=2
             while True:
                 try:
-                    os.link(current,target)
+                    moved=storage.place(current,target)
                     break
                 except FileExistsError:
                     target=base.with_name(f'{base.stem} - Versión {index}{base.suffix}')
                     index+=1
             try:
+                if moved:
+                    # Without hard links there is one file, so every job that uses it follows the new name.
+                    e.db.execute('UPDATE jobs SET output=? WHERE output=?',(str(target),str(current)))
                 # Commit the newly linked output before removing the old name.
                 e.update(job['id'],output=str(target))
             except Exception:
-                target.unlink(missing_ok=True)
+                if moved:
+                    os.replace(target,current)
+                else:
+                    target.unlink(missing_ok=True)
                 raise
             if not e.db.execute("SELECT 1 FROM jobs WHERE id!=? AND output=?", (job['id'],str(current))).fetchone():
                 current.unlink(missing_ok=True)
