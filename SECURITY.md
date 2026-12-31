@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes target the current HWEncoderX release on `main`, published as `latest` on Docker Hub and GitHub Container Registry. For upgrades from version 3, follow the [migration guide](README.md#upgrade-to-hwencoderx-40).
+Security fixes target the current HWEncoderX release on `main`, published as `latest` on Docker Hub and GitHub Container Registry. For upgrades from version 3, follow the [migration guide](README.md#update-hwencoderx).
 
 ## Reporting a vulnerability
 

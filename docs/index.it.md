@@ -1,6 +1,6 @@
 <div class="intro" markdown="1">
 
-# Documentazione di HWEncoderX 4
+# Documentazione di HWEncoderX
 
 <div class="intro-feature" markdown="1">
 
@@ -13,7 +13,7 @@ Durante la conversione o la ricompressione, HWEncoderX confronta i campioni con 
 <div class="intro-links" markdown="1">
 
 - [Configurare il server](guia-hwencoderx.md#configurare-il-server)
-- [Passare a 4.0](guia-hwencoderx.md#passare-a-hwencoderx-40)
+- [Aggiornare HWEncoderX](guia-hwencoderx.md#aggiornare-hwencoderx)
 - [Elaborare il primo video](guia-hwencoderx.md#primo-lavoro)
 
 </div>

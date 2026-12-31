@@ -1,6 +1,6 @@
 <div class="intro" markdown="1">
 
-# Documentation de HWEncoderX 4
+# Documentation de HWEncoderX
 
 <div class="intro-feature" markdown="1">
 
@@ -13,7 +13,7 @@ Pour convertir ou recompresser une vidéo, HWEncoderX compare des extraits avec 
 <div class="intro-links" markdown="1">
 
 - [Préparer le serveur](guia-hwencoderx.md#préparer-le-serveur)
-- [Passer à 4.0](guia-hwencoderx.md#passer-à-hwencoderx-40)
+- [Mettre à jour HWEncoderX](guia-hwencoderx.md#mettre-à-jour-hwencoderx)
 - [Traiter votre première vidéo](guia-hwencoderx.md#première-tâche)
 
 </div>

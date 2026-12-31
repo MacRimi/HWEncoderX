@@ -1,12 +1,12 @@
-# HWEncoderX 4 · Sprievodca užívateľom a administrátorom
+# HWEncoderX · Sprievodca užívateľom a administrátorom
 
 HWEncoderX spracováva videá a obrázky Blu-ray alebo UHD ISO vo vstupnom priečinku. Udržuje originál, overuje výsledok a ukladá ho vo výstupnom priečinku. Použite prehliadač na správu fronty a kontrolu spracovaných videí.
 
-[Nastavenie servera](#nastavenie-servera) · [Prechod na HWEncoderX 4.0](#prechod-na-hwencoderx-40) · [Jazyky](#jazyky) · [Pravidlá konverzie](#pravidlá-konverzie) · [Kvalita a veľkosť](#kvalita-a-veľkosť) · [Obrazy ISO](#obrazy-iso) · [Katalóg a metadáta](#katalóg-a-metadáta) · [Riešenie problémov](#riešenie-problémov)
+[Nastavenie servera](#nastavenie-servera) · [Aktualizácia HWEncoderX](#aktualizácia-hwencoderx) · [Jazyky](#jazyky) · [Pravidlá konverzie](#pravidlá-konverzie) · [Kvalita a veľkosť](#kvalita-a-veľkosť) · [Obrazy ISO](#obrazy-iso) · [Katalóg a metadáta](#katalóg-a-metadáta) · [Riešenie problémov](#riešenie-problémov)
 
 ## Nastavenie servera
 
-HWEncoderX 4.0 je dostupný pre Linux amd64 v registroch [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) a [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Použite Docker Compose alebo nainštalujte natívny kontajner LXC cez **OCI manager Apps v ProxMenux** na Proxmox VE 9.1 alebo novšom.
+HWEncoderX je dostupný pre Linux amd64 v registroch [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) a [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Použite Docker Compose alebo nainštalujte natívny kontajner LXC cez **OCI manager Apps v ProxMenux** na Proxmox VE 9.1 alebo novšom.
 
 Oba registre ponúkajú rovnaký obraz. Príklady používajú `macrimi/hwencoderx:latest`. Pre GitHub použite `ghcr.io/macrimi/hwencoderx:latest`. Potrebujete kompatibilnú GPU. Ak používate NAS, pred spustením skontrolujte jeho pripojenie.
 
@@ -65,7 +65,9 @@ Prihláste sa ako `admin` s úvodným heslom. V časti **Nastavenia → Správco
 
 Môžete pridať správcov a odstrániť iné účty. V bočnom paneli použite **Odhlásiť sa**. Odtlačky hesiel sa ukladajú do `/config/admins.json`. Po vytvorení súboru môžete úvodné heslo odstrániť z `.env`.
 
-## Prechod na HWEncoderX 4.0
+## Aktualizácia HWEncoderX
+
+<span id="prechod-na-hwencoderx-40"></span>
 
 Ak chcete zostať pri verzii 3, nastavte v pôvodnej konfigurácii `macrimi/hwencoderx:3.0`.
 

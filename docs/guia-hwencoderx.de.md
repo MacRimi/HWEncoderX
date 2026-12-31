@@ -1,12 +1,12 @@
-# HWEncoderX 4 · Benutzer- und Administratorhandbuch
+# HWEncoderX · Benutzer- und Administratorhandbuch
 
 HWEncoderX verarbeitet Videos und Blu-ray oder UHD ISO-Images im Eingabeordner. Es behält das Original, überprüft das Ergebnis und speichert es im Ausgabeordner. Verwenden Sie den Browser, um die Warteschlange zu verwalten und verarbeitete Videos zu überprüfen.
 
-[Server einrichten](#server-einrichten) · [Upgrade auf HWEncoderX 4.0](#upgrade-auf-hwencoderx-40) · [Sprachen](#sprachen) · [Konvertierungsregeln](#konvertierungsregeln) · [Qualität und Größe](#qualität-und-größe) · [ISO-Abbilder](#iso-abbilder) · [Katalog und Metadaten](#katalog-und-metadaten) · [Fehlerbehebung](#fehlerbehebung)
+[Server einrichten](#server-einrichten) · [HWEncoderX aktualisieren](#hwencoderx-aktualisieren) · [Sprachen](#sprachen) · [Konvertierungsregeln](#konvertierungsregeln) · [Qualität und Größe](#qualität-und-größe) · [ISO-Abbilder](#iso-abbilder) · [Katalog und Metadaten](#katalog-und-metadaten) · [Fehlerbehebung](#fehlerbehebung)
 
 ## Server einrichten
 
-HWEncoderX 4.0 ist für Linux amd64 auf [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) und in der [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx) verfügbar. Verwenden Sie Docker Compose oder installieren Sie einen nativen LXC mit **OCI manager Apps von ProxMenux** auf Proxmox VE ab Version 9.1.
+HWEncoderX ist für Linux amd64 auf [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) und in der [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx) verfügbar. Verwenden Sie Docker Compose oder installieren Sie einen nativen LXC mit **OCI manager Apps von ProxMenux** auf Proxmox VE ab Version 9.1.
 
 Beide Registries bieten dasselbe Image an. Die Beispiele verwenden `macrimi/hwencoderx:latest`. Für GitHub verwenden Sie `ghcr.io/macrimi/hwencoderx:latest`. Sie benötigen eine kompatible GPU. Prüfen Sie vor dem Start die NAS-Einbindung, falls vorhanden.
 
@@ -65,7 +65,9 @@ Melden Sie sich als `admin` mit dem ersten Passwort an. Wählen Sie unter **Eins
 
 Sie können Administratoren hinzufügen und andere Konten entfernen. Nutzen Sie **Abmelden** in der Seitenleiste. Die Passwort-Hashes stehen in `/config/admins.json`. Sobald die Datei existiert, können Sie das erste Passwort aus `.env` entfernen.
 
-## Upgrade auf HWEncoderX 4.0
+## HWEncoderX aktualisieren
+
+<span id="upgrade-auf-hwencoderx-40"></span>
 
 Um bei Version 3 zu bleiben, legen Sie in der bisherigen Konfiguration `macrimi/hwencoderx:3.0` fest.
 

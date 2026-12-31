@@ -1,6 +1,6 @@
 <div class="intro" markdown="1">
 
-# HWEncoderX 4 documentation
+# HWEncoderX documentation
 
 <div class="intro-feature" markdown="1">
 
@@ -13,7 +13,7 @@ When converting or recompressing video, HWEncoderX compares samples with VMAF to
 <div class="intro-links" markdown="1">
 
 - [Set up the server](guia-hwencoderx.md#set-up-the-server)
-- [Upgrade to 4.0](guia-hwencoderx.md#upgrade-to-hwencoderx-40)
+- [Update HWEncoderX](guia-hwencoderx.md#update-hwencoderx)
 - [Process your first video](guia-hwencoderx.md#first-job)
 
 </div>

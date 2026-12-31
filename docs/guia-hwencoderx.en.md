@@ -1,12 +1,12 @@
-# HWEncoderX 4 · User and administrator guide
+# HWEncoderX · User and administrator guide
 
 HWEncoderX processes videos and Blu-ray or UHD ISO images in the input folder. It keeps the original, verifies the result and stores it in the output folder. Use the browser to manage the queue and review processed videos.
 
-[Set up the server](#set-up-the-server) · [Upgrade to HWEncoderX 4.0](#upgrade-to-hwencoderx-40) · [Languages](#languages) · [Conversion rules](#conversion-rules) · [Quality and size](#quality-and-size) · [ISO images](#iso-images) · [Catalogue and metadata](#catalogue-and-metadata) · [Troubleshooting](#troubleshooting)
+[Set up the server](#set-up-the-server) · [Update HWEncoderX](#update-hwencoderx) · [Languages](#languages) · [Conversion rules](#conversion-rules) · [Quality and size](#quality-and-size) · [ISO images](#iso-images) · [Catalogue and metadata](#catalogue-and-metadata) · [Troubleshooting](#troubleshooting)
 
 ## Set up the server
 
-HWEncoderX 4.0 is available for Linux amd64 on [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) and [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Use Docker Compose or install a native LXC with **ProxMenux OCI manager Apps** on Proxmox VE 9.1 or later.
+HWEncoderX is available for Linux amd64 on [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) and [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Use Docker Compose or install a native LXC with **ProxMenux OCI manager Apps** on Proxmox VE 9.1 or later.
 
 Both registries publish the same image. The examples use `macrimi/hwencoderx:latest`. To use GitHub, substitute `ghcr.io/macrimi/hwencoderx:latest`. You need a compatible GPU. If you use a NAS, check the mount before starting.
 
@@ -65,7 +65,9 @@ Sign in as `admin` using the initial password. In **Settings → Administrators*
 
 You can add administrators and remove other accounts. Use **Sign out** in the sidebar. Password hashes are stored in `/config/admins.json`. Once the file exists, you can remove the initial password from `.env`.
 
-## Upgrade to HWEncoderX 4.0
+## Update HWEncoderX
+
+<span id="upgrade-to-hwencoderx-40"></span>
 
 To stay on version 3, pin `macrimi/hwencoderx:3.0` in your old configuration.
 

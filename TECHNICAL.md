@@ -1,4 +1,4 @@
-# HWEncoderX 4 · Technical reference
+# HWEncoderX · Technical reference
 
 [Quick start](README.md#quick-start) · [User guide](https://macrimi.github.io/HWEncoderX/en/) · [Validation history](VALIDATION.md)
 

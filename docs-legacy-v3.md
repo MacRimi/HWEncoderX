@@ -5,7 +5,7 @@
 [![Docker Image Size](https://img.shields.io/docker/image-size/macrimi/hwencoderx/3.0?style=for-the-badge&color=94398d&labelColor=555555&logoColor=ffffff&logo=docker)](https://hub.docker.com/r/macrimi/hwencoderx)
 
 
-> These instructions are for HWEncoderX 3.0. Use the `:3.0` tag for this configuration. For `:latest`, follow the [upgrade guide](README.md#upgrade-to-hwencoderx-40).
+> These instructions are for HWEncoderX 3.0. Use the `:3.0` tag for this configuration. For `:latest`, follow the [upgrade guide](README.md#update-hwencoderx).
 
 # HWEncoderX: Video Transcoder with GPU Hardware Acceleration (Intel QSV, NVENC, VAAPI)
 

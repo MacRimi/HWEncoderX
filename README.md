@@ -16,7 +16,7 @@
   <a href="https://hub.docker.com/r/macrimi/hwencoderx">Docker Hub</a> ·
   <a href="https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx">GHCR</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="#upgrade-to-hwencoderx-40">Upgrade from v3</a> ·
+  <a href="#update-hwencoderx">Update HWEncoderX</a> ·
   <a href="https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md">Technical reference</a> ·
   <a href="https://github.com/MacRimi/HWEncoderX/blob/main/docs/validacion-perfiles-gpu.en.md">GPU benchmarks</a>
 </p>
@@ -159,16 +159,18 @@ For NVIDIA, include the overlay.
 docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 ```
 
-## Upgrade to HWEncoderX 4.0
+## Update HWEncoderX
 
-**From 3.0** — If your old installation uses `:latest`, pause automatic updates until you have prepared the new configuration. To stay on v3, select `macrimi/hwencoderx:3.0` in the old deployment.
+<a name="upgrade-to-hwencoderx-40"></a>
+
+**From 3.0 to 4.0** — If your old installation uses `:latest`, pause automatic updates until you have prepared the new configuration. To stay on v3, select `macrimi/hwencoderx:3.0` in the old deployment.
 
 1. Save your old Compose file or launch command and record the paths mounted at `/input` and `/output`. Let the current job finish, then stop v3 with `docker compose stop` in its project directory or `docker stop hwencoderx` for the original `docker run` example.
-2. Set up 4.0 in a new directory using [Quick start](#quick-start). Reuse the originals as read-only input. Choose a separate output folder outside the input tree. If v3 used a single folder for both, select a new output folder and exclude existing `_HEVC` copies from input. Create a persistent `/config` mount and set `HWENCODERX_ADMIN_PASSWORD` for the first start.
+2. Install HWEncoderX in a new directory using [Quick start](#quick-start). Reuse the originals as read-only input. Choose a separate output folder outside the input tree. If v3 used a single folder for both, select a new output folder and exclude existing `_HEVC` copies from input. Create a persistent `/config` mount and set `HWENCODERX_ADMIN_PASSWORD` for the first start.
 3. Use the new Compose files with `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` and the correct GPU settings. For [docker run](#docker-run), choose a different name such as `hwencoderx-v4` if you keep the old container.
 4. Open port 8098, sign in and check the GPU. Recreate your conversion rules in **Conversion profile** and configure Telegram in **Settings**. Test a file before enabling automatic mode.
 
-To roll back, stop 4.0 and restart the original container with `docker compose start` in the old project or `docker start hwencoderx`. Keep the old image and settings until you have verified the new installation.
+To roll back, stop the new container and restart the original container with `docker compose start` in the old project or `docker start hwencoderx`. Keep the old image and settings until you have verified the new installation.
 
 **From an earlier 4.0 image** — Finish active jobs, stop the service and back up the entire `/config` volume. Keep your paths and GPU settings. If you previously signed in with a shared key, replace `HWENCODERX_TOKEN` with `HWENCODERX_ADMIN_PASSWORD` in your deployment and set a new password before starting the new image. Use the updated [Compose files](#docker-compose), recreate the [docker run](#docker-run) container with the same mounts or edit the environment in OCI manager Apps before updating. Sign in as `admin`. If `/config/admins.json` already exists, keep your current accounts.
 

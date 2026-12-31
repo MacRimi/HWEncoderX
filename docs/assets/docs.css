@@ -23,6 +23,27 @@
   max-width: 46rem;
 }
 
+/* The first header topic is the site name. Material uses the second for the current page. */
+.md-header__topic:first-child .md-ellipsis {
+  display: inline-block;
+  width: 6.25rem;
+  max-width: 100%;
+  vertical-align: middle;
+  overflow: hidden;
+  text-indent: 100%;
+  white-space: nowrap;
+  text-overflow: clip;
+  background: url("wordmark.svg") left center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+  .md-header__topic:first-child .md-ellipsis {
+    width: auto;
+    text-indent: 0;
+    background: none;
+  }
+}
+
 /* Fit all eight languages, with scrolling for short landscape viewports. */
 .md-select:focus-within .md-select__inner,
 .md-select:hover .md-select__inner {

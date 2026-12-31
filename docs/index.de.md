@@ -1,6 +1,6 @@
 <div class="intro" markdown="1">
 
-# HWEncoderX 4 · Dokumentation
+# HWEncoderX · Dokumentation
 
 <div class="intro-feature" markdown="1">
 
@@ -13,7 +13,7 @@ Beim Konvertieren oder erneuten Komprimieren vergleicht HWEncoderX Ausschnitte m
 <div class="intro-links" markdown="1">
 
 - [Server einrichten](guia-hwencoderx.md#server-einrichten)
-- [Upgrade auf 4.0](guia-hwencoderx.md#upgrade-auf-hwencoderx-40)
+- [HWEncoderX aktualisieren](guia-hwencoderx.md#hwencoderx-aktualisieren)
 - [Erstes Video verarbeiten](guia-hwencoderx.md#erster-auftrag)
 
 </div>

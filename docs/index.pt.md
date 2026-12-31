@@ -1,6 +1,6 @@
 <div class="intro" markdown="1">
 
-# Documentação do HWEncoderX 4
+# Documentação do HWEncoderX
 
 <div class="intro-feature" markdown="1">
 
@@ -13,7 +13,7 @@ Ao converter ou recomprimir um vídeo, o HWEncoderX compara amostras com o VMAF 
 <div class="intro-links" markdown="1">
 
 - [Preparar o servidor](guia-hwencoderx.md#preparar-o-servidor)
-- [Atualizar para o 4.0](guia-hwencoderx.md#atualizar-para-o-hwencoderx-40)
+- [Atualizar o HWEncoderX](guia-hwencoderx.md#atualizar-o-hwencoderx)
 - [Processar o primeiro vídeo](guia-hwencoderx.md#primeiro-trabalho)
 
 </div>

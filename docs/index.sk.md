@@ -1,6 +1,6 @@
 <div class="intro" markdown="1">
 
-# Dokumentácia HWEncoderX 4
+# Dokumentácia HWEncoderX
 
 <div class="intro-feature" markdown="1">
 
@@ -13,7 +13,7 @@ Pri konverzii alebo opätovnej kompresii HWEncoderX porovná ukážky pomocou VM
 <div class="intro-links" markdown="1">
 
 - [Nastavenie servera](guia-hwencoderx.md#nastavenie-servera)
-- [Prechod na 4.0](guia-hwencoderx.md#prechod-na-hwencoderx-40)
+- [Aktualizácia HWEncoderX](guia-hwencoderx.md#aktualizácia-hwencoderx)
 - [Spracovanie prvého videa](guia-hwencoderx.md#prvá-úloha)
 
 </div>

@@ -1,12 +1,12 @@
-# HWEncoderX 4 · Guida utente e amministratore
+# HWEncoderX · Guida utente e amministratore
 
 HWEncoderX elabora video e immagini Blu-ray o UHD ISO nella cartella input. Mantiene l'originale, verifica il risultato e lo memorizza nella cartella di uscita. Utilizzare il browser per gestire la coda e rivedere i video elaborati.
 
-[Configurare il server](#configurare-il-server) · [Passare a HWEncoderX 4.0](#passare-a-hwencoderx-40) · [Lingue](#lingue) · [Regole di conversione](#regole-di-conversione) · [Qualità e dimensioni](#qualità-e-dimensioni) · [Immagini ISO](#immagini-iso) · [Catalogo e metadati](#catalogo-e-metadati) · [Risoluzione dei problemi](#risoluzione-dei-problemi)
+[Configurare il server](#configurare-il-server) · [Aggiornare HWEncoderX](#aggiornare-hwencoderx) · [Lingue](#lingue) · [Regole di conversione](#regole-di-conversione) · [Qualità e dimensioni](#qualità-e-dimensioni) · [Immagini ISO](#immagini-iso) · [Catalogo e metadati](#catalogo-e-metadati) · [Risoluzione dei problemi](#risoluzione-dei-problemi)
 
 ## Configurare il server
 
-HWEncoderX 4.0 è disponibile per Linux amd64 su [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) e [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Usa Docker Compose o installa un LXC nativo con **OCI manager Apps di ProxMenux** su Proxmox VE 9.1 o successivo.
+HWEncoderX è disponibile per Linux amd64 su [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) e [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Usa Docker Compose o installa un LXC nativo con **OCI manager Apps di ProxMenux** su Proxmox VE 9.1 o successivo.
 
 Entrambi i registri pubblicano la stessa immagine. Gli esempi usano `macrimi/hwencoderx:latest`. Per GitHub usa `ghcr.io/macrimi/hwencoderx:latest`. Serve una GPU compatibile. Se usi un NAS, controlla il montaggio prima dell’avvio.
 
@@ -65,7 +65,9 @@ Accedi come `admin` con la password iniziale. In **Impostazioni → Amministrato
 
 Puoi aggiungere amministratori ed eliminare altri account. Usa **Esci** nella barra laterale. Gli hash delle password sono salvati in `/config/admins.json`. Dopo la creazione del file puoi rimuovere la password iniziale da `.env`.
 
-## Passare a HWEncoderX 4.0
+## Aggiornare HWEncoderX
+
+<span id="passare-a-hwencoderx-40"></span>
 
 Per restare alla versione 3, imposta `macrimi/hwencoderx:3.0` nella configurazione precedente.
 

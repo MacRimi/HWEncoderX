@@ -1,12 +1,12 @@
-# HWEncoderX 4 · Användar- och administratörsguide
+# HWEncoderX · Användar- och administratörsguide
 
 HWEncoderX bearbetar videor och Blu-ray eller UHD ISO-bilder i inmatningsmappen. Den håller originalet, verifierar resultatet och lagrar det i utgångsmappen. Använd webbläsaren för att hantera kö och granska bearbetade videor.
 
-[Konfigurera servern](#konfigurera-servern) · [Uppgradera till HWEncoderX 4.0](#uppgradera-till-hwencoderx-40) · [Språk](#språk) · [Konverteringsregler](#konverteringsregler) · [Kvalitet och storlek](#kvalitet-och-storlek) · [ISO-avbilder](#iso-avbilder) · [Katalog och metadata](#katalog-och-metadata) · [Felsökning](#felsökning)
+[Konfigurera servern](#konfigurera-servern) · [Uppdatera HWEncoderX](#uppdatera-hwencoderx) · [Språk](#språk) · [Konverteringsregler](#konverteringsregler) · [Kvalitet och storlek](#kvalitet-och-storlek) · [ISO-avbilder](#iso-avbilder) · [Katalog och metadata](#katalog-och-metadata) · [Felsökning](#felsökning)
 
 ## Konfigurera servern
 
-HWEncoderX 4.0 finns för Linux amd64 på [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) och [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Använd Docker Compose eller installera en LXC-container med **OCI manager Apps i ProxMenux** på Proxmox VE 9.1 eller senare.
+HWEncoderX finns för Linux amd64 på [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) och [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx). Använd Docker Compose eller installera en LXC-container med **OCI manager Apps i ProxMenux** på Proxmox VE 9.1 eller senare.
 
 Båda registren publicerar samma avbildning. Exemplen använder `macrimi/hwencoderx:latest`. För GitHub använder du `ghcr.io/macrimi/hwencoderx:latest`. Du behöver en kompatibel GPU. Kontrollera att din NAS är monterad före start om du använder en sådan.
 
@@ -65,7 +65,9 @@ Logga in som `admin` med det första lösenordet. Under **Inställningar → Adm
 
 Du kan lägga till administratörer och ta bort andra konton. Välj **Logga ut** i sidomenyn. Lösenordens hashvärden lagras i `/config/admins.json`. När filen finns kan du ta bort det första lösenordet från `.env`.
 
-## Uppgradera till HWEncoderX 4.0
+## Uppdatera HWEncoderX
+
+<span id="uppgradera-till-hwencoderx-40"></span>
 
 Ange `macrimi/hwencoderx:3.0` i den gamla konfigurationen om du vill fortsätta använda version 3.
 

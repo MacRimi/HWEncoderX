@@ -1,4 +1,4 @@
-# HWEncoderX 4 · Validation history
+# HWEncoderX · Validation history
 
 Each section describes the build tested and the settings used. For the current workflow, see the [user guide](docs/guia-hwencoderx.en.md) and [technical reference](TECHNICAL.md).
 

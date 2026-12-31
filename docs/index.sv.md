@@ -1,6 +1,6 @@
 <div class="intro" markdown="1">
 
-# Dokumentation för HWEncoderX 4
+# Dokumentation för HWEncoderX
 
 <div class="intro-feature" markdown="1">
 
@@ -13,7 +13,7 @@ Vid konvertering eller omkomprimering jämför HWEncoderX provklipp med VMAF och
 <div class="intro-links" markdown="1">
 
 - [Konfigurera servern](guia-hwencoderx.md#konfigurera-servern)
-- [Uppgradera till 4.0](guia-hwencoderx.md#uppgradera-till-hwencoderx-40)
+- [Uppdatera HWEncoderX](guia-hwencoderx.md#uppdatera-hwencoderx)
 - [Bearbeta din första video](guia-hwencoderx.md#första-jobbet)
 
 </div>
