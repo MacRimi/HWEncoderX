@@ -10,9 +10,10 @@ nav:
 
 theme:
   name: material
+  custom_dir: docs-theme
   language: es
   logo: assets/logo.svg
-  favicon: assets/logo.svg
+  favicon: assets/favicon.ico
   font: false
   palette:
     scheme: slate
@@ -40,6 +41,7 @@ plugins:
           default: true
         - locale: en
           name: English
+          site_description: User and administrator guide for HWEncoderX 4
           nav_translations:
             Inicio: Home
             Modo perceptual: Perceptual mode
@@ -47,6 +49,7 @@ plugins:
             Validación de GPU: GPU validation
         - locale: de
           name: Deutsch
+          site_description: Benutzer- und Administrationshandbuch für HWEncoderX 4
           nav_translations:
             Inicio: Startseite
             Modo perceptual: Perzeptueller Modus
@@ -54,6 +57,7 @@ plugins:
             Validación de GPU: GPU-Tests
         - locale: fr
           name: Français
+          site_description: Guide d’utilisation et d’administration de HWEncoderX 4
           nav_translations:
             Inicio: Accueil
             Modo perceptual: Mode perceptuel
@@ -61,6 +65,7 @@ plugins:
             Validación de GPU: Validation des GPU
         - locale: it
           name: Italiano
+          site_description: Guida all’uso e all’amministrazione di HWEncoderX 4
           nav_translations:
             Inicio: Home
             Modo perceptual: Modalità percettiva
@@ -68,6 +73,7 @@ plugins:
             Validación de GPU: Verifica delle GPU
         - locale: pt
           name: Português
+          site_description: Guia de utilização e administração do HWEncoderX 4
           nav_translations:
             Inicio: Início
             Modo perceptual: Modo percetual
@@ -75,6 +81,7 @@ plugins:
             Validación de GPU: Validação das GPU
         - locale: sk
           name: Slovenčina
+          site_description: Používateľská a administrátorská príručka pre HWEncoderX 4
           nav_translations:
             Inicio: Úvod
             Modo perceptual: Perceptuálny režim
@@ -82,6 +89,7 @@ plugins:
             Validación de GPU: Testy GPU
         - locale: sv
           name: Svenska
+          site_description: Användar- och administratörsguide för HWEncoderX 4
           nav_translations:
             Inicio: Start
             Modo perceptual: Perceptuellt läge

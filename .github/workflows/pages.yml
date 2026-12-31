@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'docs-theme/**'
+      - 'images/Social_preview.png'
       - 'docs_hooks/**'
       - 'mkdocs.yml'
       - 'requirements-docs.txt'
