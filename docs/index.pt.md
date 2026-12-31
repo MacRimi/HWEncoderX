@@ -2,12 +2,21 @@
 
 # Documentação do HWEncoderX 4
 
-O modo percetual do HWEncoderX ajusta a compressão de cada vídeo ao ecrã e à distância a que o vê. A GPU testa várias definições em cenas do original. O HWEncoderX procura o ficheiro mais pequeno dentro dos limites de qualidade.
+<div class="intro-feature" markdown="1">
+
+O HWEncoderX analisa cenas do vídeo para encontrar o ficheiro mais pequeno que respeita os limites de qualidade do ecrã e da distância de visualização.
 
 [Modo percetual](modo-perceptual.md){ .md-button .md-button--primary }
-[Preparar o servidor](guia-hwencoderx.md#preparar-o-servidor){ .md-button }
-[Atualizar para o HWEncoderX 4.0](guia-hwencoderx.md#atualizar-para-o-hwencoderx-40){ .md-button }
-[Processar o primeiro vídeo](guia-hwencoderx.md#primeiro-trabalho){ .md-button }
+
+</div>
+
+<div class="intro-links" markdown="1">
+
+- [Preparar o servidor](guia-hwencoderx.md#preparar-o-servidor)
+- [Atualizar para o 4.0](guia-hwencoderx.md#atualizar-para-o-hwencoderx-40)
+- [Processar o primeiro vídeo](guia-hwencoderx.md#primeiro-trabalho)
+
+</div>
 
 </div>
 

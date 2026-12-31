@@ -2,12 +2,21 @@
 
 # Dokumentation för HWEncoderX 4
 
-HWEncoderX anpassar komprimeringen av varje video till skärmen och tittavståndet i det perceptuella läget. GPU:n testar flera inställningar på scener från originalet. HWEncoderX söker efter den minsta filen som klarar kvalitetsgränserna.
+<div class="intro-feature" markdown="1">
+
+HWEncoderX analyserar scener ur videon och väljer den minsta filen som klarar kvalitetsgränserna för din skärm och ditt tittavstånd.
 
 [Perceptuellt läge](modo-perceptual.md){ .md-button .md-button--primary }
-[Konfigurera servern](guia-hwencoderx.md#konfigurera-servern){ .md-button }
-[Uppgradera till HWEncoderX 4.0](guia-hwencoderx.md#uppgradera-till-hwencoderx-40){ .md-button }
-[Bearbeta din första video](guia-hwencoderx.md#första-jobbet){ .md-button }
+
+</div>
+
+<div class="intro-links" markdown="1">
+
+- [Konfigurera servern](guia-hwencoderx.md#konfigurera-servern)
+- [Uppgradera till 4.0](guia-hwencoderx.md#uppgradera-till-hwencoderx-40)
+- [Bearbeta din första video](guia-hwencoderx.md#första-jobbet)
+
+</div>
 
 </div>
 

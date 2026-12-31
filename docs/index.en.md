@@ -2,12 +2,21 @@
 
 # HWEncoderX 4 documentation
 
-HWEncoderX uses perceptual mode to choose how to compress each video based on your screen and viewing distance. The GPU tests several settings on scenes from the original. HWEncoderX looks for the smallest result within the quality limits.
+<div class="intro-feature" markdown="1">
+
+HWEncoderX tests scenes from your video to find the smallest output that meets the quality limits for your screen and viewing distance.
 
 [Perceptual mode](modo-perceptual.md){ .md-button .md-button--primary }
-[Set up the server](guia-hwencoderx.md#set-up-the-server){ .md-button }
-[Upgrade to HWEncoderX 4.0](guia-hwencoderx.md#upgrade-to-hwencoderx-40){ .md-button }
-[Process your first video](guia-hwencoderx.md#first-job){ .md-button }
+
+</div>
+
+<div class="intro-links" markdown="1">
+
+- [Set up the server](guia-hwencoderx.md#set-up-the-server)
+- [Upgrade to 4.0](guia-hwencoderx.md#upgrade-to-hwencoderx-40)
+- [Process your first video](guia-hwencoderx.md#first-job)
+
+</div>
 
 </div>
 

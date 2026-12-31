@@ -2,12 +2,21 @@
 
 # Dokumentácia HWEncoderX 4
 
-Perceptuálny režim HWEncoderX prispôsobuje kompresiu každého videa obrazovke a vzdialenosti sledovania. GPU skúša rôzne nastavenia na scénach z originálu. HWEncoderX hľadá najmenší súbor, ktorý spĺňa limity kvality.
+<div class="intro-feature" markdown="1">
+
+HWEncoderX analyzuje scény z videa a hľadá najmenší súbor, ktorý spĺňa limity kvality pre vašu obrazovku a vzdialenosť sledovania.
 
 [Perceptuálny režim](modo-perceptual.md){ .md-button .md-button--primary }
-[Nastavenie servera](guia-hwencoderx.md#nastavenie-servera){ .md-button }
-[Prechod na HWEncoderX 4.0](guia-hwencoderx.md#prechod-na-hwencoderx-40){ .md-button }
-[Spracovanie prvého videa](guia-hwencoderx.md#prvá-úloha){ .md-button }
+
+</div>
+
+<div class="intro-links" markdown="1">
+
+- [Nastavenie servera](guia-hwencoderx.md#nastavenie-servera)
+- [Prechod na 4.0](guia-hwencoderx.md#prechod-na-hwencoderx-40)
+- [Spracovanie prvého videa](guia-hwencoderx.md#prvá-úloha)
+
+</div>
 
 </div>
 
