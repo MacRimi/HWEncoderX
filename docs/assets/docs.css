@@ -378,8 +378,9 @@
   }
 
   .md-typeset .tabbed-block pre > code {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    white-space: pre;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
   }
 }
 
