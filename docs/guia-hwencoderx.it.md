@@ -413,6 +413,20 @@ L’obiettivo è ridurre la dimensione senza una perdita visibile. Ci sono tre m
 
 Il risparmio dipende dall’originale, dalla sua compressione precedente, dalla GPU e dalle tracce conservate. Un video indipendente il cui risultato occupa più dell’originale, o aumenta il bitrate video, viene ignorato.
 
+### Codec di output
+
+**Codec di output** offre tre formati per convertire un video:
+
+| Codec | Quando sceglierlo | GPU necessaria |
+| --- | --- | --- |
+| H.264 | Per lettori e televisori meno recenti | Intel, AMD o NVIDIA con encoder H.264 |
+| HEVC (H.265) | Equilibrio tra dimensione e compatibilità. È l’unico che conserva l’HDR. | Intel, AMD o NVIDIA con encoder HEVC |
+| AV1 | Compressione maggiore, con una GPU e un lettore recenti. Non conserva l’HDR: un originale HDR va convertito in SDR. | Intel Arc o Core Ultra · NVIDIA RTX 40 o successiva · AMD Radeon RX 7000 o successiva, e grafica integrata come la Radeon 780M |
+
+HWEncoderX verifica ogni codec con una prova reale e non usa mai la CPU in sostituzione. Se la GPU non può creare un formato, l’opzione è disattivata. Molte GPU riproducono AV1 ma non possono crearlo. Lo stesso vale per **Ricomprimi video** con un originale AV1. **Accelerazione GPU** indica **Testato** o **Non disponibile** per ogni codec.
+
+Le GPU del banco di prova non creano AV1. Prima di convertire una raccolta in questo formato, controlla la dimensione e l’immagine di una scena con **Prova impostazioni**.
+
 ### Confronto
 
 **Prova impostazioni** permette di vedere l’effetto di un profilo su una scena prima di elaborare il video. Il video deve durare almeno 3 secondi e serve una GPU non riservata.

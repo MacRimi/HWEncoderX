@@ -413,6 +413,20 @@ Cieľom je zmenšiť veľkosť bez viditeľnej straty. Kvalitu možno zvoliť tr
 
 Úspora závisí od originálu, jeho predchádzajúcej kompresie, GPU a ponechaných stôp. Samostatné video sa preskočí, ak je výsledok väčší než originál alebo ak sa zvýši dátový tok videa.
 
+### Výstupné kodeky
+
+**Výstupný kodek** ponúka pri konverzii videa tri formáty:
+
+| Kodek | Kedy ho zvoliť | Potrebná GPU |
+| --- | --- | --- |
+| H.264 | Pre staršie prehrávače a televízory | Intel, AMD alebo NVIDIA s enkodérom H.264 |
+| HEVC (H.265) | Vyvážený pomer veľkosti a kompatibility. Ako jediný zachováva HDR. | Intel, AMD alebo NVIDIA s enkodérom HEVC |
+| AV1 | Vyššia kompresia, s novšou GPU a novším prehrávačom. HDR nezachováva: originál s HDR treba previesť na SDR. | Intel Arc alebo Core Ultra · NVIDIA RTX 40 alebo novšia · AMD Radeon RX 7000 alebo novšia a integrovaná grafika, napríklad Radeon 780M |
+
+HWEncoderX overuje každý kodek skutočným testom a nikdy ho nenahrádza výpočtom na CPU. Ak GPU nedokáže formát vytvoriť, možnosť je vypnutá. Mnohé GPU dokážu AV1 prehrať, ale nie vytvoriť. To isté platí pre **Znova komprimovať video** pri origináli AV1. **Akcelerácia GPU** zobrazuje pri každom kodeku **Otestované** alebo **Nedostupné**.
+
+GPU v testovacej zostave nedokážu vytvoriť AV1. Pred konverziou zbierky do tohto formátu skontrolujte veľkosť a obraz jednej scény cez **Vyskúšať nastavenia**.
+
 ### Porovnanie
 
 **Vyskúšať nastavenia** ukáže účinok profilu na jednej scéne ešte pred spracovaním videa. Video musí trvať aspoň 3 sekundy a je potrebná GPU, ktorá nie je rezervovaná.

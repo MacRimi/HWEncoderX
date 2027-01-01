@@ -34,6 +34,7 @@ Run HWEncoderX on Docker or as a native LXC with ProxMenux OCI manager Apps. Cho
 | Task | How it works |
 | --- | --- |
 | Convert H.264 to H.265 | Select HEVC, retain the original resolution and choose which audio and subtitle tracks to keep. |
+| Convert to AV1 | Select AV1 for higher compression. It needs a GPU that can encode AV1: Intel Arc or Core Ultra, NVIDIA RTX 40 or later, or AMD Radeon RX 7000 or later. |
 | Recompress a large 4K file | Keep the source codec and select a quality preset, a bitrate or size target, or perceptual analysis. |
 | Keep the video stream | Copy the encoded video and filter tracks without re-encoding. |
 | Process a disc image | Select titles from an unencrypted ISO. HWEncoderX can identify episodes and group them by series and season. |
@@ -298,6 +299,8 @@ Rules run from top to bottom. The first matching rule applies. Automatic mode ch
 [VMAF (Video Multi-Method Assessment Fusion)](https://github.com/Netflix/vmaf) is an open-source visual quality metric developed by Netflix with university researchers. Its models use viewer ratings to estimate how visible a change will be. HWEncoderX sets two limits for each sampled scene. The mean score loss tracks overall quality, while the 95th percentile helps catch losses in individual frames that the average can hide.
 
 For a 1080p movie on a 4K TV, choose your viewing distance and keep the original resolution. HWEncoderX simulates 4K playback for the comparison and keeps the file at 1080p. The [interactive viewing guide](https://macrimi.github.io/HWEncoderX/en/modo-perceptual/) shows how the display changes the model and the quality limits.
+
+Output can be H.264, HEVC or AV1. HWEncoderX tests each codec on your GPU and disables the ones it cannot encode; it never falls back to the CPU. Many GPUs play AV1 but cannot encode it. AV1 output does not preserve HDR. See [output codecs](https://macrimi.github.io/HWEncoderX/en/guia-hwencoderx/#output-codecs) for the GPUs each format needs.
 
 The three automatic presets use device-specific settings. A sample measures one scene, so actual savings vary across a full movie.
 

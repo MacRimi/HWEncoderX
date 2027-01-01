@@ -411,6 +411,20 @@ The goal is to reduce the size without a visible loss. There are three ways to c
 
 Savings depend on the original, its previous compression, the GPU and the retained tracks. A standalone video is skipped if its result is larger than the original or increases the video bitrate.
 
+### Output codecs
+
+**Output codec** offers three formats when converting a video:
+
+| Codec | When to choose it | Required GPU |
+| --- | --- | --- |
+| H.264 | For older players and TVs | Intel, AMD or NVIDIA with an H.264 encoder |
+| HEVC (H.265) | Balances size and compatibility. It is the only one that preserves HDR. | Intel, AMD or NVIDIA with an HEVC encoder |
+| AV1 | Higher compression, with a recent GPU and player. It does not preserve HDR: an HDR original has to be converted to SDR. | Intel Arc or Core Ultra · NVIDIA RTX 40 or later · AMD Radeon RX 7000 or later, and integrated graphics such as the Radeon 780M |
+
+HWEncoderX checks each codec with a real test and never falls back to the CPU. If the GPU cannot create a format, the option is disabled. Many GPUs play AV1 but cannot create it. The same applies to **Recompress video** with an AV1 original. **GPU acceleration** shows **Tested** or **Unavailable** for each codec.
+
+The GPUs on the test bench cannot create AV1. Before converting a collection to this format, check the size and image of a scene with **Test settings**.
+
 ### Comparison tool
 
 **Test settings** shows the effect of a profile on one scene before you process the video. The video must last at least 3 seconds, and you need a GPU that is not reserved.

@@ -415,6 +415,20 @@ Målet är att minska storleken utan synlig förlust. Du kan välja kvalitet på
 
 Besparingen beror på originalet, hur hårt det redan är komprimerat, GPU:n och de behållna spåren. En fristående video hoppas över om resultatet blir större än originalet eller om videobithastigheten ökar.
 
+### Utdatakodekar
+
+**Utdatakodek** erbjuder tre format när en video konverteras:
+
+| Kodek | När den passar | GPU som krävs |
+| --- | --- | --- |
+| H.264 | För äldre spelare och TV-apparater | Intel, AMD eller NVIDIA med H.264-kodare |
+| HEVC (H.265) | Balans mellan storlek och kompatibilitet. Den enda som behåller HDR. | Intel, AMD eller NVIDIA med HEVC-kodare |
+| AV1 | Högre komprimering, med en ny GPU och spelare. HDR behålls inte: ett HDR-original måste konverteras till SDR. | Intel Arc eller Core Ultra · NVIDIA RTX 40 eller senare · AMD Radeon RX 7000 eller senare, samt integrerad grafik som Radeon 780M |
+
+HWEncoderX kontrollerar varje kodek med ett verkligt test och använder aldrig CPU:n som ersättning. Om GPU:n inte kan skapa ett format är alternativet inaktiverat. Många GPU:er kan spela upp AV1 men inte skapa det. Detsamma gäller **Komprimera om video** med ett AV1-original. **GPU-acceleration** visar **Testad** eller **Inte tillgänglig** för varje kodek.
+
+GPU:erna i testbänken kan inte skapa AV1. Kontrollera storleken och bilden för en scen med **Testa inställningar** innan en samling konverteras till detta format.
+
 ### Jämförelse
 
 Med **Testa inställningar** ser du hur en profil påverkar en scen innan videon bearbetas. Videon måste vara minst 3 sekunder lång och det krävs en GPU som inte är reserverad.
