@@ -1100,6 +1100,7 @@
   "Quick Sync: marcas DTS fuera de orden durante la prueba.": "Quick Sync: DTS-tidsstämplar i fel ordning under testet.",
   "Qué archivos procesar": "Filer som ska bearbetas",
   "Qué se comprueba": "Vad som kontrolleras",
+  "RAM asignada: {v1}": "Tilldelat RAM: {v1}",
   "RAM del sistema · sin cuota fija": "Systemets RAM · utan fast kvot",
   "RAM proceso {v1} MiB": "Processens RAM {v1} MiB",
   "REDUCCIÓN NETA": "NETTOMINSKNING",

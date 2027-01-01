@@ -191,7 +191,7 @@
     let messages = {};
     if (code !== "es") {
       try {
-        const response = await fetch("/locales/" + code + ".json?v=81");
+        const response = await fetch("/locales/" + code + ".json?v=83");
         if (!response.ok) throw new Error("Missing locale");
         messages = Object.fromEntries(Object.entries(await response.json())
           .map(([source, translation]) => [decode(source), decode(translation)]));

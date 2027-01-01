@@ -416,7 +416,20 @@ _system_previous = None
 _system_cache = None
 
 
-def system_snapshot(root=Path('/sys/fs/cgroup')):
+def container_memory_limit_mib(root, proc_root):
+    limit = number(root / 'memory.max', 1024**2)
+    if limit is not None:
+        return limit
+    # In a Proxmox OCI container the quota can be in a hidden parent cgroup.
+    # Only use MemTotal when LXCFS supplies a container-specific /proc/meminfo.
+    mounts = read(proc_root / 'self/mountinfo') or ''
+    if not any(' /proc/meminfo ' in line and ' - fuse.lxcfs ' in line for line in mounts.splitlines()):
+        return None
+    match = re.search(r'^MemTotal:\s+(\d+) kB$', read(proc_root / 'meminfo') or '', re.M)
+    return int(match[1]) / 1024 if match else None
+
+
+def system_snapshot(root=Path('/sys/fs/cgroup'), proc_root=Path('/proc')):
     """CPU and memory of the application cgroup, limited to exposed readings."""
     global _system_previous, _system_cache
     with _system_lock:
@@ -457,7 +470,7 @@ def system_snapshot(root=Path('/sys/fs/cgroup')):
                   'memory_used_mib': round(used / 1024**2, 1) if used is not None else None,
                   'memory_current_mib': round(current / 1024**2, 1) if current is not None else None,
                   'memory_cache_mib': round(cache / 1024**2, 1) if cache is not None else None,
-                  'memory_limit_mib': number(root / 'memory.max', 1024**2),
+                  'memory_limit_mib': container_memory_limit_mib(root, proc_root),
                   'scope': 'Contenedor de HWEncoderX', 'sampled_at': time.time()}
         _system_cache = {'monotonic': now, 'values': values}
         return values

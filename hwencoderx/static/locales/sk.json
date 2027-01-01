@@ -1100,6 +1100,7 @@
   "Quick Sync: marcas DTS fuera de orden durante la prueba.": "Quick Sync: časové značky DTS sú počas testu v nesprávnom poradí.",
   "Qué archivos procesar": "Ktoré súbory spracovať",
   "Qué se comprueba": "Čo sa kontroluje",
+  "RAM asignada: {v1}": "Pridelená RAM: {v1}",
   "RAM del sistema · sin cuota fija": "Systémová RAM · bez pevnej kvóty",
   "RAM proceso {v1} MiB": "RAM procesu {v1} MiB",
   "REDUCCIÓN NETA": "ČISTÉ ZMENŠENIE",

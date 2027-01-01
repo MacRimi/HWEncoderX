@@ -1100,6 +1100,7 @@
   "Quick Sync: marcas DTS fuera de orden durante la prueba.": "Quick Sync: DTS-Zeitstempel während des Tests nicht in der richtigen Reihenfolge.",
   "Qué archivos procesar": "Zu verarbeitende Dateien",
   "Qué se comprueba": "Was geprüft wird",
+  "RAM asignada: {v1}": "Zugewiesener RAM: {v1}",
   "RAM del sistema · sin cuota fija": "System-RAM · ohne feste Quote",
   "RAM proceso {v1} MiB": "Prozess-RAM {v1} MiB",
   "REDUCCIÓN NETA": "NETTOREDUZIERUNG",

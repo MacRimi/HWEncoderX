@@ -30,6 +30,20 @@ class PerformanceTests(unittest.TestCase):
                 self.assertEqual(second['memory_used_mib'], 512)
                 self.assertEqual(second['memory_limit_mib'], 2048)
 
+    def test_lxcfs_exposes_memory_quota_hidden_from_cgroup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'self').mkdir()
+            (root/'memory.max').write_text('max')
+            (root/'meminfo').write_text('MemTotal:        2097152 kB\n')
+            mountinfo = root/'self/mountinfo'
+            mountinfo.write_text('1 2 0:1 / /proc rw - proc proc rw')
+            self.assertIsNone(hardware.container_memory_limit_mib(root, root))
+            mountinfo.write_text('1 2 0:1 /proc/meminfo /proc/meminfo rw - fuse.lxcfs lxcfs rw')
+            self.assertEqual(hardware.container_memory_limit_mib(root, root), 2048)
+            (root/'memory.max').write_text(str(512 * 1024**2))
+            self.assertEqual(hardware.container_memory_limit_mib(root, root), 512)
+
     def test_ram_excludes_inactive_file_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

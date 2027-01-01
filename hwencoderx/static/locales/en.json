@@ -1100,6 +1100,7 @@
   "Quick Sync: marcas DTS fuera de orden durante la prueba.": "Quick Sync: DTS timestamps out of order during the test.",
   "Qué archivos procesar": "Files to process",
   "Qué se comprueba": "What is checked",
+  "RAM asignada: {v1}": "Allocated RAM: {v1}",
   "RAM del sistema · sin cuota fija": "System RAM · no fixed quota",
   "RAM proceso {v1} MiB": "Process RAM {v1} MiB",
   "REDUCCIÓN NETA": "NET REDUCTION",

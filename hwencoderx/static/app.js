@@ -4211,18 +4211,20 @@ function renderPerformance(s) {
     );
   if (sys.memory_used_mib != null) {
     const used = sys.memory_used_mib;
-    const percent = sys.memory_limit_mib > 0 ? (used / sys.memory_limit_mib) * 100 : null;
+    const limit = sys.memory_limit_mib;
+    const percent = limit > 0 ? (used / limit) * 100 : null;
+    const allocated = limit > 0
+      ? (limit >= 1024 ? `${metricText(limit / 1024, 2)} GiB` : `${metricText(limit)} MiB`)
+      : "—";
     const inGiB = used >= 1024;
     vitals.push(
       vitalRing(
         "RAM",
-        percent === null
-          ? metricText(inGiB ? used / 1024 : used, inGiB ? 1 : 0)
-          : `${metricText(percent, 0)}%`,
+        metricText(inGiB ? used / 1024 : used, inGiB ? 1 : 0),
         percent,
-        `${size(used * 1024 ** 2)}${percent === null ? "" : ` / ${size(sys.memory_limit_mib * 1024 ** 2)}`}`,
+        `RAM asignada: ${allocated}`,
         false,
-        percent === null ? (inGiB ? "GiB" : "MiB") : "",
+        inGiB ? "GiB" : "MiB",
       ),
     );
   }
