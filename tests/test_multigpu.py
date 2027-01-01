@@ -144,6 +144,8 @@ class ProcessTelemetryTests(unittest.TestCase):
             (card/'pp_dpm_sclk').write_text('0: 500Mhz\n1: 1200Mhz *\n')
             (card/'gpu_busy_percent').write_text('24')
             (card/'mem_info_vram_total').write_text(str(8*1024**3))
+            (card/'mem_info_gtt_total').write_text(str(7682*1024**2))
+            (card/'mem_info_gtt_used').write_text(str(12*1024**2))
             sensor=card/'hwmon/hwmon0';sensor.mkdir(parents=True)
             (sensor/'temp1_input').write_text('45000');(sensor/'power1_average').write_text('18500000')
             with patch.object(hardware,'pci_model',return_value='AMD GPU'),patch.object(hardware,'nvidia_readings',return_value=[]),patch.object(hardware,'nvidia_metrics',return_value={}):
@@ -152,6 +154,8 @@ class ProcessTelemetryTests(unittest.TestCase):
             self.assertEqual(info['temperature_c'],45)
             self.assertEqual(info['power_watts'],18.5)
             self.assertEqual(info['memory_total_mib'],8192)
+            self.assertEqual((info['gtt_used_mib'], info['gtt_total_mib']), (12, 7682))
+            self.assertEqual(info['memory_type'], 'VRAM')
             self.assertEqual(info['engines']['GPU general'],24)
 
     def test_nvidia_cuda_indices_follow_pci_order_not_utility_list_order(self):

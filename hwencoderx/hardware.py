@@ -139,24 +139,28 @@ def inventory(drm_root=Path('/sys/class/drm'), device_root=Path('/dev/dri'), cha
             drm_root / card.name / 'gt_cur_freq_mhz', drm_root / card.name / 'gt/gt0/rps_cur_freq_mhz')]
         max_frequency_paths = [drm_root / card.name / 'gt_max_freq_mhz' for card in cards]
         temp_paths = list((sys_device / 'hwmon').glob('hwmon*/temp1_input'))
-        dedicated = number(sys_device / 'mem_info_vram_total', 1024**2)
+        vram = number(sys_device / 'mem_info_vram_total', 1024**2)
         frequency = first_number(frequency_paths)
         if frequency is None:
             frequency = first_number(list((sys_device / 'hwmon').glob('hwmon*/freq1_input')), 1e6)
         if frequency is None:
             selected_clock = re.search(r'([0-9.]+)\s*[Mm][Hh][Zz]\s*\*', read(sys_device / 'pp_dpm_sclk') or '')
             frequency = float(selected_clock.group(1)) if selected_clock else None
-        devices.append({'device': str(node), 'pci_bus': bus, 'vendor': vendor,
-                        'vendor_id': vendor_id, 'device_id': device_id,
-                        'name': pci_model(bus) or f'{vendor} GPU · PCI {device_id or "desconocido"}',
-                        'driver': driver, 'driver_version': None,
-                        'memory_type': 'Compartida con el sistema' if vendor == 'Intel' and not dedicated else 'Dedicada' if dedicated else 'No expuesta',
-                        'memory_total_mib': dedicated,
-                        'memory_used_mib': number(sys_device / 'mem_info_vram_used', 1024**2),
-                        'frequency_mhz': frequency,
-                        'max_frequency_mhz': first_number(max_frequency_paths),
-                        'temperature_c': first_number(temp_paths, 1000),
-                        'utilization_percent': number(sys_device / 'gpu_busy_percent'), 'power_watts': None})
+        device = {'device': str(node), 'pci_bus': bus, 'vendor': vendor,
+                  'vendor_id': vendor_id, 'device_id': device_id,
+                  'name': pci_model(bus) or f'{vendor} GPU · PCI {device_id or "desconocido"}',
+                  'driver': driver, 'driver_version': None,
+                  'memory_type': 'Compartida con el sistema' if vendor == 'Intel' and not vram else 'VRAM' if vram else 'No expuesta',
+                  'memory_total_mib': vram,
+                  'memory_used_mib': number(sys_device / 'mem_info_vram_used', 1024**2),
+                  'frequency_mhz': frequency,
+                  'max_frequency_mhz': first_number(max_frequency_paths),
+                  'temperature_c': first_number(temp_paths, 1000),
+                  'utilization_percent': number(sys_device / 'gpu_busy_percent'), 'power_watts': None}
+        if vendor == 'AMD':
+            device['gtt_total_mib'] = number(sys_device / 'mem_info_gtt_total', 1024**2)
+            device['gtt_used_mib'] = number(sys_device / 'mem_info_gtt_used', 1024**2)
+        devices.append(device)
     extra_nvidia = nvidia_metrics()
     package_temp = package_temperature()
     package_watts = package_power()

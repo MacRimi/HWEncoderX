@@ -235,10 +235,12 @@ assert.doesNotMatch(get("performance-vitals").innerHTML,/NVIDIA|Intel/);assert.m
 get('view-gpu').hidden=false;
 card.frequency_mhz=850;card.max_frequency_mhz=1200;delete card.temperature_c;card.package_temperature_c=62;
 nvCard.utilization_percent=0;nvCard.memory_total_mib=4096;nvCard.memory_used_mib=2;
-const amdCard={pci_bus:'0000:03:00.0',vendor:'AMD',name:'Radeon',utilization_percent:24,memory_total_mib:8192,memory_used_mib:2048};
+const amdCard={pci_bus:'0000:03:00.0',vendor:'AMD',name:'Radeon',utilization_percent:24,memory_total_mib:8192,memory_used_mib:2048,gtt_total_mib:14906,gtt_used_mib:4926};
 context.fixture.gpu.hardware.devices.push(amdCard);
 vm.runInContext('renderPerformance(state)',context);
 let resourceMarkup=get('gpu-resource-groups').innerHTML;
+assert.equal((resourceMarkup.match(/<b>RAM compartida \(GTT\)<\/b>/g)||[]).length,1);
+assert.match(resourceMarkup, /33%/);
 assert.equal((resourceMarkup.match(/<b>Memoria GPU<\/b>/g)||[]).length,3);assert.match(resourceMarkup,/0<span class="vital-unit">MiB/);assert.match(resourceMarkup,/<small>Motor de vídeo<\/small>/);assert.match(resourceMarkup,/<small>Compartida<\/small>/);assert.match(resourceMarkup,/24%/);assert.match(resourceMarkup,/25%/);
 context.fixture.jobs=[{...running,gpu_id:engine.gpu_id}];context.fixture.gpu.processes=[{job_id:running.id,gpu_id:engine.gpu_id,engines:{Video:18,'Render/3D':83.3},gpu_memory_mib:46.4}];
 vm.runInContext('renderPerformance(state)',context);resourceMarkup=get('gpu-resource-groups').innerHTML;

@@ -784,6 +784,12 @@ function gpuUsage() {
   const capacity = parallelCapacity(new Set(usableEngines(state).map(physicalId)).size);
   return capacity > 1 ? `Se convierten hasta ${capacity} vídeos a la vez.` : capacity ? "Se convierte un vídeo a la vez." : "";
 }
+function gpuMemorySize(mib) {
+  return mib >= 1024 ? `${metricText(mib / 1024, 2)} GiB` : `${metricText(mib, 1)} MiB`;
+}
+function gpuMemoryUsage(used) {
+  return finiteMetric(used) === null ? "" : `Uso global: ${gpuMemorySize(used)}`;
+}
 function renderGPU(g, s) {
   const slots = gpuSlots(), devices = g.hardware?.devices || [],
     processes = g.processes || [];
@@ -884,17 +890,20 @@ function renderGPU(g, s) {
       ? "Sensor de la tarjeta"
       : "CPU e iGPU integradas · sensor del paquete";
   const shared = gpu?.memory_type === "Compartida con el sistema";
+  const amd = gpu?.vendor === "AMD";
+  $("gpu-memory-label").textContent = amd ? "Memoria de vídeo (VRAM)" : "Memoria de vídeo";
   $("gpu-memory-cell").hidden = !shared && gpu?.memory_total_mib == null;
   $("gpu-memory").textContent = shared
     ? "Compartida"
     : gpu?.memory_total_mib != null
-      ? size(gpu.memory_total_mib * 1024 ** 2)
+      ? gpuMemorySize(gpu.memory_total_mib)
       : "";
   $("gpu-memory-note").textContent = shared
     ? "RAM del sistema · sin cuota fija"
-    : gpu?.memory_used_mib != null
-      ? `${size(gpu.memory_used_mib * 1024 ** 2)} en uso`
-      : "Memoria total expuesta";
+    : gpuMemoryUsage(gpu?.memory_used_mib) || "Memoria total expuesta";
+  $("gpu-gtt-cell").hidden = !(gpu?.gtt_total_mib > 0);
+  $("gpu-gtt").textContent = gpu?.gtt_total_mib > 0 ? gpuMemorySize(gpu.gtt_total_mib) : "";
+  $("gpu-gtt-note").textContent = gpuMemoryUsage(gpu?.gtt_used_mib);
   $("gpu-utilization-cell").hidden = gpu?.utilization_percent == null;
   $("gpu-utilization").textContent =
     gpu?.utilization_percent == null ? "" : `${gpu.utilization_percent}%`;
@@ -4081,6 +4090,12 @@ function vitalRing(title, value, percent, note, accent = false, unit = "") {
       : (Math.max(0, Math.min(100, valid)) * circumference) / 100;
   return `<div class="vital"><div class="vital-ring"><svg viewBox="0 0 84 84" aria-hidden="true"><circle class="ring-bg" cx="42" cy="42" r="36"/>${dash > 0 ? `<circle class="ring-fill${accent ? " accent" : ""}" cx="42" cy="42" r="36" transform="rotate(-90 42 42)" stroke-dasharray="${dash} ${circumference}"/>` : ""}</svg><strong>${esc(value)}${unit ? `<span class="vital-unit">${esc(unit)}</span>` : ""}</strong></div><b>${esc(title)}</b><small>${esc(note)}</small></div>`;
 }
+function gpuMemoryRing(label, used, total, kind) {
+  const percent = finiteMetric(used) === null ? null : (100 * used) / total;
+  const reading = percent === null ? "—" : `${metricText(percent, 0)}%`;
+  const usedText = percent === null ? "—" : gpuMemorySize(used);
+  return vitalRing(label, reading, percent, `${usedText} / ${gpuMemorySize(total)} · ${kind}`);
+}
 function renderActivityHardware(s, current) {
   const slots = gpuSlots(), busy = slots.filter(slot => slot.state === "busy").length;
   const usable = slots.filter(slot => ["idle", "busy"].includes(slot.state) && !gpuDisabled(slot.gpu_id)).length;
@@ -4253,14 +4268,8 @@ function renderPerformance(s) {
       const totalMemory = finiteMetric(d.memory_total_mib),
         usedMemory = finiteMetric(d.memory_used_mib);
       let memoryVital;
-      if (totalMemory > 0 && usedMemory !== null) {
-        const percent = (100 * usedMemory) / totalMemory;
-        memoryVital = vitalRing(
-          "Memoria GPU",
-          `${metricText(percent, 0)}%`,
-          percent,
-          `${size(usedMemory * 1024 ** 2)} / ${size(totalMemory * 1024 ** 2)} · VRAM`,
-        );
+      if (totalMemory > 0) {
+        memoryVital = gpuMemoryRing("Memoria GPU", usedMemory, totalMemory, "VRAM");
       } else {
         const measuredMemory = own.map((p) => finiteMetric(p.gpu_memory_mib));
         const memory =
@@ -4281,7 +4290,10 @@ function renderPerformance(s) {
           memory === null ? "" : memory >= 1024 ? "GiB" : "MiB",
         );
       }
-      return `<section class="resource-group resource-device"><h3>${esc(name)}</h3><p class="resource-device-name">${esc(gpuLabel(id, d.name || d.vendor))}</p><div class="performance-vitals">${gpuVital}${memoryVital}</div></section>`;
+      const gttVital = d.gtt_total_mib > 0
+        ? gpuMemoryRing("RAM compartida (GTT)", d.gtt_used_mib, d.gtt_total_mib, "GTT")
+        : "";
+      return `<section class="resource-group resource-device"><h3>${esc(name)}</h3><p class="resource-device-name">${esc(gpuLabel(id, d.name || d.vendor))}</p><div class="performance-vitals">${gpuVital}${memoryVital}${gttVital}</div></section>`;
     })
     .join("");
   const resourceSeries = [

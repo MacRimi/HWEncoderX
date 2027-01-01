@@ -12,8 +12,8 @@
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <link rel="stylesheet" href="/style.css?v=gpu-81" />
-    <script src="/i18n.js?v=84" defer></script>
-    <script src="/app.js?v=gpu-84" defer></script>
+    <script src="/i18n.js?v=85" defer></script>
+    <script src="/app.js?v=gpu-85" defer></script>
   </head>
   <body>
     <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -433,9 +433,14 @@
                     ><small id="gpu-temperature-note"></small>
                   </div>
                   <div id="gpu-memory-cell" hidden>
-                    <span>Memoria de vídeo</span
+                    <span id="gpu-memory-label">Memoria de vídeo</span
                     ><strong id="gpu-memory"></strong
                     ><small id="gpu-memory-note"></small>
+                  </div>
+                  <div id="gpu-gtt-cell" hidden>
+                    <span>RAM compartida (GTT)</span>
+                    <strong id="gpu-gtt"></strong>
+                    <small id="gpu-gtt-note"></small>
                   </div>
                   <div id="gpu-power-cell" hidden>
                     <span>Consumo GPU</span><strong id="gpu-power"></strong
