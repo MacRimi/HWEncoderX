@@ -1,6 +1,8 @@
 site_name: HWEncoderX
 site_description: Guía de HWEncoderX para convertir y recomprimir vídeos por GPU con el modo perceptual basado en VMAF.
 site_url: https://macrimi.github.io/HWEncoderX/
+repo_url: https://github.com/MacRimi/HWEncoderX
+edit_uri: ""
 
 nav:
   - Inicio: index.md

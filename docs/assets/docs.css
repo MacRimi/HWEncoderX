@@ -44,6 +44,18 @@
   }
 }
 
+/* Keep the repository link in the header at every viewport size. */
+.md-header .md-header__source {
+  display: flex;
+  flex: none;
+  width: auto;
+  margin-inline: 0;
+}
+
+.md-nav .md-nav__source {
+  display: none;
+}
+
 /* Fit all eight languages, with scrolling for short landscape viewports. */
 .md-select:focus-within .md-select__inner,
 .md-select:hover .md-select__inner {
