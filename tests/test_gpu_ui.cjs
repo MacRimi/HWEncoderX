@@ -308,6 +308,12 @@ assert.equal(get('gpu-status').textContent,'Fuera del perfil');assert.match(get(
 context.fixture.performance={sampled_at:500,live:[],system:{cpu_percent:50,memory_used_mib:344,memory_limit_mib:2048,memory_cache_mib:1700}};
 nvCard.utilization_percent=24;vm.runInContext('performanceHistory=[];renderPerformance(state)',context);
 assert.match(get('resources-legend').innerHTML,/Quadro P1000/);assert.match(get('resources-legend').innerHTML,/UHD Graphics/);assert.match(get('resources-legend').innerHTML,/CPU/);assert.match(get('resources-chart').innerHTML,/chart-gpu-1|chart-gpu-2/);assert.match(get('resource-system-note').textContent,/sin caché/);
+assert.match(get('performance-vitals').innerHTML, /<strong>17%<\/strong>/);
+for (const [used, reading, unit] of [[512, '512', 'MiB'], [1536, '1,5', 'GiB'], [0, '0', 'MiB']]) {
+  context.fixture.performance.system = {memory_used_mib: used, memory_limit_mib: null};
+  vm.runInContext('renderPerformance(state)', context);
+  assert.ok(get('performance-vitals').innerHTML.includes(`<strong>${reading}<span class="vital-unit">${unit}</span></strong>`));
+}
 console.log('Resource history: actual GPU series and profile exclusion explained — PASS');
 
 // Older running jobs with copied, sparse subtitles estimate progress from video FPS.

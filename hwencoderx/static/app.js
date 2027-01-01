@@ -4209,19 +4209,23 @@ function renderPerformance(s) {
         true,
       ),
     );
-  if (sys.memory_used_mib != null)
+  if (sys.memory_used_mib != null) {
+    const used = sys.memory_used_mib;
+    const percent = sys.memory_limit_mib > 0 ? (used / sys.memory_limit_mib) * 100 : null;
+    const inGiB = used >= 1024;
     vitals.push(
       vitalRing(
         "RAM",
-        sys.memory_limit_mib > 0
-          ? `${metricText((sys.memory_used_mib / sys.memory_limit_mib) * 100, 0)}%`
-          : size(sys.memory_used_mib * 1024 ** 2),
-        sys.memory_limit_mib > 0
-          ? (sys.memory_used_mib / sys.memory_limit_mib) * 100
-          : null,
-        `${size(sys.memory_used_mib * 1024 ** 2)}${sys.memory_limit_mib > 0 ? ` / ${size(sys.memory_limit_mib * 1024 ** 2)}` : ""}`,
+        percent === null
+          ? metricText(inGiB ? used / 1024 : used, inGiB ? 1 : 0)
+          : `${metricText(percent, 0)}%`,
+        percent,
+        `${size(used * 1024 ** 2)}${percent === null ? "" : ` / ${size(sys.memory_limit_mib * 1024 ** 2)}`}`,
+        false,
+        percent === null ? (inGiB ? "GiB" : "MiB") : "",
       ),
     );
+  }
   $("performance-vitals").innerHTML =
     vitals.join("") ||
     '<p class="field-help">Esperando lecturas de recursos.</p>';
