@@ -2387,8 +2387,8 @@ select:disabled {
   margin-top:16px;
 }
 .gpu-card { display:flex;align-items:flex-start;min-width:0;background:#151c20;border:1px solid #36424b;border-radius:8px; }
-.gpu-card:hover { border-color:#806052; }
-.gpu-card.selected { background:#342a26; border-color:var(--accent); }
+.gpu-card:not(:only-child):hover { border-color:#806052; }
+.gpu-card.selected:not(:only-child) { background:#342a26; border-color:var(--accent); }
 .gpu-card .switch { margin:16px 14px 0 0; }
 .gpu-dashboard .gpu-selector-button {
   flex:1;
@@ -2403,7 +2403,7 @@ select:disabled {
 }
 .gpu-selector-icon { display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:7px;background:#25323a;color:#a6b8c5; }
 .gpu-selector-icon svg { width:21px;height:21px; }
-.gpu-card.selected .gpu-selector-icon { color:var(--accent);background:#513529; }
+.gpu-card.selected:not(:only-child) .gpu-selector-icon { color:var(--accent);background:#513529; }
 .gpu-selector-identity { display:flex;flex-direction:column;gap:3px;flex:1;min-width:0; }
 .gpu-selector-identity b { font-size:13px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;color:var(--text); }
 .gpu-selector-identity small { font-size:11px;color:var(--muted);overflow-wrap:anywhere; }
