@@ -416,10 +416,39 @@ _system_previous = None
 _system_cache = None
 
 
-def container_memory_limit_mib(root, proc_root):
-    limit = number(root / 'memory.max', 1024**2)
-    if limit is not None:
-        return limit
+def memory_cgroup(root, proc_root):
+    """Locate the process's memory controller for private or host cgroup namespaces."""
+    for entry in (read(proc_root / 'self/cgroup') or '').splitlines():
+        fields = entry.split(':', 2)
+        if len(fields) != 3:
+            continue
+        _, controllers, path = fields
+        legacy = 'memory' in controllers.split(',')
+        if controllers and not legacy:
+            continue
+        mount = root / 'memory' if legacy else root
+        current_file = 'memory.usage_in_bytes' if legacy else 'memory.current'
+        relative = Path(path.lstrip('/'))
+        if '..' not in relative.parts and (mount / relative / current_file).is_file():
+            return mount, mount / relative, legacy
+        if (mount / current_file).is_file():
+            return mount, mount, legacy
+    return root, root, False
+
+
+def container_memory_limit_mib(root, proc_root, group=None, legacy=False):
+    limits = []
+    group = group or root
+    while True:
+        quota = number(group / ('memory.limit_in_bytes' if legacy else 'memory.max'))
+        # cgroup v1 represents an unlimited quota with a page-aligned LONG_MAX.
+        if quota is not None and (not legacy or quota < 2**60):
+            limits.append(quota)
+        if group == root:
+            break
+        group = group.parent
+    if limits:
+        return min(limits) / 1024**2
     # In a Proxmox OCI container the quota can be in a hidden parent cgroup.
     # Only use MemTotal when LXCFS supplies a container-specific /proc/meminfo.
     mounts = read(proc_root / 'self/mountinfo') or ''
@@ -458,9 +487,11 @@ def system_snapshot(root=Path('/sys/fs/cgroup'), proc_root=Path('/proc')):
                 _system_previous = (now, seconds)
             except ValueError:
                 pass
-        current = number(root / 'memory.current')
-        inactive_file = next((line.split()[1] for line in (read(root / 'memory.stat') or '').splitlines()
-                              if line.startswith('inactive_file ') and len(line.split()) == 2), None)
+        mount, group, legacy = memory_cgroup(root, proc_root)
+        current = number(group / ('memory.usage_in_bytes' if legacy else 'memory.current'))
+        cache_field = 'total_inactive_file ' if legacy else 'inactive_file '
+        inactive_file = next((line.split()[1] for line in (read(group / 'memory.stat') or '').splitlines()
+                              if line.startswith(cache_field) and len(line.split()) == 2), None)
         try:
             cache = min(current, max(0, int(inactive_file))) if current is not None else None
         except (TypeError, ValueError):
@@ -470,7 +501,7 @@ def system_snapshot(root=Path('/sys/fs/cgroup'), proc_root=Path('/proc')):
                   'memory_used_mib': round(used / 1024**2, 1) if used is not None else None,
                   'memory_current_mib': round(current / 1024**2, 1) if current is not None else None,
                   'memory_cache_mib': round(cache / 1024**2, 1) if cache is not None else None,
-                  'memory_limit_mib': container_memory_limit_mib(root, proc_root),
+                  'memory_limit_mib': container_memory_limit_mib(mount, proc_root, group, legacy),
                   'scope': 'Contenedor de HWEncoderX', 'sampled_at': time.time()}
         _system_cache = {'monotonic': now, 'values': values}
         return values

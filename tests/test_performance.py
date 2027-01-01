@@ -44,6 +44,28 @@ class PerformanceTests(unittest.TestCase):
             (root/'memory.max').write_text(str(512 * 1024**2))
             self.assertEqual(hardware.container_memory_limit_mib(root, root), 512)
 
+    def test_docker_ram_uses_own_cgroup_and_inherited_limit(self):
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                mount = root/'memory' if legacy else root
+                group = mount/'docker'/'container'
+                group.mkdir(parents=True)
+                (root/'self').mkdir()
+                (root/'self/cgroup').write_text(('7:memory:' if legacy else '0::') + '/docker/container')
+                usage = 'memory.usage_in_bytes' if legacy else 'memory.current'
+                quota = 'memory.limit_in_bytes' if legacy else 'memory.max'
+                (mount/usage).write_text(str(1024**3))
+                (group/usage).write_text(str(64 * 1024**2))
+                (group/'memory.stat').write_text(('total_inactive_file ' if legacy else 'inactive_file ') +
+                                                 str(16 * 1024**2))
+                (group/quota).write_text('9223372036854771712' if legacy else 'max')
+                (group.parent/quota).write_text(str(768 * 1024**2))
+                with patch.object(hardware, '_system_cache', None):
+                    values = hardware.system_snapshot(root, root)
+                self.assertEqual(values['memory_used_mib'], 48)
+                self.assertEqual(values['memory_limit_mib'], 768)
+
     def test_ram_excludes_inactive_file_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
