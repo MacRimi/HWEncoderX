@@ -109,15 +109,11 @@ Välj fliken för din maskinvara och kopiera hela exemplet till en fil med namne
     --8<-- "intel-amd.yaml"
     ```
 
-    [intel-amd.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/intel-amd.yaml)
-
 === "NVIDIA"
 
     ```yaml
     --8<-- "nvidia.yaml"
     ```
-
-    [nvidia.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/nvidia.yaml)
 
 === "Intel / AMD + NVIDIA"
 
@@ -125,15 +121,11 @@ Välj fliken för din maskinvara och kopiera hela exemplet till en fil med namne
     --8<-- "mixed.yaml"
     ```
 
-    [mixed.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/mixed.yaml)
-
 === "Endast webbgränssnitt (utan GPU)"
 
     ```yaml
     --8<-- "web.yaml"
     ```
-
-    [web.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/web.yaml)
 
 NVIDIA kräver drivrutinen, NVIDIA Container Toolkit och dess CDI-specifikation på servern. Compose begränsar programmet till 2 kärnor och 2 GB minne. Med flera GPU:er höjer du `HWENCODERX_CPUS` och `HWENCODERX_MEMORY`.
 

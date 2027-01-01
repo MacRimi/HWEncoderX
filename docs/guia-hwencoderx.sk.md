@@ -109,15 +109,11 @@ Vyberte kartu podľa svojho hardvéru a celý príklad skopírujte do súboru s 
     --8<-- "intel-amd.yaml"
     ```
 
-    [intel-amd.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/intel-amd.yaml)
-
 === "NVIDIA"
 
     ```yaml
     --8<-- "nvidia.yaml"
     ```
-
-    [nvidia.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/nvidia.yaml)
 
 === "Intel / AMD + NVIDIA"
 
@@ -125,15 +121,11 @@ Vyberte kartu podľa svojho hardvéru a celý príklad skopírujte do súboru s 
     --8<-- "mixed.yaml"
     ```
 
-    [mixed.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/mixed.yaml)
-
 === "Iba webové rozhranie (bez GPU)"
 
     ```yaml
     --8<-- "web.yaml"
     ```
-
-    [web.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/web.yaml)
 
 NVIDIA vyžaduje na serveri ovládač, NVIDIA Container Toolkit a jeho špecifikáciu CDI. Compose obmedzuje aplikáciu na 2 jadrá a 2 GB pamäte. Pri viacerých GPU zvýšte hodnoty `HWENCODERX_CPUS` a `HWENCODERX_MEMORY`.
 

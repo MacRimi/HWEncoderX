@@ -109,15 +109,11 @@ Scegli la scheda per il tuo hardware e copia l’esempio completo in un file chi
     --8<-- "intel-amd.yaml"
     ```
 
-    [intel-amd.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/intel-amd.yaml)
-
 === "NVIDIA"
 
     ```yaml
     --8<-- "nvidia.yaml"
     ```
-
-    [nvidia.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/nvidia.yaml)
 
 === "Intel / AMD + NVIDIA"
 
@@ -125,15 +121,11 @@ Scegli la scheda per il tuo hardware e copia l’esempio completo in un file chi
     --8<-- "mixed.yaml"
     ```
 
-    [mixed.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/mixed.yaml)
-
 === "Solo interfaccia web (senza GPU)"
 
     ```yaml
     --8<-- "web.yaml"
     ```
-
-    [web.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/web.yaml)
 
 NVIDIA richiede il driver, NVIDIA Container Toolkit e la relativa specifica CDI sul server. Compose limita l’applicazione a 2 core e 2 GB di memoria. Con più GPU, aumenta `HWENCODERX_CPUS` e `HWENCODERX_MEMORY`.
 
