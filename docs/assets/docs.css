@@ -345,6 +345,44 @@
   color: #f0f3f5;
 }
 
+@media screen and (max-width: 37.5em) {
+  .md-typeset table:not([class]) :is(th, td) {
+    padding: .55em .65em;
+  }
+
+  /* Let short comparison tables fit while wide data tables scroll locally. */
+  .md-typeset table:not([class]):not(:has(th:nth-child(4))) th {
+    min-width: 0;
+  }
+
+  .md-typeset .tabbed-labels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .md-typeset .tabbed-labels > label {
+    padding: .5rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .js .md-typeset .tabbed-labels::before {
+    display: none;
+  }
+
+  .tabbed-set > input:nth-child(1):checked ~ .tabbed-labels > label:nth-child(1),
+  .tabbed-set > input:nth-child(2):checked ~ .tabbed-labels > label:nth-child(2),
+  .tabbed-set > input:nth-child(3):checked ~ .tabbed-labels > label:nth-child(3),
+  .tabbed-set > input:nth-child(4):checked ~ .tabbed-labels > label:nth-child(4) {
+    border-bottom-color: var(--md-accent-fg-color);
+  }
+
+  .md-typeset .tabbed-block pre > code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
 .md-typeset .headerlink {
   display: inline-block;
   width: 1em;
