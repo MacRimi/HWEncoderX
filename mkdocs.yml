@@ -105,6 +105,11 @@ markdown_extensions:
   - md_in_html
   - tables
   - pymdownx.highlight
+  - pymdownx.snippets:
+      base_path: [docs/assets/compose]
+      check_paths: true
+  - pymdownx.tabbed:
+      alternate_style: true
   - pymdownx.superfences
   - toc:
       slugify: !!python/name:markdown.extensions.toc.slugify_unicode

@@ -52,18 +52,13 @@ Choose [Docker Compose](#docker-compose), [docker run](#docker-run) or [ProxMenu
 | Docker Hub | `macrimi/hwencoderx:latest` |
 | GitHub Container Registry | `ghcr.io/macrimi/hwencoderx:latest` |
 
-The commands below use Docker Hub. To use GHCR, substitute its image reference in `HWENCODERX_IMAGE` or the `docker run` command. The ProxMenux catalog selects the image for you.
+The commands below use Docker Hub. To use GHCR, substitute its image reference on the `image:` line or in the `docker run` command. The ProxMenux catalog selects the image for you.
 
-On both Docker and ProxMenux, the web interface starts without a GPU. You can sign in, browse files, configure the app and use **Keep video**. Converting and recompressing require a compatible GPU. For Docker, use a Linux host. For `docker run`, start in a new directory. For Compose, first clone the project to get [compose.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.yaml) and [compose.nvidia.yaml](https://github.com/MacRimi/HWEncoderX/blob/main/compose.nvidia.yaml).
-
-```sh
-git clone https://github.com/MacRimi/HWEncoderX.git
-cd HWEncoderX
-```
-
-For either Docker method, prepare the folders and set the initial administrator password once.
+On both Docker and ProxMenux, the web interface starts without a GPU. You can sign in, browse files, configure the app and use **Keep video**. Converting and recompressing require a compatible GPU. For either Docker method, create a directory on your Linux server and prepare the folders and initial administrator password there.
 
 ```sh
+mkdir -p ~/hwencoderx
+cd ~/hwencoderx
 mkdir -p data/input data/output data/config
 sudo chown 10001:10001 data/output data/config
 (umask 077; set -C; printf 'HWENCODERX_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env)
@@ -75,23 +70,106 @@ Mount your originals read-only at `/input`, keep `/output` separate and preserve
 
 ### Docker Compose
 
-Add `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` to `.env`. See [.env.example](https://github.com/MacRimi/HWEncoderX/blob/main/.env.example) for `BIND_ADDRESS` and the other settings. Set `RENDER_GID` and `VIDEO_GID` to the numeric device groups on your host and `MEDIA_GID` to the group that can read the original files. Compose limits the container to 2 CPU cores and 2 GB of memory. With several GPUs, raise `HWENCODERX_CPUS` and `HWENCODERX_MEMORY`.
+Save **one** of the examples below as `compose.yaml` next to `.env`. The defaults use `./data/input` for originals and `./data/output` for results. Set `MEDIA_GID` to the group that can read the originals. Set `BIND_ADDRESS` to your server’s LAN IP if you want to open the panel from another computer.
 
-To start the web interface, run the base configuration. For Intel or AMD acceleration, also set `COMPOSE_FILE=compose.yaml:compose.dri.yaml` in `.env`. This setting also applies when upgrading an existing Intel/AMD installation to these Compose files.
+For example, to use existing media folders, add these lines to `.env` and replace the paths with yours.
+
+```dotenv
+INPUT_PATH=/srv/media/originals
+OUTPUT_PATH=/srv/media/converted
+```
+
+**Intel Quick Sync or AMD VAAPI** — Set `RENDER_GID` and `VIDEO_GID` in `.env` to the group IDs of your render and card devices. Run `stat -c '%n %g' /dev/dri/*` on the host to find them.
+
+```yaml
+services:
+  hwencoderx:
+    image: macrimi/hwencoderx:latest
+    restart: unless-stopped
+    stop_grace_period: 40s
+    init: true
+    cpus: ${HWENCODERX_CPUS:-2.0}
+    mem_limit: ${HWENCODERX_MEMORY:-2g}
+    pids_limit: 512
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8098:8098"
+    environment:
+      HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD:-}
+      HWENCODERX_SECURE_COOKIES: ${HWENCODERX_SECURE_COOKIES:-}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      INPUT_LABEL: ${INPUT_PATH:-/input}
+      OUTPUT_LABEL: ${OUTPUT_PATH:-/output}
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-993}"
+      - "${VIDEO_GID:-44}"
+      - "${MEDIA_GID:-100}"
+    volumes:
+      - ./data/config:/config
+      - ${INPUT_PATH:-./data/input}:/input:ro
+      - ${OUTPUT_PATH:-./data/output}:/output
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+```
+
+**NVIDIA NVENC** — Install and configure NVIDIA Container Toolkit with the NVIDIA runtime and a generated CDI specification on the host.
+
+```yaml
+services:
+  hwencoderx:
+    image: macrimi/hwencoderx:latest
+    restart: unless-stopped
+    stop_grace_period: 40s
+    init: true
+    cpus: ${HWENCODERX_CPUS:-2.0}
+    mem_limit: ${HWENCODERX_MEMORY:-2g}
+    pids_limit: 512
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8098:8098"
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: nvidia.com/gpu=all
+      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility,graphics
+      HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD:-}
+      HWENCODERX_SECURE_COOKIES: ${HWENCODERX_SECURE_COOKIES:-}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      INPUT_LABEL: ${INPUT_PATH:-/input}
+      OUTPUT_LABEL: ${OUTPUT_PATH:-/output}
+    group_add:
+      - "${MEDIA_GID:-100}"
+    volumes:
+      - ./data/config:/config
+      - ${INPUT_PATH:-./data/input}:/input:ro
+      - ${OUTPUT_PATH:-./data/output}:/output
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+```
+
+For a **mixed Intel/AMD and NVIDIA** host, save the [combined Compose example](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/mixed.yaml) as `compose.yaml` and apply both GPU setup steps above. To start the **web interface without a GPU**, use the [web-only Compose example](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/web.yaml).
+
+Start the service from the directory containing your file.
 
 ```sh
 docker compose pull
-docker compose up -d --no-build
+docker compose up -d
 ```
 
-**NVIDIA with Intel or AMD**
-
-Install NVIDIA Container Toolkit, configure the NVIDIA runtime and generate a CDI specification on the Docker host. This overlay also exposes `/dev/dri`. For a host without `/dev/dri`, use the NVIDIA `docker run` command below. See the [NVIDIA setup notes](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#docker-on-linux) for Proxmox LXC.
-
-```sh
-docker compose -f compose.yaml -f compose.nvidia.yaml pull
-docker compose -f compose.yaml -f compose.nvidia.yaml up -d --no-build
-```
+Open `http://127.0.0.1:8098` or the LAN address you configured. The examples allocate 2 CPU cores and 2 GB of memory. For several GPUs, you can increase `HWENCODERX_CPUS` and `HWENCODERX_MEMORY` in `.env`.
 
 ### docker run
 
@@ -158,7 +236,7 @@ The first start creates `/config/admins.json` with password hashes. Keep this fi
 
 ### Build from source
 
-To build locally from the [Dockerfile](https://github.com/MacRimi/HWEncoderX/blob/main/Dockerfile), use the [Linux build instructions](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#docker-on-linux). For an Intel or AMD GPU, add `COMPOSE_FILE=compose.yaml:compose.dri.yaml` to `.env`.
+From a source checkout, use the repository’s Compose files to build locally from the [Dockerfile](https://github.com/MacRimi/HWEncoderX/blob/main/Dockerfile). Follow the [Linux build instructions](https://github.com/MacRimi/HWEncoderX/blob/main/TECHNICAL.md#docker-on-linux). For an Intel or AMD GPU, add `COMPOSE_FILE=compose.yaml:compose.dri.yaml` to `.env`.
 
 ```sh
 docker compose up -d --build
@@ -175,7 +253,7 @@ docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build
 Pause the queue and let the videos in progress finish. Updating keeps the settings, queue, accounts and videos. To return to an earlier image, restore the backup of `/config` made before the update.
 
 - **ProxMenux.** Open **Manage installed OCI applications**, select HWEncoderX and choose **Update the image with the saved configuration**. ProxMenux makes a backup first and restores it if the new version does not start.
-- **Docker Compose.** Back up `data/config`, then run `git pull`, `docker compose pull` and `docker compose up -d --no-build`. If you started HWEncoderX with the NVIDIA overlay, use `docker compose -f compose.yaml -f compose.nvidia.yaml` in both commands, or set `COMPOSE_FILE=compose.yaml:compose.nvidia.yaml` in `.env`.
+- **Docker Compose.** Back up `data/config`. From the directory containing your `compose.yaml`, run `docker compose pull` and `docker compose up -d`. If your existing installation uses additional Compose files, keep using the same files when updating.
 - **docker run.** Back up `data/config`, remove the container and run the same command again.
 
 <a name="upgrade-to-hwencoderx-40"></a>
@@ -184,7 +262,7 @@ Pause the queue and let the videos in progress finish. Updating keeps the settin
 
 1. Save your old Compose file or launch command and record the paths mounted at `/input` and `/output`. Let the current job finish, then stop v3 with `docker compose stop` in its project directory or `docker stop hwencoderx` for the original `docker run` example.
 2. Install HWEncoderX in a new directory using [Quick start](#quick-start). Reuse the originals as read-only input. Choose a separate output folder outside the input tree. If v3 used a single folder for both, select a new output folder and exclude existing `_HEVC` copies from input. Create a persistent `/config` mount and set `HWENCODERX_ADMIN_PASSWORD` for the first start.
-3. Use the new Compose files with `HWENCODERX_IMAGE=macrimi/hwencoderx:latest` and the correct GPU settings. For [docker run](#docker-run), choose a different name such as `hwencoderx-v4` if you keep the old container.
+3. Save the [Compose example for your hardware](#docker-compose) in the new directory. For [docker run](#docker-run), choose a different name such as `hwencoderx-v4` if you keep the old container.
 4. Open port 8098, sign in and check the GPU. Recreate your conversion rules in **Conversion profile** and configure Telegram in **Settings**. Test a file before enabling automatic mode.
 
 To roll back, stop the new container and restart the original container with `docker compose start` in the old project or `docker start hwencoderx`. Keep the old image and settings until you have verified the new installation.

@@ -1,0 +1,40 @@
+services:
+  hwencoderx:
+    image: macrimi/hwencoderx:latest
+    restart: unless-stopped
+    stop_grace_period: 40s
+    init: true
+    cpus: ${HWENCODERX_CPUS:-2.0}
+    mem_limit: ${HWENCODERX_MEMORY:-2g}
+    pids_limit: 512
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8098:8098"
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: nvidia.com/gpu=all
+      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility,graphics
+      HWENCODERX_ADMIN_PASSWORD: ${HWENCODERX_ADMIN_PASSWORD:-}
+      HWENCODERX_SECURE_COOKIES: ${HWENCODERX_SECURE_COOKIES:-}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      INPUT_LABEL: ${INPUT_PATH:-/input}
+      OUTPUT_LABEL: ${OUTPUT_PATH:-/output}
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-993}"
+      - "${VIDEO_GID:-44}"
+      - "${MEDIA_GID:-100}"
+    volumes:
+      - /dev/dri:/dev/dri:ro
+      - ./data/config:/config
+      - ${INPUT_PATH:-./data/input}:/input:ro
+      - ${OUTPUT_PATH:-./data/output}:/output
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -74,38 +74,75 @@ Tú istú aplikáciu možno nainštalovať aj z karty **Menux** v ProxMenux Moni
 
 Obraz sa zverejňuje na [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) ako `macrimi/hwencoderx:latest` a v [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx) ako `ghcr.io/macrimi/hwencoderx:latest`. V oboch registroch je rovnaký.
 
-1. Stiahnite projekt a pripravte priečinky.
+**Príprava inštalačného priečinka**
 
-    ```bash
-    git clone https://github.com/MacRimi/HWEncoderX.git
-    cd HWEncoderX
-    mkdir -p data/input data/output data/config
-    sudo chown 10001:10001 data/output data/config
-    cp .env.example .env
+```bash
+mkdir -p ~/hwencoderx
+cd ~/hwencoderx
+mkdir -p data/input data/output data/config
+sudo chown 10001:10001 data/output data/config
+(umask 077; set -C; printf 'HWENCODERX_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env)
+```
+
+Príkaz uloží počiatočné heslo účtu `admin` do súboru `.env`. V tom istom súbore môžete nastaviť cesty a identifikátory skupín na serveri. Ak zmeníte výstupný priečinok, prideľte používateľovi 10001 právo zapisovať doň.
+
+| Premenná | Hodnota |
+| --- | --- |
+| `HWENCODERX_ADMIN_PASSWORD` | Počiatočné heslo používateľa `admin`, 8 až 256 znakov |
+| `BIND_ADDRESS` | IP adresa servera v lokálnej sieti. S hodnotou `127.0.0.1` je prístup možný iba zo samotného servera. |
+| `INPUT_PATH`, `OUTPUT_PATH` | Priečinky s originálmi a s výsledkami |
+| `MEDIA_GID` | Číselné ID skupiny, ktorá môže čítať originály |
+| `RENDER_GID`, `VIDEO_GID` | Číselné ID skupín zariadení Intel a AMD, ktoré zistíte príkazom `stat -c '%n %g' /dev/dri/*` |
+
+Ak chcete použiť existujúce priečinky s videami, pridajte do súboru `.env` tieto riadky a upravte cesty.
+
+```dotenv
+INPUT_PATH=/srv/media/originals
+OUTPUT_PATH=/srv/media/converted
+```
+
+Vyberte kartu podľa svojho hardvéru a celý príklad skopírujte do súboru s názvom `compose.yaml` vedľa súboru `.env`.
+
+=== "Intel / AMD"
+
+    ```yaml
+    --8<-- "intel-amd.yaml"
     ```
 
-2. Upravte súbor `.env` podľa svojho servera.
+    [intel-amd.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/intel-amd.yaml)
 
-    | Premenná | Hodnota |
-    | --- | --- |
-    | `HWENCODERX_IMAGE` | `macrimi/hwencoderx:latest` |
-    | `HWENCODERX_ADMIN_PASSWORD` | Počiatočné heslo používateľa `admin`, 8 až 256 znakov |
-    | `BIND_ADDRESS` | IP adresa servera v lokálnej sieti. S hodnotou `127.0.0.1` je prístup možný iba zo samotného servera. |
-    | `INPUT_PATH`, `OUTPUT_PATH` | Priečinky s originálmi a s výsledkami |
-    | `MEDIA_GID` | Číselné ID skupiny, ktorá môže čítať originály |
-    | `RENDER_GID`, `VIDEO_GID` | Číselné ID skupín zariadení Intel a AMD, ktoré zistíte príkazom `stat -c '%n %g' /dev/dri/*` |
-    | `COMPOSE_FILE` | Podľa GPU: `compose.yaml:compose.dri.yaml` pre Intel a AMD, `compose.yaml:compose.nvidia.yaml` pre NVIDIA spolu s Intel alebo AMD |
+=== "NVIDIA"
 
-3. Stiahnite obraz a spustite aplikáciu.
-
-    ```bash
-    docker compose pull
-    docker compose up -d --no-build
+    ```yaml
+    --8<-- "nvidia.yaml"
     ```
 
-NVIDIA vyžaduje na serveri ovládač, NVIDIA Container Toolkit a jeho špecifikáciu CDI. Na počítači, ktorý má iba karty NVIDIA a nemá `/dev/dri`, použite [príkaz `docker run` pre NVIDIA](https://github.com/MacRimi/HWEncoderX#docker-run).
+    [nvidia.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/nvidia.yaml)
 
-Compose obmedzuje aplikáciu na 2 jadrá a 2 GB pamäte. Pri viacerých GPU zvýšte hodnoty `HWENCODERX_CPUS` a `HWENCODERX_MEMORY`.
+=== "Intel / AMD + NVIDIA"
+
+    ```yaml
+    --8<-- "mixed.yaml"
+    ```
+
+    [mixed.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/mixed.yaml)
+
+=== "Iba webové rozhranie (bez GPU)"
+
+    ```yaml
+    --8<-- "web.yaml"
+    ```
+
+    [web.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/web.yaml)
+
+NVIDIA vyžaduje na serveri ovládač, NVIDIA Container Toolkit a jeho špecifikáciu CDI. Compose obmedzuje aplikáciu na 2 jadrá a 2 GB pamäte. Pri viacerých GPU zvýšte hodnoty `HWENCODERX_CPUS` a `HWENCODERX_MEMORY`.
+
+**Stiahnite obraz a spustite aplikáciu**
+
+```bash
+docker compose pull
+docker compose up -d
+```
 
 ### Oprávnenia priečinkov
 
@@ -158,7 +195,7 @@ Počiatočné heslo sa používa, iba kým neexistuje `/config/admins.json`. Rel
 Ak sa chcete pripájať mimo lokálnej siete, sprístupnite aplikáciu cez reverzný proxy server s HTTPS a nastavte `HWENCODERX_SECURE_COOKIES=1`. S touto premennou prehliadač posiela reláciu iba cez šifrované pripojenia. Priame prihlásenie cez `http://` potom prestane fungovať.
 
 - **ProxMenux.** Otvorte **Spravovať nainštalované aplikácie OCI**, vyberte HWEncoderX, **Upraviť: upraviť zdroje, sieť, cesty a GPU** a **Premenné**.
-- **Docker Compose.** Pridajte premennú do `.env` a znova spustite `docker compose up -d --no-build`.
+- **Docker Compose.** Pridajte premennú do `.env` a znova spustite `docker compose up -d`.
 
 `FORWARDED_ALLOW_IPS` určuje adresu proxy servera. Pri Dockeri použite adresu, ktorú vidí kontajner: bránu jeho siete Docker, ak proxy beží na serveri, alebo IP adresu kontajnera s proxy. Aplikácia tak pri obmedzovaní pokusov o prihlásenie rozozná skutočnú adresu každého návštevníka.
 
@@ -288,7 +325,7 @@ Tá istá úloha sa z tohto dôvodu vráti do frontu najviac dvakrát.
 Ak v serveri vymeníte karty, prideľte ich aj kontajneru:
 
 - **ProxMenux.** Otvorte **Spravovať nainštalované aplikácie OCI**, vyberte HWEncoderX a **Upraviť: upraviť zdroje, sieť, cesty a GPU**. V časti **Zrýchlenie** vyberte príslušnú možnosť. Potom použite **Skontrolovať a použiť** a potvrďte. Na tej istej obrazovke môžete cez **Počet jadier CPU** a **RAM v MiB** prideliť viac prostriedkov kontajneru s viacerými GPU.
-- **Docker Compose.** Zmeňte `COMPOSE_FILE` v súbore `.env` a znova spustite `docker compose up -d --no-build`.
+- **Docker Compose.** Ak chcete zmeniť GPU, upravte súbor `compose.yaml` a spustite `docker compose up -d`.
 
 ## Front úloh
 
@@ -510,9 +547,8 @@ ProxMenux vytvorí zálohu, nahradí systém kontajnera a overí, či sa apliká
 Uložte si kópiu `data/config` a v adresári projektu spustite:
 
 ```bash
-git pull
 docker compose pull
-docker compose up -d --no-build
+docker compose up -d
 ```
 
 <span id="prechod-na-hwencoderx-40"></span>

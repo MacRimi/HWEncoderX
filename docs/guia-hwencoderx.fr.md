@@ -74,38 +74,75 @@ La même application peut être installée depuis l’onglet **Menux** de ProxMe
 
 L’image est publiée sur [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) sous le nom `macrimi/hwencoderx:latest` et sur [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx) sous le nom `ghcr.io/macrimi/hwencoderx:latest`. Elle est identique dans les deux registres.
 
-1. Téléchargez le projet et préparez les dossiers.
+**Préparer le dossier d’installation**
 
-    ```bash
-    git clone https://github.com/MacRimi/HWEncoderX.git
-    cd HWEncoderX
-    mkdir -p data/input data/output data/config
-    sudo chown 10001:10001 data/output data/config
-    cp .env.example .env
+```bash
+mkdir -p ~/hwencoderx
+cd ~/hwencoderx
+mkdir -p data/input data/output data/config
+sudo chown 10001:10001 data/output data/config
+(umask 077; set -C; printf 'HWENCODERX_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env)
+```
+
+La commande enregistre le mot de passe initial du compte `admin` dans `.env`. Ce fichier permet aussi de définir les chemins et les identifiants de groupe du serveur. Si vous changez de dossier de sortie, accordez à l’utilisateur 10001 le droit d’y écrire.
+
+| Variable | Valeur |
+| --- | --- |
+| `HWENCODERX_ADMIN_PASSWORD` | Mot de passe initial de `admin`, de 8 à 256 caractères |
+| `BIND_ADDRESS` | Adresse IP du serveur sur le réseau local. Avec `127.0.0.1`, l’accès n’est possible que depuis le serveur lui-même. |
+| `INPUT_PATH`, `OUTPUT_PATH` | Dossiers des originaux et des résultats |
+| `MEDIA_GID` | Groupe numérique autorisé à lire les originaux |
+| `RENDER_GID`, `VIDEO_GID` | Groupes numériques des périphériques Intel et AMD, obtenus avec `stat -c '%n %g' /dev/dri/*` |
+
+Pour utiliser vos dossiers vidéo existants, ajoutez ces lignes dans `.env` et adaptez les chemins.
+
+```dotenv
+INPUT_PATH=/srv/media/originals
+OUTPUT_PATH=/srv/media/converted
+```
+
+Choisissez l’onglet correspondant à votre matériel et copiez l’exemple complet dans un fichier nommé `compose.yaml`, à côté de `.env`.
+
+=== "Intel / AMD"
+
+    ```yaml
+    --8<-- "intel-amd.yaml"
     ```
 
-2. Modifiez `.env` avec les valeurs du serveur.
+    [intel-amd.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/intel-amd.yaml)
 
-    | Variable | Valeur |
-    | --- | --- |
-    | `HWENCODERX_IMAGE` | `macrimi/hwencoderx:latest` |
-    | `HWENCODERX_ADMIN_PASSWORD` | Mot de passe initial de `admin`, de 8 à 256 caractères |
-    | `BIND_ADDRESS` | Adresse IP du serveur sur le réseau local. Avec `127.0.0.1`, l’accès n’est possible que depuis le serveur lui-même. |
-    | `INPUT_PATH`, `OUTPUT_PATH` | Dossiers des originaux et des résultats |
-    | `MEDIA_GID` | Groupe numérique autorisé à lire les originaux |
-    | `RENDER_GID`, `VIDEO_GID` | Groupes numériques des périphériques Intel et AMD, obtenus avec `stat -c '%n %g' /dev/dri/*` |
-    | `COMPOSE_FILE` | Selon le GPU : `compose.yaml:compose.dri.yaml` pour Intel et AMD, `compose.yaml:compose.nvidia.yaml` pour NVIDIA avec Intel ou AMD |
+=== "NVIDIA"
 
-3. Téléchargez l’image et démarrez l’application.
-
-    ```bash
-    docker compose pull
-    docker compose up -d --no-build
+    ```yaml
+    --8<-- "nvidia.yaml"
     ```
 
-NVIDIA nécessite le pilote, NVIDIA Container Toolkit et sa spécification CDI sur le serveur. Sur une machine équipée uniquement de cartes NVIDIA, sans `/dev/dri`, utilisez la [commande `docker run` pour NVIDIA](https://github.com/MacRimi/HWEncoderX#docker-run).
+    [nvidia.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/nvidia.yaml)
 
-Compose limite l’application à 2 cœurs et 2 GB de mémoire. Avec plusieurs GPU, augmentez `HWENCODERX_CPUS` et `HWENCODERX_MEMORY`.
+=== "Intel / AMD + NVIDIA"
+
+    ```yaml
+    --8<-- "mixed.yaml"
+    ```
+
+    [mixed.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/mixed.yaml)
+
+=== "Interface web seule (sans GPU)"
+
+    ```yaml
+    --8<-- "web.yaml"
+    ```
+
+    [web.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/web.yaml)
+
+NVIDIA nécessite le pilote, NVIDIA Container Toolkit et sa spécification CDI sur le serveur. Compose limite l’application à 2 cœurs et 2 GB de mémoire. Avec plusieurs GPU, augmentez `HWENCODERX_CPUS` et `HWENCODERX_MEMORY`.
+
+**Téléchargez l’image et démarrez l’application**
+
+```bash
+docker compose pull
+docker compose up -d
+```
 
 ### Droits d’accès aux dossiers
 
@@ -158,7 +195,7 @@ Le mot de passe initial ne sert que tant que `/config/admins.json` n’existe pa
 Pour se connecter depuis l’extérieur du réseau local, publiez l’application derrière un proxy inverse en HTTPS et définissez `HWENCODERX_SECURE_COOKIES=1`. Avec cette variable, le navigateur n’envoie la session que sur des connexions chiffrées. L’accès direct en `http://` ne permet plus de se connecter.
 
 - **ProxMenux.** Ouvrez **Gérer les applications OCI installées**, choisissez HWEncoderX, **Modifier : éditer les ressources, le réseau, les chemins et le GPU** puis **Variables**.
-- **Docker Compose.** Ajoutez la variable à `.env` et relancez `docker compose up -d --no-build`.
+- **Docker Compose.** Ajoutez la variable à `.env` et relancez `docker compose up -d`.
 
 `FORWARDED_ALLOW_IPS` indique l’adresse du proxy. Avec Docker, utilisez celle que voit le conteneur : la passerelle de son réseau Docker si le proxy se trouve sur le serveur, ou l’adresse IP du conteneur du proxy. L’application reconnaît ainsi l’adresse réelle de chaque visiteur lorsqu’elle limite les tentatives de connexion.
 
@@ -286,7 +323,7 @@ Une même tâche revient dans la file d’attente pour cette raison deux fois au
 Lorsque les cartes du serveur changent, attribuez-les aussi au conteneur :
 
 - **ProxMenux.** Ouvrez **Gérer les applications OCI installées**, choisissez HWEncoderX puis **Modifier : éditer les ressources, le réseau, les chemins et le GPU**. Dans **Accélération**, sélectionnez l’option qui convient. Utilisez ensuite **Vérifier et appliquer** et confirmez. Sur le même écran, **Cœurs CPU** et **RAM en MiB** permettent de donner plus de ressources à un conteneur doté de plusieurs GPU.
-- **Docker Compose.** Modifiez `COMPOSE_FILE` dans `.env` et relancez `docker compose up -d --no-build`.
+- **Docker Compose.** Pour changer de GPU, adaptez `compose.yaml` et exécutez `docker compose up -d`.
 
 ## File d’attente
 
@@ -510,9 +547,8 @@ ProxMenux crée une sauvegarde, remplace le système du conteneur et vérifie qu
 Faites une copie de `data/config` et exécutez dans le répertoire du projet :
 
 ```bash
-git pull
 docker compose pull
-docker compose up -d --no-build
+docker compose up -d
 ```
 
 <span id="passer-à-hwencoderx-40"></span>

@@ -74,38 +74,75 @@ A mesma aplicação pode ser instalada a partir do separador **Menux** do ProxMe
 
 A imagem é publicada no [Docker Hub](https://hub.docker.com/r/macrimi/hwencoderx) como `macrimi/hwencoderx:latest` e no [GitHub Container Registry](https://github.com/MacRimi/HWEncoderX/pkgs/container/hwencoderx) como `ghcr.io/macrimi/hwencoderx:latest`. É a mesma em ambos os registos.
 
-1. Transfira o projeto e prepare as pastas.
+**Preparar a pasta de instalação**
 
-    ```bash
-    git clone https://github.com/MacRimi/HWEncoderX.git
-    cd HWEncoderX
-    mkdir -p data/input data/output data/config
-    sudo chown 10001:10001 data/output data/config
-    cp .env.example .env
+```bash
+mkdir -p ~/hwencoderx
+cd ~/hwencoderx
+mkdir -p data/input data/output data/config
+sudo chown 10001:10001 data/output data/config
+(umask 077; set -C; printf 'HWENCODERX_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env)
+```
+
+O comando guarda a palavra-passe inicial de `admin` em `.env`. Pode definir nesse ficheiro os caminhos e os identificadores de grupo do servidor. Se mudar a pasta de saída, dê ao utilizador 10001 permissão para escrever nela.
+
+| Variável | Valor |
+| --- | --- |
+| `HWENCODERX_ADMIN_PASSWORD` | Palavra-passe inicial de `admin`, entre 8 e 256 caracteres |
+| `BIND_ADDRESS` | Endereço IP do servidor na rede local. Com `127.0.0.1` só é possível aceder a partir do próprio servidor. |
+| `INPUT_PATH`, `OUTPUT_PATH` | Pastas dos originais e dos resultados |
+| `MEDIA_GID` | Grupo numérico que pode ler os originais |
+| `RENDER_GID`, `VIDEO_GID` | Grupos numéricos dos dispositivos Intel e AMD, obtidos com `stat -c '%n %g' /dev/dri/*` |
+
+Para usar as suas pastas de vídeo, adicione estas linhas a `.env` e ajuste os caminhos.
+
+```dotenv
+INPUT_PATH=/srv/media/originals
+OUTPUT_PATH=/srv/media/converted
+```
+
+Escolha o separador correspondente ao seu equipamento e copie o exemplo completo para um ficheiro chamado `compose.yaml`, junto de `.env`.
+
+=== "Intel / AMD"
+
+    ```yaml
+    --8<-- "intel-amd.yaml"
     ```
 
-2. Edite `.env` com os valores do servidor.
+    [intel-amd.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/intel-amd.yaml)
 
-    | Variável | Valor |
-    | --- | --- |
-    | `HWENCODERX_IMAGE` | `macrimi/hwencoderx:latest` |
-    | `HWENCODERX_ADMIN_PASSWORD` | Palavra-passe inicial de `admin`, entre 8 e 256 caracteres |
-    | `BIND_ADDRESS` | Endereço IP do servidor na rede local. Com `127.0.0.1` só é possível aceder a partir do próprio servidor. |
-    | `INPUT_PATH`, `OUTPUT_PATH` | Pastas dos originais e dos resultados |
-    | `MEDIA_GID` | Grupo numérico que pode ler os originais |
-    | `RENDER_GID`, `VIDEO_GID` | Grupos numéricos dos dispositivos Intel e AMD, obtidos com `stat -c '%n %g' /dev/dri/*` |
-    | `COMPOSE_FILE` | Consoante a GPU: `compose.yaml:compose.dri.yaml` para Intel e AMD, `compose.yaml:compose.nvidia.yaml` para NVIDIA em conjunto com Intel ou AMD |
+=== "NVIDIA"
 
-3. Transfira a imagem e inicie a aplicação.
-
-    ```bash
-    docker compose pull
-    docker compose up -d --no-build
+    ```yaml
+    --8<-- "nvidia.yaml"
     ```
 
-A NVIDIA requer o controlador, o NVIDIA Container Toolkit e a respetiva especificação CDI no servidor. Num equipamento que só tenha placas NVIDIA, sem `/dev/dri`, use o [comando `docker run` para NVIDIA](https://github.com/MacRimi/HWEncoderX#docker-run).
+    [nvidia.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/nvidia.yaml)
 
-O Compose limita a aplicação a 2 núcleos e 2 GB de memória. Com várias GPU, aumente `HWENCODERX_CPUS` e `HWENCODERX_MEMORY`.
+=== "Intel / AMD + NVIDIA"
+
+    ```yaml
+    --8<-- "mixed.yaml"
+    ```
+
+    [mixed.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/mixed.yaml)
+
+=== "Apenas interface web (sem GPU)"
+
+    ```yaml
+    --8<-- "web.yaml"
+    ```
+
+    [web.yaml](https://raw.githubusercontent.com/MacRimi/HWEncoderX/main/docs/assets/compose/web.yaml)
+
+A NVIDIA requer o controlador, o NVIDIA Container Toolkit e a respetiva especificação CDI no servidor. O Compose limita a aplicação a 2 núcleos e 2 GB de memória. Com várias GPU, aumente `HWENCODERX_CPUS` e `HWENCODERX_MEMORY`.
+
+**Transfira a imagem e inicie a aplicação**
+
+```bash
+docker compose pull
+docker compose up -d
+```
 
 ### Permissões das pastas
 
@@ -158,7 +195,7 @@ A palavra-passe inicial só é usada enquanto não existir `/config/admins.json`
 Para entrar a partir do exterior da rede local, publique a aplicação através de um proxy inverso com HTTPS e defina `HWENCODERX_SECURE_COOKIES=1`. Com esta variável, o navegador só envia a sessão por ligações cifradas. Deixa de ser possível iniciar sessão no acesso direto por `http://`.
 
 - **ProxMenux.** Abra **Gerenciar aplicativos OCI instalados**, escolha o HWEncoderX, **Modificar: editar recursos, rede, caminhos e GPU** e **Variáveis**.
-- **Docker Compose.** Adicione a variável a `.env` e repita `docker compose up -d --no-build`.
+- **Docker Compose.** Adicione a variável a `.env` e repita `docker compose up -d`.
 
 `FORWARDED_ALLOW_IPS` indica o endereço do proxy. Com Docker, use o que o contentor vê: o gateway da respetiva rede Docker, se o proxy estiver no servidor, ou o IP do contentor do proxy. Assim, a aplicação reconhece o endereço real de cada visitante quando limita as tentativas de acesso.
 
@@ -288,7 +325,7 @@ Um mesmo trabalho volta à fila por este motivo duas vezes, no máximo.
 Ao mudar as placas do servidor, atribua-as também ao contentor:
 
 - **ProxMenux.** Abra **Gerenciar aplicativos OCI instalados**, escolha o HWEncoderX e **Modificar: editar recursos, rede, caminhos e GPU**. Em **Aceleração**, selecione a opção adequada. Depois use **Rever e aplicar** e confirme. No mesmo ecrã, **Núcleos de CPU** e **RAM em MiB** permitem dar mais recursos a um contentor com várias GPU.
-- **Docker Compose.** Altere `COMPOSE_FILE` em `.env` e repita `docker compose up -d --no-build`.
+- **Docker Compose.** Para mudar de GPU, ajuste `compose.yaml` e execute `docker compose up -d`.
 
 ## Fila de trabalhos
 
@@ -516,9 +553,8 @@ O ProxMenux cria uma cópia de segurança, substitui o sistema do contentor e ve
 Guarde uma cópia de `data/config` e execute no diretório do projeto:
 
 ```bash
-git pull
 docker compose pull
-docker compose up -d --no-build
+docker compose up -d
 ```
 
 <span id="atualizar-para-o-hwencoderx-40"></span>
