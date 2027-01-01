@@ -814,11 +814,13 @@ function renderGPU(g, s) {
   );
   const cards = slots.map(slot => {
     const id = slot.gpu_id, chosen = id === selectedGpuId, status = slotStatus(slot), label = gpuLabel(id);
+    const identity = `<span class="gpu-selector-icon">${icon("chip")}</span>
+        <span class="gpu-selector-identity"><b>${esc(label)}</b><span class="gpu-selector-status ${status.key}"><i aria-hidden="true"></i>${status.text}</span>${slotDetail(status)}</span>`;
+    const selector = slots.length === 1
+      ? `<div class="gpu-selector-button">${identity}</div>`
+      : `<button type="button" class="gpu-selector-button" data-gpu-id="${esc(id)}" aria-pressed="${chosen}">${identity}</button>`;
     return `<article class="gpu-card ${chosen ? "selected" : ""}">
-      <button type="button" class="gpu-selector-button" data-gpu-id="${esc(id)}" aria-pressed="${chosen}">
-        <span class="gpu-selector-icon">${icon("chip")}</span>
-        <span class="gpu-selector-identity"><b>${esc(label)}</b><span class="gpu-selector-status ${status.key}"><i aria-hidden="true"></i>${status.text}</span>${slotDetail(status)}</span>
-      </button>
+      ${selector}
       <label class="switch" title="${gpuDisabled(id) ? "Usar esta GPU" : "Reservar esta GPU"}"><input type="checkbox" role="switch" data-gpu-enabled="${esc(id)}" aria-label="Usar ${esc(label)}" ${gpuDisabled(id) ? "" : "checked"} /><span></span></label>
     </article>`;
   }).join("");

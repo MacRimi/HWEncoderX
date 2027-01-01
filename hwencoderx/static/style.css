@@ -2387,6 +2387,7 @@ select:disabled {
   margin-top:16px;
 }
 .gpu-card { display:flex;align-items:flex-start;min-width:0;background:#151c20;border:1px solid #36424b;border-radius:8px; }
+.gpu-card:only-child .gpu-selector-button { cursor:default; }
 .gpu-card:not(:only-child):hover { border-color:#806052; }
 .gpu-card.selected:not(:only-child) { background:#342a26; border-color:var(--accent); }
 .gpu-card .switch { margin:16px 14px 0 0; }
@@ -3399,6 +3400,9 @@ select option:disabled {
   }
 }
 @media (max-width: 680px) {
+  .slots-panel .performance-title {
+    flex-wrap: wrap;
+  }
   .performance-panel {
     padding: 18px;
   }
