@@ -229,7 +229,7 @@ assert.doesNotMatch(fullChart,/class="chart-missing"/);
 vm.runInContext('performanceHistory=[]',context);
 console.log('Performance UI: per-device capacity, real/missing FPS, idle status and missing history baseline — PASS');
 
-assert.doesNotMatch(get("performance-vitals").innerHTML,/NVIDIA|Intel/);assert.match(get("gpu-resource-groups").innerHTML,/NVIDIA/);assert.match(get("gpu-resource-groups").innerHTML,/Compartida · HWEncoderX/);
+assert.doesNotMatch(get("performance-vitals").innerHTML,/NVIDIA|Intel/);assert.match(get("gpu-resource-groups").innerHTML,/NVIDIA/);assert.match(get("gpu-resource-groups").innerHTML,/<small>Compartida<\/small>/);
 
 // Consistent GPU and memory gauges use global or job-scoped readings without inventing percentages.
 get('view-gpu').hidden=false;
@@ -239,7 +239,7 @@ const amdCard={pci_bus:'0000:03:00.0',vendor:'AMD',name:'Radeon',utilization_per
 context.fixture.gpu.hardware.devices.push(amdCard);
 vm.runInContext('renderPerformance(state)',context);
 let resourceMarkup=get('gpu-resource-groups').innerHTML;
-assert.equal((resourceMarkup.match(/<b>Memoria GPU<\/b>/g)||[]).length,3);assert.match(resourceMarkup,/0<span class="vital-unit">MiB/);assert.match(resourceMarkup,/Motor de vídeo · HWEncoderX/);assert.match(resourceMarkup,/Compartida · HWEncoderX/);assert.match(resourceMarkup,/24%/);assert.match(resourceMarkup,/25%/);
+assert.equal((resourceMarkup.match(/<b>Memoria GPU<\/b>/g)||[]).length,3);assert.match(resourceMarkup,/0<span class="vital-unit">MiB/);assert.match(resourceMarkup,/<small>Motor de vídeo<\/small>/);assert.match(resourceMarkup,/<small>Compartida<\/small>/);assert.match(resourceMarkup,/24%/);assert.match(resourceMarkup,/25%/);
 context.fixture.jobs=[{...running,gpu_id:engine.gpu_id}];context.fixture.gpu.processes=[{job_id:running.id,gpu_id:engine.gpu_id,engines:{Video:18,'Render/3D':83.3},gpu_memory_mib:46.4}];
 vm.runInContext('renderPerformance(state)',context);resourceMarkup=get('gpu-resource-groups').innerHTML;
 assert.match(resourceMarkup,/18%/);assert.match(resourceMarkup,/46,4<span class="vital-unit">MiB/);assert.doesNotMatch(resourceMarkup,/83%/);

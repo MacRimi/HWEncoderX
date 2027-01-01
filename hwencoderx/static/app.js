@@ -4241,7 +4241,7 @@ function renderPerformance(s) {
         load = utilization.load;
       const loadNote = utilization.global
         ? "Uso global de la GPU"
-        : "Motor de vídeo · HWEncoderX";
+        : "Motor de vídeo";
       const gpuVital = vitalRing(
         "GPU",
         load === null ? "—" : `${metricText(load, 0)}%`,
@@ -4276,7 +4276,7 @@ function renderPerformance(s) {
             ? "—"
             : metricText(memory >= 1024 ? memory / 1024 : memory, 1),
           null,
-          shared ? "Compartida · HWEncoderX" : "Asignada a HWEncoderX",
+          shared ? "Compartida" : "Asignada",
           false,
           memory === null ? "" : memory >= 1024 ? "GiB" : "MiB",
         );
