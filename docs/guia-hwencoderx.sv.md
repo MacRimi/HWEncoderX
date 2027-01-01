@@ -176,7 +176,7 @@ De mappar som ProxMenux skapar under installationen har rätt ägare.
 
 I **Inställningar → Administratörer**:
 
-- **Ändra lösenord** anger ett nytt lösenord med minst 8 tecken och avslutar kontots sessioner.
+- Välj **Ändra lösenord** vid ditt konto. Skriv det nya lösenordet (8–256 tecken) två gånger och välj **Spara**. Alla sessioner för kontot avslutas. Logga in igen med samma användarnamn och det nya lösenordet.
 - **Lägg till administratör** skapar ett nytt konto med samma behörigheter.
 - **Ta bort** tar bort ett konto och avslutar dess sessioner. Knappen visas inte för det konto du är inloggad med.
 
@@ -239,6 +239,23 @@ En regel har två delar:
 | Blu-ray | ISO med H.264 | **Konvertera video**, HEVC, MKV, valda språk |
 | UHD | ISO eller MKV med HEVC | **Komprimera om video**, som behåller det dynamiska omfånget |
 | Välja språk | MKV med valfri kodek | **Behåll video** och filtrera spår |
+
+**Från regel till första test: en H.265-MKV med ditt ljudspråk**
+
+1. Ge regeln ett namn under **Konverteringsprofil** → **+ Ny regel**. Välj endast MKV och H.265 / HEVC som indata. Lägg regeln ovanför bredare regler som också matchar dessa filer.
+2. Välj **Komprimera om video**, aktivera **Perceptuellt läge** och ange skärm och tittavstånd. Under Ljud väljer du **Filtrera efter språk** och ditt språk. Ställ in undertexter separat. Välj **Spara regel**.
+3. Uppdatera listan i **Filer**, öppna en matchande MKV och kontrollera regelns namn. Välj **Testa inställningar** och jämför en scen med rörelse. Kontrollera detaljer och storlek, bearbeta den enskilda filen och kontrollera ljudspåren i resultatet innan du aktiverar automatiskt läge.
+
+Om ingen inställning uppfyller kraven på både kvalitet och besparing för en hel HEVC-MKV, men filtret tar bort ett ljudspår, kopieras originalvideon med de valda spåren. Resultatet sparas bara om det är mindre. Finns inget ljudspår att ta bort hoppas filen över. För ISO-titlar gäller avsnittet om skivavbilder.
+
+| Mål | Åtgärd | Kvalitet och storlek |
+| --- | --- | --- |
+| Anpassa till skärmen | **Konvertera video** / **Komprimera om video** | **Perceptuellt läge** väljer kvalitet och stänger av kvalitetsinställningen och komprimeringsgränsen. |
+| Välja kvalitet | **Konvertera video** / **Komprimera om video** | Automatiskt förval eller manuell kvalitet, med ett kompatibelt komprimeringsmål som tillval. |
+| Sänka videons bithastighet med 25 % | **Konvertera video** / **Komprimera om video** | Stäng av perceptuellt läge, välj minskad bithastighet och ange 25. Stäng av kvalitetsläget för att bara använda målet. |
+| Ta bort spår utan omkodning | **Behåll video** | Välj behållare och språk. Kvalitets- och bithastighetsinställningarna används inte. |
+
+Tillgängliga alternativ beror på GPU, kodek och färgdjup. Manuell kvalitet kan kombineras med ett komprimeringsmål om GPU:n stöder den kombinationen.
 
 **Utdataupplösning** finns för **Konvertera video**. **Original** behåller måtten, och gränser som 1080p bevarar proportionerna. Om du sänker upplösningen på en HDR-video konverteras den till SDR. För tv-inspelningar eller dvd-skivor med vågräta linjer i rörelser aktiverar du **Avfläta** och testar ett klipp.
 
@@ -498,7 +515,12 @@ HWEncoderX använder TMDB:s API men är varken certifierat eller sponsrat av TMD
 
 AI är valfritt och hjälper till med svåra filnamn: den föreslår en titel och ett år att söka efter i TMDB, som sedan ger titeluppgifterna. Den används när en ISO identifieras, om den vanliga sökningen misslyckas, och vid manuella sökningar: öppna videon i **Bearbetade**, fäll ut **Identifiera eller ändra titeluppgifter** och välj **AI-hjälp**. Den automatiska identifieringen av övriga videor använder den inte.
 
-Öppna **Konfigurera AI-leverantör** i **Inställningar → AI-hjälp** och ange URL, nyckel och modell för en HTTPS-tjänst som är kompatibel med Chat Completions. Välj **Spara leverantör** och sedan **Testa AI**. Aktivera därefter **AI-hjälp** och välj **Spara inställningar** längst ned på sidan.
+1. Öppna **Konfigurera AI-leverantör** under **Inställningar** → **Katalog och metadata**. För Gemini skapar du en nyckel i [Google AI Studio](https://aistudio.google.com/apikey), klistrar in den i **API-nyckel** och anger `https://generativelanguage.googleapis.com/v1beta/openai` som URL. HWEncoderX lägger till sökvägarna för modeller och Chat Completions.
+2. Välj **Uppdatera modeller** och en textmodell som din nyckel har åtkomst till. Om leverantören inte returnerar en lista väljer du **Ange modell manuellt** och anger leverantörens exakta modell-ID.
+3. Välj **Spara leverantör** och sedan **Testa AI**. Om testet misslyckas, kontrollera basadressen, nyckeln och tillgången till modellen. När testet lyckas, slå på **AI-hjälp** och välj **Spara inställningar**.
+4. Öppna en video med ett svårtolkat filnamn i **Bearbetade**, fäll ut **Identifiera eller ändra titeluppgifter** och välj **AI-hjälp**. Sökningen visar den föreslagna titeln och eventuella träffar från TMDB. Kontrollera årtalet innan du väljer en träff.
+
+Du kan också använda en annan HTTPS-leverantör som stöder Chat Completions. Saknas knappen för AI-hjälp bland de bearbetade videorna, kontrollera att TMDB är konfigurerat och att du har sparat inställningen som aktiverar AI-hjälpen.
 
 Vid varje fråga skickas filens namn till leverantören. Videon lämnar inte servern.
 
@@ -506,10 +528,25 @@ Vid varje fråga skickas filens namn till leverantören. Videon lämnar inte ser
 
 Med aviseringar kan du följa kön utan att öppna programmet.
 
+**Skapa boten och välj var aviseringarna ska hamna**
+
+1. Öppna [@BotFather](https://t.me/BotFather) i Telegram, skicka `/newbot` och välj ett namn och ett användarnamn för boten. Spara token från BotFather till inställningarna i HWEncoderX.
+2. **Privat chatt:** öppna den nya boten och skicka `/start`. **Kanal:** lägg till boten som administratör med rätt att publicera och publicera ett nytt inlägg i kanalen. För en offentlig kanal kan du ange användarnamnet, exempelvis `@min_kanal`, direkt i HWEncoderX.
+
+För att få chattens eller kanalens numeriska ID, kör följande block i en terminal med Python 3 och ange token vid uppmaningen. Leta upp mottagarens namn och kopiera hela talet, inklusive ett eventuellt minustecken. Om mottagaren saknas, skicka ett nytt meddelande dit och kör kommandot igen. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
+
+```bash
+--8<-- "telegram-chat-id.sh"
+```
+
+**Anslut HWEncoderX och kontrollera leveransen**
+
 1. Öppna **Konfigurera bot och aviseringar** i **Inställningar → Telegram-aviseringar**.
 2. Ange **Botens token** och **Chattens eller kanalens ID**.
 3. Markera aviseringarna: **Klara**, **Problem** och **Identifiering väntar**.
 4. Aktivera aviseringarna, välj **Spara Telegram** och sedan **Skicka test**.
+
+Kontrollera att testmeddelandet når den valda chatten eller kanalen. Om det uteblir, kontrollera ID:t och att du har startat den privata chatten eller gett boten rätt att publicera i kanalen.
 
 Aviseringen om en färdig video innehåller formaten, GPU:n, storleken och besparingen. Flera titlar från samma ISO ger en enda sammanfattning. **Problem** omfattar även videor som hoppas över efter att de lagts i kön, och meddelar när en GPU slutar svara och när den fungerar igen. Aviseringarna skickas på spanska. Välkomstmeddelandet och testmeddelandet använder gränssnittets språk.
 

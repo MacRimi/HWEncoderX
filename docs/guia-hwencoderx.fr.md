@@ -176,7 +176,7 @@ Ouvrez `http://` suivi de l’adresse du serveur et du port `8098`. Connectez-vo
 
 Dans **Paramètres → Administrateurs** :
 
-- **Modifier le mot de passe** attribue un nouveau mot de passe, d’au moins 8 caractères, et ferme les sessions de ce compte.
+- À côté de votre compte, choisissez **Modifier le mot de passe**. Saisissez deux fois le nouveau mot de passe (8 à 256 caractères), puis choisissez **Enregistrer**. Toutes les sessions du compte sont fermées. Reconnectez-vous avec le même identifiant et le nouveau mot de passe.
 - **Ajouter un administrateur** crée un autre compte avec les mêmes droits.
 - **Supprimer** retire un compte et ferme ses sessions. Le bouton n’apparaît pas pour le compte avec lequel vous êtes connecté.
 
@@ -237,6 +237,23 @@ Les modifications s’appliquent aux prochaines tâches et aux nouvelles tentati
 | Blu-ray | ISO avec H.264 | **Convertir la vidéo**, HEVC, MKV, langues choisies |
 | UHD | ISO ou MKV avec HEVC | **Recomprimer la vidéo**, qui conserve la plage dynamique |
 | Sélectionner les langues | MKV avec n’importe quel codec | **Conserver la vidéo** et filtrer les pistes |
+
+**De la règle au premier essai : un MKV H.265 avec votre langue audio**
+
+1. Dans **Profil de conversion** → **+ Nouvelle règle**, nommez la règle. Sélectionnez uniquement MKV et H.265 / HEVC en entrée. Placez la règle avant toute règle plus générale qui correspond aux mêmes fichiers.
+2. Choisissez **Recomprimer la vidéo**, activez **Mode perceptuel** et indiquez votre écran et votre distance de visionnage. Sous Audio, choisissez **Filtrer par langue** et votre langue. Réglez séparément les sous-titres. Choisissez **Enregistrer la règle**.
+3. Dans **Fichiers**, actualisez la liste, ouvrez un MKV correspondant et vérifiez le nom de la règle. Avec **Tester les réglages**, comparez une scène en mouvement. Vérifiez les détails et la taille, traitez ce fichier et contrôlez les pistes audio de sortie avant d’activer le mode automatique.
+
+Pour un MKV HEVC complet, si aucun réglage ne satisfait les critères de qualité et de gain mais que le filtre retire une piste audio, la vidéo originale est copiée avec les pistes sélectionnées. Seule une sortie plus petite est conservée. Sans piste audio à retirer, le fichier est ignoré. Pour les titres ISO, voir la section sur les images disque.
+
+| Objectif | Opération | Qualité et taille |
+| --- | --- | --- |
+| Adapter à l’écran | **Convertir la vidéo** / **Recomprimer la vidéo** | **Mode perceptuel** choisit la qualité et désactive le réglage de qualité et la limite de compression. |
+| Choisir la qualité | **Convertir la vidéo** / **Recomprimer la vidéo** | Préréglage automatique ou valeur manuelle, avec un objectif de compression compatible en option. |
+| Réduire le débit vidéo de 25 % | **Convertir la vidéo** / **Recomprimer la vidéo** | Désactivez le mode perceptuel, sélectionnez la réduction de débit et saisissez 25. Désactivez le mode de qualité pour utiliser uniquement cet objectif. |
+| Retirer des pistes sans réencoder | **Conserver la vidéo** | Choisissez le conteneur et les langues. Les réglages de qualité et de débit ne s’appliquent pas. |
+
+Les options disponibles dépendent du GPU, du codec et de la profondeur de couleur. La qualité manuelle et un objectif ne peuvent être associés que si le GPU prend en charge cette combinaison.
 
 **Résolution de sortie** est disponible dans **Convertir la vidéo**. **Original** garde les dimensions, et les limites comme 1080p respectent les proportions. Réduire la résolution d’une vidéo HDR la convertit en SDR. Pour les enregistrements de télévision ou les DVD qui présentent des lignes horizontales sur les mouvements, activez **Désentrelacer** et testez un extrait.
 
@@ -490,7 +507,12 @@ HWEncoderX utilise l’API de TMDB, mais n’est ni certifié ni parrainé par T
 
 L’IA est facultative et aide à interpréter les noms de fichiers difficiles : elle propose un titre et une année à rechercher dans TMDB, qui fournit la fiche. Elle sert à identifier une ISO, si la recherche normale échoue, et dans les recherches manuelles : dans **Vidéos traitées**, ouvrez la vidéo, dépliez **Identifier ou changer la fiche** et cliquez sur **Assistance IA**. L’identification automatique des autres vidéos ne l’utilise pas.
 
-Dans **Paramètres → Assistance IA**, ouvrez **Configurer le fournisseur d’IA** et indiquez l’URL, la clé et le modèle d’un service HTTPS compatible avec Chat Completions. Cliquez sur **Enregistrer le fournisseur**, puis sur **Tester l’IA**. Activez ensuite **Assistance IA** et cliquez sur **Enregistrer les paramètres**, en bas de la page.
+1. Dans **Paramètres** → **Catalogue et métadonnées**, ouvrez **Configurer le fournisseur d’IA**. Pour Gemini, créez une clé dans [Google AI Studio](https://aistudio.google.com/apikey), collez-la dans **Clé d’API** et saisissez `https://generativelanguage.googleapis.com/v1beta/openai` comme URL. HWEncoderX ajoute les chemins des modèles et de Chat Completions.
+2. Choisissez **Actualiser les modèles**, puis un modèle de texte accessible avec votre clé. Si le fournisseur ne renvoie aucune liste, choisissez **Saisir un modèle manuellement** et saisissez l’identifiant exact du modèle indiqué par le fournisseur.
+3. Choisissez **Enregistrer le fournisseur**, puis **Tester l’IA**. En cas d’échec, vérifiez l’URL de base, la clé et l’accès au modèle. Une fois le test réussi, activez **Assistance IA** et choisissez **Enregistrer les paramètres**.
+4. Dans **Vidéos traitées**, ouvrez une vidéo au nom de fichier difficile à interpréter, dépliez **Identifier ou changer la fiche** et choisissez **Assistance IA**. La recherche affiche le titre proposé et les correspondances éventuelles de TMDB. Vérifiez l’année avant de choisir la fiche.
+
+Vous pouvez aussi utiliser un autre fournisseur HTTPS compatible avec Chat Completions. Si le bouton d’assistance manque dans les vidéos traitées, vérifiez que TMDB est configuré et que l’activation de l’IA a bien été enregistrée.
 
 Chaque requête envoie le nom du fichier au fournisseur. La vidéo ne quitte pas le serveur.
 
@@ -498,10 +520,25 @@ Chaque requête envoie le nom du fichier au fournisseur. La vidéo ne quitte pas
 
 Les notifications permettent de suivre la file d’attente sans ouvrir l’application.
 
+**Créer le bot et choisir le destinataire**
+
+1. Dans Telegram, ouvrez [@BotFather](https://t.me/BotFather), envoyez `/newbot`, puis choisissez un nom et un nom d’utilisateur pour le bot. Conservez le jeton fourni par BotFather pour HWEncoderX.
+2. **Conversation privée :** ouvrez le nouveau bot et envoyez `/start`. **Canal :** ajoutez le bot comme administrateur autorisé à publier et publiez un nouveau message dans le canal. Pour un canal public, vous pouvez saisir directement son nom d’utilisateur, par exemple `@mon_canal`, dans HWEncoderX.
+
+Pour obtenir l’identifiant numérique d’une conversation ou d’un canal, exécutez ce bloc dans un terminal équipé de Python 3 et saisissez le jeton à l’invite. Repérez le destinataire et copiez le nombre entier, signe moins compris. Si le destinataire manque, envoyez-y un nouveau message et relancez la commande. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
+
+```bash
+--8<-- "telegram-chat-id.sh"
+```
+
+**Connecter HWEncoderX et vérifier la réception**
+
 1. Dans **Paramètres → Notifications Telegram**, ouvrez **Configurer le bot et les notifications**.
 2. Saisissez le **Jeton du bot** et l’**ID du chat ou du canal**.
 3. Cochez les notifications : **Terminées**, **Incidents** et **Identification en attente**.
 4. Activez les notifications, cliquez sur **Enregistrer Telegram**, puis sur **Envoyer un test**.
+
+Vérifiez que le message de test arrive à destination. Sinon, contrôlez l’identifiant et vérifiez que vous avez engagé la conversation privée ou autorisé le bot à publier dans le canal.
 
 La notification d’une vidéo terminée indique les formats, le GPU, la taille et l’économie. Un lot de titres d’une même ISO produit un seul résumé. **Incidents** inclut aussi les vidéos ignorées après leur entrée dans la file d’attente, et prévient lorsqu’un GPU cesse de répondre et lorsqu’il se rétablit. Les notifications sont envoyées en espagnol. Le message de bienvenue et celui de test utilisent la langue de l’interface.
 

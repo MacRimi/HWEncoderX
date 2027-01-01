@@ -176,7 +176,7 @@ Otvorte `http://`, za ktorým nasleduje adresa servera a port `8098`. Prihláste
 
 V časti **Nastavenia → Správcovia**:
 
-- **Zmeniť heslo** nastaví nové heslo s dĺžkou aspoň 8 znakov a ukončí relácie daného účtu.
+- Pri svojom účte vyberte **Zmeniť heslo**. Dvakrát zadajte nové heslo (8 až 256 znakov) a vyberte **Uložiť**. Všetky relácie účtu sa ukončia. Znova sa prihláste s rovnakým menom a novým heslom.
 - **Pridať správcu** vytvorí ďalší účet s rovnakými oprávneniami.
 - **Odstrániť** odstráni účet a ukončí jeho relácie. Pri účte, cez ktorý ste prihlásení, sa nezobrazuje.
 
@@ -239,6 +239,23 @@ Zmeny platia pre ďalšie úlohy a opakované pokusy. Video, ktoré už je vo fr
 | Blu-ray | ISO s H.264 | **Konvertovať video**, HEVC, MKV, zvolené jazyky |
 | UHD | ISO alebo MKV s HEVC | **Znova komprimovať video**, dynamický rozsah zostane zachovaný |
 | Výber jazykov | MKV s ľubovoľným kodekom | **Zachovať video** a filtrovať stopy |
+
+**Od pravidla k prvej skúške: MKV H.265 so zvukom vo vašom jazyku**
+
+1. V časti **Profil konverzie** → **+ Nové pravidlo** pomenujte pravidlo. Ako vstup vyberte iba MKV a H.265 / HEVC. Pravidlo umiestnite nad všeobecnejšie pravidlá, ktoré prijímajú rovnaké súbory.
+2. Vyberte **Znova komprimovať video**, zapnite **Perceptuálny režim** a nastavte obrazovku a pozorovaciu vzdialenosť. Pri zvuku zvoľte **Filtrovať podľa jazykov** a svoj jazyk. Titulky nastavte samostatne. Vyberte **Uložiť pravidlo**.
+3. V časti **Súbory** obnovte zoznam, otvorte zodpovedajúci MKV a skontrolujte názov pravidla. Pomocou **Vyskúšať nastavenia** porovnajte scénu s pohybom. Skontrolujte detaily a veľkosť, spracujte tento súbor a pred zapnutím automatického režimu overte zvukové stopy výstupu.
+
+Ak pri celom súbore MKV s HEVC žiadne nastavenie nesplní požadovanú kvalitu aj úsporu, ale filter odstráni zvukovú stopu, pôvodné video sa skopíruje s vybranými stopami. Výstup sa uloží len vtedy, ak je menší. Ak sa nemá odstrániť žiadna zvuková stopa, súbor sa preskočí. Pre tituly ISO platí postup v časti o obrazoch diskov.
+
+| Cieľ | Operácia | Kvalita a veľkosť |
+| --- | --- | --- |
+| Prispôsobiť obrazovke | **Konvertovať video** / **Znova komprimovať video** | **Perceptuálny režim** vyberie kvalitu a vypne ovládanie kvality aj limit kompresie. |
+| Vybrať kvalitu | **Konvertovať video** / **Znova komprimovať video** | Automatická predvoľba alebo ručná kvalita s voliteľným kompatibilným cieľom kompresie. |
+| Znížiť dátový tok videa o 25 % | **Konvertovať video** / **Znova komprimovať video** | Vypnite percepčný režim, vyberte zníženie dátového toku a zadajte 25. Pre použitie samotného cieľa vypnite režim kvality. |
+| Odstrániť stopy bez prekódovania | **Zachovať video** | Vyberte kontajner a jazyky. Nastavenia kvality a dátového toku sa nepoužijú. |
+
+Dostupné možnosti závisia od GPU, kodeku a farebnej hĺbky. Ručnú kvalitu môžete kombinovať s cieľom len vtedy, ak GPU túto kombináciu podporuje.
 
 **Výstupné rozlíšenie** je dostupné pri operácii **Konvertovať video**. **Originál** zachová rozmery, zatiaľ čo limity ako 1080p zachovajú pomer strán. Znížením rozlíšenia sa video HDR konvertuje na SDR. Pri televíznych záznamoch alebo DVD s vodorovnými čiarami v pohybe zapnite **Odstrániť prekladanie** a vyskúšajte krátky úsek.
 
@@ -492,7 +509,12 @@ HWEncoderX používa rozhranie API služby TMDB, ale TMDB ho necertifikuje ani n
 
 AI je voliteľná a pomáha pri zložitých názvoch súborov: navrhne názov a rok na vyhľadanie v TMDB, ktoré poskytne údaje o titule. Používa sa pri identifikácii ISO, ak bežné vyhľadávanie zlyhá, a pri ručnom vyhľadávaní: v časti **Spracované** otvorte video, rozbaľte **Identifikovať alebo zmeniť údaje o titule** a kliknite na **Pomoc AI**. Automatická identifikácia ostatných videí ju nepoužíva.
 
-V časti **Nastavenia → Pomoc AI** otvorte **Nastaviť poskytovateľa AI** a zadajte URL, kľúč a model služby HTTPS kompatibilnej s Chat Completions. Kliknite na **Uložiť poskytovateľa** a **Overiť AI**. Potom zapnite **Pomoc AI** a na konci stránky kliknite na **Uložiť nastavenia**.
+1. V časti **Nastavenia** → **Katalóg a metadáta** otvorte **Nastaviť poskytovateľa AI**. Pre Gemini vytvorte kľúč v [Google AI Studio](https://aistudio.google.com/apikey), vložte ho do poľa **Kľúč API** a ako URL zadajte `https://generativelanguage.googleapis.com/v1beta/openai`. HWEncoderX doplní cesty pre modely a Chat Completions.
+2. Vyberte **Obnoviť modely** a textový model dostupný s vaším kľúčom. Ak poskytovateľ nevráti zoznam, zvoľte **Zadať model ručne** a zadajte presný identifikátor modelu od poskytovateľa.
+3. Vyberte **Uložiť poskytovateľa** a potom **Overiť AI**. Pri chybe skontrolujte základnú URL, kľúč a prístup k modelu. Po úspešnom teste zapnite **Pomoc AI** a vyberte **Uložiť nastavenia**.
+4. V časti **Spracované** otvorte video s nejasným názvom súboru, rozbaľte **Identifikovať alebo zmeniť údaje o titule** a vyberte **Pomoc AI**. Vyhľadávanie zobrazí navrhnutý názov a prípadné zhody z TMDB. Pred výberom skontrolujte rok.
+
+Môžete použiť aj iného poskytovateľa HTTPS kompatibilného s Chat Completions. Ak v spracovaných videách chýba tlačidlo pomoci, skontrolujte nastavenie TMDB a uložte zapnutú pomoc AI.
 
 Pri každej požiadavke sa poskytovateľovi odošle názov súboru. Video server neopustí.
 
@@ -500,10 +522,25 @@ Pri každej požiadavke sa poskytovateľovi odošle názov súboru. Video server
 
 Oznámenia umožňujú sledovať front bez otvorenia aplikácie.
 
+**Vytvorenie bota a výber cieľa oznámení**
+
+1. V Telegrame otvorte [@BotFather](https://t.me/BotFather), odošlite `/newbot` a vyberte názov a používateľské meno bota. Token od BotFather si uložte pre HWEncoderX.
+2. **Súkromný chat:** otvorte nového bota a odošlite `/start`. **Kanál:** pridajte bota ako správcu s právom uverejňovať príspevky a zverejnite v kanáli nový príspevok. Pri verejnom kanáli môžete do HWEncoderX priamo zadať jeho používateľské meno, napríklad `@moj_kanal`.
+
+Ak potrebujete číselné ID chatu alebo kanála, spustite tento blok v termináli s Pythonom 3 a po výzve zadajte token. Nájdite názov cieľa a skopírujte celé číslo vrátane prípadného znamienka mínus. Ak cieľ chýba, pošlite tam novú správu a príkaz zopakujte. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
+
+```bash
+--8<-- "telegram-chat-id.sh"
+```
+
+**Pripojenie HWEncoderX a overenie doručenia**
+
 1. V časti **Nastavenia → Oznámenia Telegram** otvorte **Nastaviť bota a oznámenia**.
 2. Zadajte **Token bota** a **ID chatu alebo kanála**.
 3. Označte oznámenia: **Dokončené**, **Problémy** a **Čaká na identifikáciu**.
 4. Zapnite oznámenia, kliknite na **Uložiť Telegram** a potom na **Odoslať test**.
+
+Overte, že skúšobná správa prišla na vybrané miesto. Ak neprišla, skontrolujte ID a overte, že ste začali súkromný chat alebo povolili botovi uverejňovať príspevky v kanáli.
 
 Oznámenie o dokončenom videu obsahuje formáty, GPU, veľkosť a úsporu. Skupina titulov z jedného ISO vytvorí jediný súhrn. Voľba **Problémy** zahŕňa aj videá preskočené až po zaradení do frontu a upozorní na to, že GPU prestala odpovedať a že je opäť v poriadku. Oznámenia sa odosielajú v španielčine. Uvítacia a testovacia správa používajú jazyk rozhrania.
 

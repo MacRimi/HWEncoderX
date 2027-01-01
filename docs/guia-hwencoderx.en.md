@@ -176,7 +176,7 @@ Open `http://` followed by the server address and port `8098`. Sign in as `admin
 
 In **Settings → Administrators**:
 
-- **Change password** sets a new password of at least 8 characters and signs that account out everywhere.
+- Next to your account, select **Change password**. Enter the new password (8–256 characters), enter it again to confirm, and select **Save**. All sessions for that account end. Sign in again with the same username and the new password.
 - **Add administrator** creates another account with the same permissions.
 - **Delete** removes an account and ends its sessions. It is not shown for the account you signed in with.
 
@@ -237,6 +237,23 @@ Changes apply to future jobs and retries. A video that is already in the queue k
 | Blu-ray | ISO with H.264 | **Convert video**, HEVC, MKV, chosen languages |
 | UHD | ISO or MKV with HEVC | **Recompress video**, which preserves the dynamic range |
 | Choose languages | MKV with any codec | **Keep video** and filter tracks |
+
+**From rule to first test: an H.265 MKV with your preferred audio**
+
+1. In **Conversion profile** → **+ New rule**, give the rule a recognizable name. Select only MKV and H.265 / HEVC as inputs. Put this rule above any broader rule that also matches those files.
+2. Choose **Recompress video**, enable **Perceptual mode**, and set your display and viewing distance. Under Audio, select **Filter by language** and your language. Set subtitles separately. Select **Save rule**.
+3. In **Files**, refresh the list, open a matching MKV, and check the rule name. Select **Test settings**, pick a scene with motion, and generate the comparison. Check detail and size. Process that one file and check the audio tracks in the output before enabling automatic mode.
+
+For a full HEVC MKV, if no perceptual setting meets both the quality and savings criteria but the filter removes an audio track, HWEncoderX copies the original video with the selected tracks. It saves the output only if smaller. If there is no audio to remove, it skips the file. ISO titles follow the policy in the disc images section.
+
+| Goal | Operation | Quality and size |
+| --- | --- | --- |
+| Choose for the viewing screen | **Convert video** / **Recompress video** | **Perceptual mode** selects quality and disables the quality setting and compression limit. |
+| Choose the quality | **Convert video** / **Recompress video** | Automatic preset or manual quality, with an optional compatible compression target. |
+| Reduce video bitrate by 25% | **Convert video** / **Recompress video** | Turn off perceptual mode, select bitrate reduction, enter 25 and disable quality mode to use that target alone. |
+| Remove tracks without re-encoding | **Keep video** | Choose the container and languages. Quality and bitrate settings do not apply. |
+
+Available options depend on the GPU, codec and bit depth. You can combine manual quality with a target only if the GPU supports that combination.
 
 **Output resolution** is available with **Convert video**. **Original** keeps the dimensions, and limits such as 1080p respect the aspect ratio. Lowering the resolution of an HDR video converts it to SDR. For TV or DVD recordings that show horizontal lines during motion, turn on **Deinterlace** and test a clip.
 
@@ -490,7 +507,12 @@ HWEncoderX uses the TMDB API but is not endorsed or certified by TMDB.
 
 AI is optional and helps with difficult file names. It suggests a title and year to search for in TMDB, which provides the title details. It is used to identify an ISO when the normal search fails, and in manual searches: in **Processed**, open the video, expand **Identify or change details** and select **AI assistance**. The automatic identification of other videos does not use it.
 
-In **Settings → AI assistance**, open **Set up the AI provider** and enter the URL, key and model of an HTTPS service compatible with Chat Completions. Select **Save provider** and then **Test AI**. After that, turn on **AI assistance** and select **Save settings** at the bottom of the page.
+1. In **Settings** → **Catalog and metadata**, open **Set up the AI provider**. For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/apikey), paste it into **API key**, and use `https://generativelanguage.googleapis.com/v1beta/openai` as the URL. HWEncoderX appends the model and Chat Completions paths.
+2. Select **Refresh models** and choose a text model your key can access. If the provider does not return a list, select **Enter a model manually** and enter the exact model ID published by the provider.
+3. Select **Save provider**, then **Test AI**. If the test fails, check the base URL, key and model access. Once it succeeds, enable **AI assistance** and select **Save settings**.
+4. In **Processed**, open a video with a difficult filename, expand **Identify or change details**, and select **AI assistance**. The search shows the suggested title and any matches returned by TMDB. Check the year before choosing a match.
+
+You can also use another HTTPS provider compatible with Chat Completions. If the AI button is missing in Processed, check that TMDB is configured and that you saved the setting enabling AI assistance.
 
 Each request sends the file name to the provider. The video never leaves the server.
 
@@ -498,10 +520,25 @@ Each request sends the file name to the provider. The video never leaves the ser
 
 Notifications let you follow the queue without opening the application.
 
+**Create the bot and choose where notifications go**
+
+1. Open [@BotFather](https://t.me/BotFather) in Telegram, send `/newbot`, and choose a name and a username for the bot. Keep the token BotFather returns for the HWEncoderX settings.
+2. **Private chat:** open your new bot and send `/start`. **Channel:** add the bot as an administrator with permission to post and publish a new channel post. For a public channel, you can use its username, such as `@my_channel`, and go straight to the HWEncoderX settings.
+
+For the numeric ID of a private chat or channel, paste this block into a terminal with Python 3 and enter the token at the prompt. Find the destination name and copy the entire number, including any minus sign. If it is missing, send a new message to that destination and run the command again. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
+
+```bash
+--8<-- "telegram-chat-id.sh"
+```
+
+**Connect HWEncoderX and check delivery**
+
 1. In **Settings → Telegram notifications**, open **Set up the bot and notifications**.
 2. Enter the **Bot token** and the **Chat or channel ID**.
 3. Select the notifications: **Completed**, **Issues** and **Identification pending**.
 4. Turn on notifications, select **Save Telegram settings** and then **Send test**.
+
+Check that the test message arrives in the intended chat or channel. If it does not, verify the ID and check that you started the private chat or gave the bot permission to post in the channel.
 
 The message for a completed video includes the formats, GPU, size and savings. A batch of titles from one ISO produces a single summary. **Issues** also covers videos skipped after entering the queue, and reports when a GPU stops responding and when it recovers. These notifications are sent in Spanish. The welcome and test messages use the interface language.
 

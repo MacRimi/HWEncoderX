@@ -176,7 +176,7 @@ Abre `http://` seguido de la dirección del servidor y el puerto `8098`. Entra c
 
 En **Ajustes → Administradores**:
 
-- **Cambiar contraseña** asigna otra contraseña, de al menos 8 caracteres, y cierra las sesiones de esa cuenta.
+- Junto a tu cuenta, pulsa **Cambiar contraseña**. Escribe la nueva contraseña (8–256 caracteres), repítela en el campo de confirmación y pulsa **Guardar**. Se cerrarán las sesiones de esa cuenta. Vuelve a entrar con el mismo usuario y la nueva contraseña.
 - **Añadir administrador** crea otra cuenta con los mismos permisos.
 - **Eliminar** retira una cuenta y cierra sus sesiones. No aparece en la cuenta con la que has entrado.
 
@@ -237,6 +237,23 @@ Los cambios se aplican a los próximos trabajos y reintentos. Un vídeo que ya e
 | Blu-ray | ISO con H.264 | **Convertir vídeo**, HEVC, MKV, idiomas elegidos |
 | UHD | ISO o MKV con HEVC | **Recomprimir vídeo**, que conserva el rango dinámico |
 | Seleccionar idiomas | MKV con cualquier códec | **Conservar vídeo** y filtrar pistas |
+
+**De la regla a la primera prueba: MKV H.265 con tu idioma de audio**
+
+1. En **Perfil de conversión** → **+ Nueva regla**, ponle un nombre reconocible. En las condiciones de entrada marca solo MKV y H.265 / HEVC. Si tienes una regla más general que también los admite, coloca esta por encima.
+2. Elige **Recomprimir vídeo**, activa **Modo perceptual** e indica la pantalla y la distancia de visionado. En Audio elige **Filtrar por idiomas** y marca tu idioma. Configura los subtítulos por separado. Pulsa **Guardar regla**.
+3. En **Archivos**, actualiza la lista, abre un MKV que coincida y comprueba el nombre de la regla. Pulsa **Probar ajustes**, elige una escena con movimiento y genera la comparación. Revisa detalle y tamaño. Procesa primero ese archivo y comprueba en la salida las pistas de audio antes de activar el modo automático.
+
+En un MKV HEVC completo, si ningún ajuste perceptual logra el ahorro y la calidad requeridos pero el filtro elimina alguna pista de audio, se copia el vídeo original con las pistas seleccionadas. La salida solo se guarda si ocupa menos. Si no hay audio que quitar, se omite el archivo. Los títulos ISO siguen la política de la sección de imágenes ISO.
+
+| Objetivo | Operación | Calidad y tamaño |
+| --- | --- | --- |
+| Elegir según la pantalla | **Convertir vídeo** / **Recomprimir vídeo** | **Modo perceptual** elige la calidad y desactiva el ajuste de calidad y el límite de compresión. |
+| Elegir la calidad | **Convertir vídeo** / **Recomprimir vídeo** | Preajuste automático o calidad manual. Se puede añadir un objetivo de compresión compatible. |
+| Reducir un 25 % el bitrate de vídeo | **Convertir vídeo** / **Recomprimir vídeo** | Desactiva el perceptual, elige reducción del bitrate, introduce 25 y desactiva el modo de calidad para usar solo ese objetivo. |
+| Quitar pistas sin recodificar | **Conservar vídeo** | Selecciona contenedor e idiomas. No se aplica ningún ajuste de calidad ni de bitrate. |
+
+Las opciones disponibles dependen de la GPU, el códec y la profundidad de color. La calidad manual solo se puede combinar con un objetivo si la GPU admite esa combinación.
 
 **Resolución de salida** está disponible en **Convertir vídeo**. **Original** mantiene las dimensiones, mientras que los límites como 1080p respetan la proporción. Reducir la resolución de un vídeo HDR lo convierte a SDR. Para grabaciones de televisión o DVD con líneas horizontales en movimiento, activa **Corregir entrelazado** y prueba un fragmento.
 
@@ -488,7 +505,12 @@ HWEncoderX usa la API de TMDB, pero no está certificado ni patrocinado por TMDB
 
 La IA es opcional y ayuda con los nombres de archivo difíciles: propone un título y un año para buscar en TMDB, que aporta la ficha. Se usa al identificar una ISO, si la búsqueda normal falla, y en las búsquedas manuales: en **Procesados**, abre el vídeo, despliega **Identificar o cambiar ficha** y pulsa **Ayuda con IA**. La identificación automática de los demás vídeos no la utiliza.
 
-En **Ajustes → Ayuda con IA**, abre **Configurar proveedor de IA** e indica la URL, la clave y el modelo de un servicio HTTPS compatible con Chat Completions. Pulsa **Guardar proveedor** y **Comprobar IA**. Después, activa **Ayuda con IA** y pulsa **Guardar ajustes**, al final de la página.
+1. En **Ajustes** → **Catálogo y metadatos**, abre **Configurar proveedor de IA**. Para usar Gemini, crea una clave en [Google AI Studio](https://aistudio.google.com/apikey), pégala en **Clave de API** y usa `https://generativelanguage.googleapis.com/v1beta/openai` como URL. HWEncoderX añade las rutas de modelos y de Chat Completions.
+2. Pulsa **Actualizar modelos** y selecciona un modelo de texto al que tenga acceso tu clave. Si el proveedor no devuelve una lista, elige **Introducir modelo manualmente** e introduce el identificador exacto que publica el proveedor.
+3. Pulsa **Guardar proveedor** y después **Comprobar IA**. Si la prueba da error, revisa la URL base, la clave y el acceso al modelo. Cuando pase, activa **Ayuda con IA** y pulsa **Guardar ajustes**.
+4. En **Procesados**, abre un vídeo con un nombre difícil, despliega **Identificar o cambiar ficha** y pulsa **Ayuda con IA**. Verás el título propuesto en la búsqueda y las coincidencias que devuelva TMDB. Comprueba el año y elige la ficha correcta.
+
+También puedes usar otro proveedor HTTPS compatible con Chat Completions. Si el botón de ayuda no aparece en Procesados, comprueba que TMDB esté configurado y que hayas guardado la activación del asistente.
 
 Cada consulta envía al proveedor el nombre del archivo. El vídeo no sale del servidor.
 
@@ -496,10 +518,25 @@ Cada consulta envía al proveedor el nombre del archivo. El vídeo no sale del s
 
 Los avisos permiten seguir la cola sin abrir la aplicación.
 
+**Crear el bot y elegir dónde recibir los avisos**
+
+1. Abre [@BotFather](https://t.me/BotFather) en Telegram, envía `/newbot` y elige un nombre y un nombre de usuario para el bot. Guarda el token que te entrega BotFather para introducirlo en HWEncoderX.
+2. **Chat privado:** abre la conversación con el bot recién creado y envíale `/start`. **Canal:** añade el bot como administrador con permiso para publicar y publica un mensaje nuevo en el canal. Si el canal es público, puedes usar su nombre de usuario, por ejemplo `@mi_canal`, e ir directamente a la configuración en HWEncoderX.
+
+Para obtener el ID numérico de un chat privado o un canal, pega este bloque en un terminal con Python 3 e introduce el token cuando se solicite. Busca el nombre del destino y copia el número completo, incluido el signo si es negativo. Si no aparece, envía un mensaje nuevo en ese destino y repite la consulta. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
+
+```bash
+--8<-- "telegram-chat-id.sh"
+```
+
+**Conectar HWEncoderX y comprobar la entrega**
+
 1. En **Ajustes → Notificaciones de Telegram**, abre **Configurar bot y avisos**.
 2. Introduce el **Token del bot** y el **ID del chat o canal**.
 3. Marca los avisos: **Completados**, **Incidencias** e **Identificación pendiente**.
 4. Activa las notificaciones, pulsa **Guardar Telegram** y después **Enviar prueba**.
+
+La prueba se completa cuando recibes el mensaje en el destino elegido. Si no llega, comprueba el ID y que hayas iniciado la conversación privada o autorizado al bot a publicar en el canal.
 
 El aviso de un vídeo completado incluye los formatos, la GPU, el tamaño y el ahorro. Un lote de títulos de una ISO genera un único resumen. **Incidencias** incluye también los vídeos omitidos después de entrar en la cola, y avisa cuando una GPU deja de responder y cuando se recupera. Los avisos se envían en español. El mensaje de bienvenida y el de prueba usan el idioma de la interfaz.
 

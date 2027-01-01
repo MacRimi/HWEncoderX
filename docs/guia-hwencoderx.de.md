@@ -176,7 +176,7 @@ Im Browser `http://` gefolgt von der Serveradresse und Port `8098` öffnen und a
 
 Unter **Einstellungen → Administratoren**:
 
-- **Passwort ändern** legt ein neues Passwort mit mindestens 8 Zeichen fest und beendet die Sitzungen dieses Kontos.
+- Neben dem eigenen Konto **Passwort ändern** wählen. Das neue Passwort (8–256 Zeichen) zweimal eingeben und mit **Speichern** bestätigen. Alle Sitzungen dieses Kontos enden. Mit demselben Benutzernamen und dem neuen Passwort erneut anmelden.
 - **Administrator hinzufügen** legt ein weiteres Konto mit denselben Rechten an.
 - **Löschen** entfernt ein Konto und beendet seine Sitzungen. Beim eigenen, gerade angemeldeten Konto erscheint die Schaltfläche nicht.
 
@@ -237,6 +237,23 @@ Eine Regel besteht aus zwei Teilen:
 | Blu-ray | ISO mit H.264 | **Video konvertieren**, HEVC, MKV, gewählte Sprachen |
 | UHD | ISO oder MKV mit HEVC | **Video neu komprimieren**, der Dynamikumfang bleibt erhalten |
 | Sprachen auswählen | MKV mit beliebigem Codec | **Video beibehalten** und Spuren filtern |
+
+**Eine Regel testen: H.265-MKV mit der gewünschten Audiosprache**
+
+1. Unter **Konvertierungsprofil** → **+ Neue Regel** einen Namen vergeben. Als Eingabe nur MKV und H.265 / HEVC auswählen. Die Regel vor allgemeineren Regeln mit denselben Treffern einordnen.
+2. **Video neu komprimieren** wählen, **Perzeptueller Modus** aktivieren und Bildschirm und Sitzabstand einstellen. Unter Audio **Nach Sprachen filtern** und die gewünschte Sprache wählen. Untertitel separat einstellen. Mit **Regel speichern** speichern.
+3. Unter **Dateien** die Liste aktualisieren, eine passende MKV öffnen und den Regelnamen prüfen. Mit **Einstellungen testen** eine bewegte Szene vergleichen. Details und Größe prüfen, die einzelne Datei verarbeiten und vor dem Aktivieren der Automatik die Tonspuren der Ausgabe kontrollieren.
+
+Findet die Analyse bei einer vollständigen HEVC-MKV keine Einstellung für Qualität und Einsparung, entfernt der Filter aber eine Tonspur, wird das Originalvideo mit den gewählten Spuren kopiert. Nur eine kleinere Ausgabe wird gespeichert. Entfällt keine Tonspur, wird die Datei übersprungen. Für ISO-Titel gilt der Abschnitt zu Disc-Abbildern.
+
+| Ziel | Vorgang | Qualität und Größe |
+| --- | --- | --- |
+| Auf den Bildschirm abstimmen | **Video konvertieren** / **Video neu komprimieren** | **Perzeptueller Modus** bestimmt die Qualität und deaktiviert Qualitätsmodus und Kompressionslimit. |
+| Qualität vorgeben | **Video konvertieren** / **Video neu komprimieren** | Automatische Vorgabe oder manueller Qualitätswert, optional mit kompatiblem Kompressionsziel. |
+| Video-Bitrate um 25 % senken | **Video konvertieren** / **Video neu komprimieren** | Perzeptuellen Modus ausschalten, Bitratenreduktion wählen, 25 eintragen und für dieses Ziel allein den Qualitätsmodus ausschalten. |
+| Spuren ohne Neukodierung entfernen | **Video beibehalten** | Container und Sprachen wählen. Qualität und Bitrate werden nicht eingestellt. |
+
+Die verfügbaren Optionen hängen von GPU, Codec und Farbtiefe ab. Ein manueller Qualitätswert lässt sich nur mit einem Ziel kombinieren, wenn die GPU dies unterstützt.
 
 **Ausgabeauflösung** steht bei **Video konvertieren** zur Verfügung. **Original** behält die Abmessungen bei, und Obergrenzen wie 1080p wahren das Seitenverhältnis. Wird die Auflösung eines HDR-Videos verringert, wird es in SDR konvertiert. Bei Fernsehaufnahmen oder DVDs mit horizontalen Linien in Bewegungen **Deinterlacing** aktivieren und einen Ausschnitt testen.
 
@@ -492,7 +509,12 @@ HWEncoderX verwendet die TMDB-API, wird aber von TMDB weder zertifiziert noch ge
 
 Die KI ist optional und hilft bei schwierigen Dateinamen: Sie schlägt Titel und Jahr für die Suche in TMDB vor, das die Titeldaten liefert. Verwendet wird sie beim Identifizieren einer ISO, wenn die normale Suche fehlschlägt, und bei der manuellen Suche: unter **Verarbeitet** das Video öffnen, **Titeldaten zuordnen oder ändern** aufklappen und **KI-Unterstützung** wählen. Die automatische Identifizierung der übrigen Videos nutzt sie nicht.
 
-Unter **Einstellungen → KI-Unterstützung** den Bereich **KI-Anbieter einrichten** öffnen und URL, Schlüssel und Modell eines HTTPS-Dienstes angeben, der mit Chat Completions kompatibel ist. **Anbieter speichern** und **KI prüfen** wählen. Danach **KI-Unterstützung** aktivieren und am Ende der Seite **Einstellungen speichern** wählen.
+1. Unter **Einstellungen** → **Katalog und Metadaten** den Punkt **KI-Anbieter einrichten** öffnen. Für Gemini einen Schlüssel in [Google AI Studio](https://aistudio.google.com/apikey) erstellen, in **API-Schlüssel** einfügen und `https://generativelanguage.googleapis.com/v1beta/openai` als URL eintragen. HWEncoderX ergänzt die Pfade für Modelle und Chat Completions.
+2. **Modelle aktualisieren** wählen und ein für den Schlüssel freigegebenes Textmodell auswählen. Liefert der Anbieter keine Liste, unter **Modell manuell eingeben** die genaue Modell-ID des Anbieters eintragen.
+3. **Anbieter speichern** und dann **KI prüfen** wählen. Bei Fehlern Basis-URL, Schlüssel und Modellzugriff prüfen. Nach erfolgreichem Test **KI-Unterstützung** aktivieren und **Einstellungen speichern** wählen.
+4. Unter **Verarbeitet** ein Video mit schwer lesbarem Dateinamen öffnen, **Titeldaten zuordnen oder ändern** aufklappen und **KI-Unterstützung** wählen. Die Suche zeigt den vorgeschlagenen Titel und etwaige TMDB-Treffer. Vor der Auswahl das Jahr prüfen.
+
+Andere HTTPS-Anbieter mit Chat-Completions-Schnittstelle sind ebenfalls möglich. Fehlt die KI-Schaltfläche unter Verarbeitet, die TMDB-Konfiguration prüfen und die aktivierte KI-Unterstützung speichern.
 
 Bei jeder Anfrage wird der Dateiname an den Anbieter gesendet. Das Video verlässt den Server nicht.
 
@@ -500,10 +522,25 @@ Bei jeder Anfrage wird der Dateiname an den Anbieter gesendet. Das Video verläs
 
 Mit den Benachrichtigungen lässt sich die Warteschlange verfolgen, ohne die Anwendung zu öffnen.
 
+**Bot erstellen und Empfänger auswählen**
+
+1. In Telegram [@BotFather](https://t.me/BotFather) öffnen, `/newbot` senden und einen Namen sowie einen Benutzernamen für den Bot wählen. Den von BotFather ausgegebenen Token für HWEncoderX aufbewahren.
+2. **Privater Chat:** Den neuen Bot öffnen und `/start` senden. **Kanal:** Den Bot als Administrator mit Schreibrecht hinzufügen und einen neuen Kanalbeitrag veröffentlichen. Bei öffentlichen Kanälen kann direkt der Benutzername wie `@mein_kanal` in HWEncoderX eingetragen werden.
+
+Für die numerische Chat- oder Kanal-ID den folgenden Block in einem Terminal mit Python 3 ausführen und den Token eingeben. Neben dem gewünschten Ziel steht die vollständige ID einschließlich eines eventuellen Minuszeichens. Fehlt das Ziel, eine neue Nachricht dorthin senden und die Abfrage wiederholen. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates)
+
+```bash
+--8<-- "telegram-chat-id.sh"
+```
+
+**HWEncoderX verbinden und Zustellung prüfen**
+
 1. Unter **Einstellungen → Telegram-Benachrichtigungen** den Bereich **Bot und Benachrichtigungen einrichten** öffnen.
 2. **Token des Bots** und **ID des Chats oder Kanals** eingeben.
 3. Die Benachrichtigungen auswählen: **Abgeschlossen**, **Probleme** und **Identifizierung ausstehend**.
 4. Die Benachrichtigungen aktivieren, **Telegram speichern** und danach **Test senden** wählen.
+
+Die Testnachricht muss im gewählten Chat oder Kanal ankommen. Andernfalls die ID prüfen und sicherstellen, dass der private Chat gestartet wurde bzw. der Bot im Kanal Beiträge veröffentlichen darf.
 
 Die Benachrichtigung über ein abgeschlossenes Video enthält Formate, GPU, Größe und Einsparung. Mehrere Titel einer ISO ergeben eine gemeinsame Zusammenfassung. **Probleme** umfasst auch Videos, die erst nach der Aufnahme in die Warteschlange übersprungen werden, und meldet, wenn eine GPU nicht mehr antwortet und wenn sie wieder verfügbar ist. Die Benachrichtigungen werden auf Spanisch gesendet. Für die Begrüßungsnachricht und die Testnachricht gilt die Sprache der Oberfläche.
 

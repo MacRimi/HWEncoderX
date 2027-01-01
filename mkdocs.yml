@@ -108,7 +108,7 @@ markdown_extensions:
   - tables
   - pymdownx.highlight
   - pymdownx.snippets:
-      base_path: [docs/assets/compose]
+      base_path: [docs/assets/compose, docs-theme/snippets]
       check_paths: true
   - pymdownx.tabbed:
       alternate_style: true
