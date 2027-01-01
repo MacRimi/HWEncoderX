@@ -282,6 +282,7 @@ En överhoppad video är inget fel: programmet har konstaterat att den inte ska 
 | --- | --- |
 | Containern, indatakodeken eller det dynamiska omfånget är avstängt | **Filer som ska bearbetas** i regeln eller profilen |
 | Indatastorleken eller indatans videobithastighet uppfyller inte villkoret | Gränserna i **Storlek och bithastighet för indata** |
+| Ingen vald GPU kan komprimera om kodeken | Använd **Konvertera video** för den kodeken. Den är nedtonad under **Videokodekar för indata**. |
 | Ingen regel matchar filen | **Om ingen regel matchar** |
 | Uppfyller redan utdataprofilen | **Hoppa över videor som redan uppfyller profilen** |
 | Filen innehåller redan bara de valda spåren | Det finns inga spår att ta bort |
@@ -425,7 +426,7 @@ Besparingen beror på originalet, hur hårt det redan är komprimerat, GPU:n och
 | HEVC (H.265) | Balans mellan storlek och kompatibilitet. Den enda som behåller HDR. | Intel, AMD eller NVIDIA med HEVC-kodare |
 | AV1 | Högre komprimering, med en ny GPU och spelare. HDR behålls inte: ett HDR-original måste konverteras till SDR. | Intel Arc eller Core Ultra · NVIDIA RTX 40 eller senare · AMD Radeon RX 7000 eller senare, samt integrerad grafik som Radeon 780M |
 
-HWEncoderX kontrollerar varje kodek med ett verkligt test och använder aldrig CPU:n som ersättning. Om GPU:n inte kan skapa ett format är alternativet inaktiverat. Många GPU:er kan spela upp AV1 men inte skapa det. Detsamma gäller **Komprimera om video** med ett AV1-original. **GPU-acceleration** visar **Testad** eller **Inte tillgänglig** för varje kodek.
+HWEncoderX kontrollerar varje kodek med ett verkligt test och använder aldrig CPU:n som ersättning. Om GPU:n inte kan skapa ett format är alternativet inaktiverat. Många GPU:er kan spela upp AV1 men inte skapa det. **Komprimera om video** behåller originalets kodek: om GPU:n inte kan skapa den gäller regeln inte för den videon och nästa används. Om ingen godtar den hoppas den över. Använd **Konvertera video** för att bearbeta den. **GPU-acceleration** visar **Testad** eller **Inte tillgänglig** för varje kodek.
 
 GPU:erna i testbänken kan inte skapa AV1. Kontrollera storleken och bilden för en scen med **Testa inställningar** innan en samling konverteras till detta format.
 

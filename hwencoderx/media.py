@@ -413,6 +413,34 @@ def compatible_engines(settings, gpu, info=None):
     return engines
 
 
+def output_codec(settings, codec):
+    """Recompression keeps the source codec."""
+    return codec if profiles.operation(settings) == 'recompress' else settings.get('codec')
+
+
+def profile_engines(settings, gpu):
+    cards = selected_gpus(settings)
+    return [e for e in gpu['backends'] if settings.get('backend', 'auto') in ('auto', e['id']) and (not cards or gpu_id(e) in cards)]
+
+
+def absent_encoders(settings, gpu, codec):
+    """Chosen cards worth waiting for: none of the present ones encodes the output codec."""
+    codec = output_codec(settings, codec)
+    if codec and codec not in CODECS or any(codec in e['codecs'] for e in profile_engines(settings, gpu)):
+        return set()
+    return set(selected_gpus(settings)) - {gpu_id(e) for e in gpu['backends']}
+
+
+def cannot_recompress(settings, gpu, codec):
+    """Whether the codec of the original has no encoder, now or when a missing card returns."""
+    if profiles.operation(settings) != 'recompress' or not codec:
+        return False
+    if codec not in CODECS:
+        return True
+    return bool(gpu['ready'] and gpu['backends'] and not absent_encoders(settings, gpu, codec)
+                and not any(codec in e['codecs'] for e in profile_engines(settings, gpu)))
+
+
 def incompatibility_reason(settings, gpu, info=None):
     if info:
         settings = profiles.effective(settings, info)
@@ -426,6 +454,8 @@ def incompatibility_reason(settings, gpu, info=None):
     if not pool:
         return 'No hay una GPU operativa que coincida con el dispositivo y motor seleccionados.'
     pool = [e for e in pool if settings['codec'] in e['codecs']]
+    if not pool and profiles.operation(settings) == 'recompress':
+        return 'Ninguna GPU seleccionada puede recomprimir este códec. Usa Convertir vídeo.'
     if not pool:
         return 'El códec elegido no supera la codificación con esta selección de GPU, motor y controlador.'
     if profiles.bitrate_mode(settings) and not any('bitrate_formats' not in e or

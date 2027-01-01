@@ -270,6 +270,24 @@ function profileEngines(pool, settings) {
           (e.hdr_static_metadata || e.hdr_repack_verified && settings.container !== "mp4"))),
   );
 }
+// Recompression keeps the source codec, so the cards must be able to encode it.
+// A reserved or missing card is a wait, so only the cards that are present decide.
+function syncInputCodecs() {
+  const backend = $("backend").value || "auto", chosen = formGpus();
+  const present = id => state.gpu.backends.some(e => physicalId(e) === id);
+  const pool = state.gpu.backends.filter(e => (backend === "auto" || e.id === backend) && allowsGpu({gpus: chosen}, physicalId(e)));
+  const recompress = operationMode() === "recompress", encoders = ["hevc", "h264", "av1"];
+  const checked = state.gpu.ready && !state.gpu.checking && state.gpu.backends.length > 0 && chosen.every(present);
+  let unsupported = false;
+  for (const box of document.querySelectorAll('[data-rule="input_codecs"]')) {
+    const supported = !recompress || encoders.includes(box.value) && (!checked || pool.some(e => e.codecs.includes(box.value)));
+    // The saved choice stays in the box and applies again when the codec can be used.
+    box.disabled = !supported;
+    box.parentElement.title = supported ? "" : "No compatible";
+    unsupported ||= !supported;
+  }
+  $("recompress-codecs-help").hidden = !unsupported;
+}
 function syncCapabilities() {
   if (!state) return;
   syncQuality();
@@ -294,6 +312,7 @@ function syncCapabilities() {
     : !bitrateOptions
     ? "La selección de GPU, códec y profundidad no dispone de un control VBR validado para ajustar el bitrate."
     : "Se descarta la salida si aumenta el bitrate de vídeo o el tamaño total. El objetivo de compresión es orientativo." + (!manualAvailable ? " Para esta selección, usa calidad automática o desactiva el control de calidad." : "");
+  syncInputCodecs();
   if (operationMode() !== "convert") return;
   const codecNames = {
     hevc: "HEVC / H.265 · Equilibrio recomendado",
@@ -1136,7 +1155,8 @@ async function refresh() {
 const filesCacheKey = "hwencoderx.files.inventory.v1";
 function inventoryPolicy(profile) {
   // The inventory is affected by selection rules and skip-compliant checks,
-  // not encoder quality, GPU, metadata preferences, or other job settings.
+  // not encoder quality, metadata preferences, or other job settings.
+  // The cards only matter to recompression, which needs them to encode the source codec.
   const sorted = values => Array.isArray(values) ? [...values].sort() : null;
   const operation = profile.operation || "convert";
   const sizeMode = profile.input_size_mode || "any", bitrateMode = profile.input_bitrate_mode || "any";
@@ -1145,6 +1165,8 @@ function inventoryPolicy(profile) {
     ranges:sorted(profile.input_ranges), sizeMode, size:sizeMode==="any"?null:profile.input_size_gb,
     bitrateMode, bitrate:bitrateMode==="any"?null:profile.input_bitrate_mbps
   };
+  if (operation==="recompress")
+    selection.hardware = [state?.gpu?.checked_at ?? null, Boolean(state?.gpu?.checking), state?.settings?.backend || "auto", sorted(profileGpus(profile))];
   if (operation==="copy" || operation==="convert" && profile.skip_compliant) {
     Object.assign(selection, {
       container:profile.container || "mkv",
@@ -1304,7 +1326,7 @@ const fileActive = f => ["queued", "running"].includes(f.job?.state);
 const fileIncident = f => ["failed", "cancelled", "interrupted"].includes(f.job?.state);
 const fileSkipped = f => f.job?.state === "skipped";
 const fileCanProcess = f => f.stable && !fileActive(f) && !fileRequests.has(f.path) && (!f.excluded || f.manual_repeat);
-const fileCanPreview = f => f.stable && (!f.excluded || f.manual_repeat || ["Omitido: ya cumple el perfil de salida", "Omitido: el archivo ya conserva las pistas elegidas"].includes(f.reason));
+const fileCanPreview = f => f.stable && (!f.excluded || f.manual_repeat || ["Omitido: ya cumple el perfil de salida", "Omitido: el archivo ya conserva las pistas elegidas", "Omitido: ninguna GPU seleccionada puede recomprimir este códec. Usa Convertir vídeo."].includes(f.reason));
 function renderFilesSummary() {
   const processed = files.filter(f => f.completed_count > 0).length;
   const available = files.filter(f => fileCanProcess(f) && !fileSkipped(f)).length;
@@ -1483,7 +1505,7 @@ function isoTitleMarkup(title, preferred) {
     <input type="checkbox" value="${title.playlist}" ${preferred ? "checked" : ""} />
     <span><b>Título ${String(title.playlist).padStart(5, "0")}</b>
       <span class="iso-video">${esc(video)}</span>
-      ${title.convertible === false ? "<small>Códec desactivado para ISO</small>" : ""}
+      ${title.convertible === false ? `<small>${esc(title.reason || "Códec desactivado para ISO")}</small>` : ""}
       ${title.audio.length ? `<small>Audio (${title.audio.length}) · ${esc(isoTrackSummary(title.audio))}</small>` : ""}
       ${title.subtitle.length ? `<small>Subtítulos (${title.subtitle.length}) · ${esc(isoTrackSummary(title.subtitle))}</small>` : ""}
     </span>
@@ -1493,9 +1515,10 @@ function syncIsoSelection() {
   if (!isoSelection) return;
   const selected = [...$("iso-titles").querySelectorAll("input:checked")];
   const count = selected.length;
-  const blocked = selected.some(box => isoSelection.titles.find(t => t.playlist === Number(box.value))?.convertible === false);
+  const unusable = selected.map(box => isoSelection.titles.find(t => t.playlist === Number(box.value))).filter(title => title?.convertible === false);
+  const blocked = unusable.length > 0;
   $("iso-status").textContent = `${count} de ${isoSelection.titles.length} títulos seleccionados`;
-  if (blocked) $("iso-status").textContent += " · Revisa los códecs de entrada del perfil";
+  if (unusable.some(title => !title.reason || title.reason === "Omitido: códec desactivado para ISO")) $("iso-status").textContent += " · Revisa los códecs de entrada del perfil";
   $("iso-convert").disabled = !count || blocked || !state?.gpu?.ready || !isoSelection.canConvert;
 }
 async function openIso(file, sourceDialog = null) {

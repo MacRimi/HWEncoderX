@@ -278,6 +278,7 @@ Une vidéo ignorée n’est pas une erreur : l’application a déterminé qu�
 | --- | --- |
 | Conteneur, codec d’entrée ou plage dynamique désactivé | **Fichiers à traiter**, dans la règle ou le profil |
 | Taille ou débit d’entrée hors condition | Les limites de **Taille et débit d’entrée** |
+| Aucun GPU sélectionné ne peut recomprimer le codec | Utilisez **Convertir la vidéo** pour ce codec. Il est grisé dans **Codecs vidéo d’entrée**. |
 | Aucune règle ne correspond au fichier | **Si aucune règle ne correspond** |
 | Correspond déjà au profil de sortie | **Ignorer les vidéos qui correspondent déjà au profil** |
 | Le fichier ne contient déjà que les pistes choisies | Il n’y a pas de pistes à supprimer |
@@ -421,7 +422,7 @@ L’économie dépend de l’original, de sa compression antérieure, du GPU et 
 | HEVC (H.265) | Équilibre entre taille et compatibilité. C’est le seul qui conserve le HDR. | Intel, AMD ou NVIDIA avec encodeur HEVC |
 | AV1 | Compression plus forte, avec un GPU et un lecteur récents. Il ne conserve pas le HDR : un original HDR doit être converti en SDR. | Intel Arc ou Core Ultra · NVIDIA RTX 40 ou ultérieure · AMD Radeon RX 7000 ou ultérieure, et puces graphiques intégrées comme la Radeon 780M |
 
-HWEncoderX vérifie chaque codec par un test réel et n’utilise jamais le CPU en remplacement. Si le GPU ne peut pas créer un format, l’option est désactivée. Beaucoup de GPU lisent l’AV1 mais ne peuvent pas le créer. Il en va de même pour **Recomprimer la vidéo** avec un original AV1. **Accélération GPU** indique **Testé** ou **Non disponible** pour chaque codec.
+HWEncoderX vérifie chaque codec par un test réel et n’utilise jamais le CPU en remplacement. Si le GPU ne peut pas créer un format, l’option est désactivée. Beaucoup de GPU lisent l’AV1 mais ne peuvent pas le créer. **Recomprimer la vidéo** conserve le codec de l’original : si le GPU ne peut pas le créer, la règle ne s’applique pas à cette vidéo et la suivante est utilisée. Si aucune ne l’accepte, elle est ignorée. Pour la traiter, utilisez **Convertir la vidéo**. **Accélération GPU** indique **Testé** ou **Non disponible** pour chaque codec.
 
 Les GPU du banc d’essai ne créent pas d’AV1. Avant de convertir une collection dans ce format, vérifiez la taille et l’image d’une scène avec **Tester les réglages**.
 

@@ -364,6 +364,30 @@ class Engine:
     def iso_codec_enabled(self, codec):
         return any(policy.accepts_codec(profile, codec) for profile in self.iso_profiles())
 
+    def iso_exclusion(self, codec):
+        """Why no ISO profile can convert a title with this codec."""
+        choices = [profile for profile in self.iso_profiles() if policy.accepts_codec(profile, codec)]
+        if not choices:
+            return 'Omitido: códec desactivado para ISO'
+        reasons = [self.recompression_exclusion(self.hardware_profile(profile), codec) for profile in choices]
+        return reasons[0] if all(reasons) else None
+
+    def hardware_profile(self, profile):
+        """A rule uses the general engine, and the general cards unless it has its own."""
+        cards = profile.get('gpus', policy.gpu_selection(self.settings))
+        return policy.select_gpus({**profile, 'backend': self.settings['backend']}, cards)
+
+    def recompression_exclusion(self, profile, codec):
+        """A running check may still validate the codec, so until it ends the job can be queued."""
+        gpu = {**self.gpu, 'ready': self.gpu['ready'] and not self.checking_gpu}
+        if media.cannot_recompress(profile, gpu, codec):
+            return 'Omitido: ninguna GPU seleccionada puede recomprimir este códec. Usa Convertir vídeo.'
+        return None
+
+    def exclusion(self, path, profile, info=None):
+        reason = policy.exclusion(path, profile, info)
+        return reason or (self.recompression_exclusion(profile, info.get('codec')) if info else None)
+
     def route_profile(self, path, info=None, measure_missing=True, *, disc=None):
         with self.lock:
             defaults = dict(self.settings)
@@ -373,6 +397,7 @@ class Engine:
         enabled = [rule for rule in routing['rules'] if rule['enabled']]
         if not enabled and routing['fallback'] == 'default':
             return defaults, info or {}
+        unsupported = None
         for rule in enabled:
             candidate = {**defaults, **policy.INPUT_CONDITIONS, **rule['settings']}
             # Hardware and service preferences apply to all conversion profiles.
@@ -382,8 +407,15 @@ class Engine:
             if policy.input_exclusion(path, candidate):
                 continue
             info = self.inspect_for_profile(path, candidate, info, measure_missing=measure_missing)
-            if not policy.input_exclusion(path, candidate, info):
-                return {**candidate, '_rule_id': rule['id'], '_rule_name': rule['name']}, info
+            if policy.input_exclusion(path, candidate, info):
+                continue
+            candidate.update(_rule_id=rule['id'], _rule_name=rule['name'])
+            if not self.recompression_exclusion(candidate, info.get('codec')):
+                return candidate, info
+            # The rule cannot use this codec, as if it were cleared. Without another rule, it explains the omission.
+            unsupported = unsupported or candidate
+        if unsupported and (routing['fallback'] == 'skip' or policy.input_exclusion(path, defaults, info)):
+            return unsupported, info
         if routing['fallback'] == 'skip':
             raise ValueError('Omitido: ninguna regla coincide con el archivo')
         return {**defaults, '_rule_id': 'default', '_rule_name': 'Perfil predeterminado'}, info or {}
@@ -476,8 +508,9 @@ class Engine:
                     self.iso_metadata.clear()
                 self.iso_cache[fingerprint] = titles
         # Keep the cached disc description independent of changes to the profiles.
+        reasons = {title['codec']: self.iso_exclusion(title['codec']) for title in titles}
         return {'path': relative, 'fingerprint': fingerprint,
-                'titles': [{**title, 'convertible': self.iso_codec_enabled(title['codec'])} for title in titles]}
+                'titles': [{**title, 'convertible': not reasons[title['codec']], 'reason': reasons[title['codec']]} for title in titles]}
 
     def enqueue_iso(self, relative, fingerprint, playlists, action, *, discovery=False, automatic=False, language=None):
         if discovery:
@@ -506,7 +539,11 @@ class Engine:
                 if not self.iso_profiles():
                     raise ValueError('Activa ISO en los formatos de entrada del perfil de conversión.')
                 # Recheck the live rules after analysis, before extracting any streams.
-                eligible = [number for number in playlists if self.iso_codec_enabled(titles[number]['codec'])]
+                reasons = {number: self.iso_exclusion(titles[number]['codec']) for number in playlists}
+                eligible = [number for number in playlists if not reasons[number]]
+                unsupported = next((reason for reason in reasons.values() if reason and reason != 'Omitido: códec desactivado para ISO'), None)
+                if unsupported and (not suggested or not eligible):
+                    raise ValueError(unsupported)
                 if not suggested and len(eligible) != len(playlists):
                     raise ValueError('Algún título seleccionado usa un códec desactivado para ISO.')
                 if not eligible:
@@ -622,10 +659,10 @@ class Engine:
                 if stable:
                     try:
                         profile, info = self.route_profile(safe, measure_missing=not include_bitrate)
-                        reason = policy.exclusion(path, profile)
+                        reason = self.exclusion(path, profile)
                         if not reason and (info or policy.needs_probe(profile)):
                             info = self.inspect_for_profile(safe, profile, info, measure_missing=not include_bitrate)
-                            reason = policy.exclusion(path, profile, info)
+                            reason = self.exclusion(path, profile, info)
                     except ValueError as exc:
                         reason = str(exc) if str(exc).startswith(('Omitido:', 'Bitrate de vídeo pendiente')) else 'No se pudo analizar: ' + str(exc)
                 if include_bitrate and not info and stable:
@@ -764,10 +801,10 @@ class Engine:
         latest = self.latest_full_job(source_fingerprint) if retry_existing and not version and not sample else None
         if latest and latest['state'] in ('completed', 'cancelled', 'failed', 'interrupted'):
             profile = {**profile, 'skip_compliant': False, '_manual_repeat': True}
-        reason = policy.exclusion(path, profile)
+        reason = self.exclusion(path, profile)
         if not reason and (discovery or inspected or policy.needs_probe(profile)):
             inspected = self.inspect_for_profile(path, profile, inspected)
-            reason = policy.exclusion(path, profile, inspected)
+            reason = self.exclusion(path, profile, inspected)
         if reason:
             raise ValueError(reason)
         self.require_gpu(profile)
@@ -1117,13 +1154,17 @@ class Engine:
             retry_settings = saved
             info_update = {}
         else:
-            current, info = self.route_profile(self.resolve_source(row['source'])) if profile is None else (profile, {})
+            path = self.resolve_source(row['source'])
+            current, info = self.route_profile(path) if profile is None else (profile, {})
             retry_settings = {**current, **{k: saved[k] for k in ('sample_seconds', '_version', '_manual_repeat',
                                                                    '_catalog_language') if k in saved}}
             if retry_settings.get('_manual_repeat'):
                 retry_settings['skip_compliant'] = False
             if retry_settings.get('sample_seconds') and profiles.operation(retry_settings) == 'copy':
                 raise ValueError('La regla actual conserva el vídeo. Selecciona el archivo completo.')
+            # A job that the current rules would omit keeps its state, so it can be retried later.
+            if profile is None and info and (reason := self.exclusion(path, retry_settings, info)):
+                raise ValueError(reason)
             # What an earlier attempt read may be the reason it failed.
             info_update = {'info': json.dumps(info)}
         with self.lock:
@@ -1412,7 +1453,7 @@ class Engine:
                 failure, reason = (None, self.card_reason(engines)) if engines else self.no_route(ident, settings, info, gpu)
                 if failure:
                     raise ValueError(failure)
-                if engines and reason or not gpu['backends']:
+                if engines and reason or not engines and media.absent_encoders(settings, self.gpu, info.get('codec')):
                     # Its cards may be away for long. Leave the ISO slot to the titles that can use another one.
                     self.active[ident].pop('wants')
                     self.card_waits[ident] = (settings, info)
@@ -1502,12 +1543,16 @@ class Engine:
                 raise ValueError('El original ha cambiado desde que se añadió a la cola. Vuelve a escanear.')
             relative = Path(job['source'])
             if disc:
-                if disc['action'] == 'convert' and not self.iso_codec_enabled(json.loads(job['info'])['codec']):
+                codec = json.loads(job['info'])['codec']
+                if disc['action'] == 'convert' and not self.iso_codec_enabled(codec):
                     self.settle(ident, state='skipped', finished=time.time(),
                                 detail='Omitido: códec desactivado para ISO')
                     return
                 if disc['action'] == 'extract' and disc['multiple']:
                     relative = relative.parent / relative.stem / f"{relative.stem} - Título {disc['playlist']:05d}.mkv"
+                elif disc['action'] == 'convert' and self.iso_exclusion(codec):
+                    # Found before extracting: the cards changed after the title was queued.
+                    raise ValueError('Ninguna GPU seleccionada puede recomprimir este códec. Usa Convertir vídeo.')
                 folder = self.destination / relative.parent
                 if folder.resolve() != self.destination and self.destination not in folder.resolve().parents:
                     raise ValueError('Destino no permitido')
@@ -2274,8 +2319,9 @@ class Engine:
         """Why no engine accepts a job: a final failure, or a condition worth waiting for."""
         failures = self.route_failures.get(ident, {})
         chosen = policy.gpu_selection(settings)
-        if chosen and not gpu['backends']:
-            self.missing_cards.update(chosen)
+        absent = media.absent_encoders(settings, self.gpu, info.get('codec') if info else None)
+        if absent:
+            self.missing_cards.update(absent)
             return None, 'No se detectan las GPU elegidas para el trabajo.'
         def compatible_with(**memory):
             engines = [{**engine, **memory} for engine in gpu['backends']]
@@ -2306,14 +2352,17 @@ class Engine:
         choices = [profile for profile in self.iso_profiles() if policy.accepts_codec(profile, codec)]
         if not choices or any(profiles.operation(profile) == 'copy' for profile in choices):
             return ''
-        general = policy.gpu_selection(self.settings)
-        cards = [profile.get('gpus', general) for profile in choices]
+        choices = [self.hardware_profile(profile) for profile in choices]
+        choices = [profile for profile in choices if not self.recompression_exclusion(profile, codec)]
+        if not choices:
+            return ''
+        cards = [policy.gpu_selection(profile) for profile in choices]
+        absent = [media.absent_encoders(profile, self.gpu, codec) for profile in choices]
+        if all(absent):
+            self.missing_cards.update(*absent)
+            return 'No se detectan las GPU elegidas para el trabajo.'
         wanted = set().union(*cards)
-        engines = [engine for engine in self.gpu['backends'] if not all(cards) or media.gpu_id(engine) in wanted]
-        if engines:
-            return self.card_reason(engines)
-        self.missing_cards.update(wanted)
-        return 'No se detectan las GPU elegidas para el trabajo.'
+        return self.card_reason([engine for engine in self.gpu['backends'] if not all(cards) or media.gpu_id(engine) in wanted])
 
     def serve_iso(self):
         """An extracted title goes before queued jobs, so a long queue cannot hold it back."""

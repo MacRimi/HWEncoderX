@@ -278,6 +278,7 @@ Ein übersprungenes Video ist kein Fehler: Die Anwendung hat festgestellt, dass 
 | --- | --- |
 | Container, Eingabecodec oder Dynamikumfang deaktiviert | **Zu verarbeitende Dateien** in der Regel oder im Profil |
 | Eingabegröße oder Videobitrate der Eingabe erfüllt die Bedingung nicht | Die Grenzen unter **Größe und Bitrate der Eingabe** |
+| Keine ausgewählte GPU kann den Codec neu komprimieren | **Video konvertieren** für diesen Codec verwenden. Unter **Videocodecs der Eingabe** ist er ausgegraut. |
 | Keine Regel trifft auf die Datei zu | **Wenn keine Regel zutrifft** |
 | Entspricht bereits dem Ausgabeprofil | **Videos überspringen, die dem Profil bereits entsprechen** |
 | Die Datei enthält bereits nur die gewählten Spuren | Es gibt keine Spuren zu entfernen |
@@ -421,7 +422,7 @@ Die Einsparung hängt vom Original, seiner bisherigen Kompression, der GPU und d
 | HEVC (H.265) | Ausgewogenes Verhältnis von Größe und Kompatibilität. Nur dieser Codec erhält HDR. | Intel, AMD oder NVIDIA mit HEVC-Encoder |
 | AV1 | Stärkere Kompression, mit einer aktuellen GPU und einem aktuellen Wiedergabegerät. HDR bleibt nicht erhalten: Ein HDR-Original muss in SDR umgewandelt werden. | Intel Arc oder Core Ultra · NVIDIA RTX 40 oder neuer · AMD Radeon RX 7000 oder neuer sowie integrierte Grafik wie die Radeon 780M |
 
-HWEncoderX prüft jeden Codec mit einem echten Test und weicht nie auf die CPU aus. Kann die GPU ein Format nicht erzeugen, ist die Option deaktiviert. Viele GPUs können AV1 abspielen, aber nicht erzeugen. Dasselbe gilt für **Video neu komprimieren** bei einem AV1-Original. **GPU-Beschleunigung** zeigt für jeden Codec **Getestet** oder **Nicht verfügbar** an.
+HWEncoderX prüft jeden Codec mit einem echten Test und weicht nie auf die CPU aus. Kann die GPU ein Format nicht erzeugen, ist die Option deaktiviert. Viele GPUs können AV1 abspielen, aber nicht erzeugen. **Video neu komprimieren** behält den Codec des Originals bei: Kann die GPU ihn nicht erzeugen, gilt die Regel nicht für dieses Video und die nächste wird verwendet. Lässt keine es zu, wird es übersprungen. Zum Verarbeiten dient **Video konvertieren**. **GPU-Beschleunigung** zeigt für jeden Codec **Getestet** oder **Nicht verfügbar** an.
 
 Die GPUs des Prüfstands können kein AV1 erzeugen. Vor dem Konvertieren einer Sammlung in dieses Format empfiehlt es sich, Größe und Bild einer Szene mit **Einstellungen testen** zu prüfen.
 

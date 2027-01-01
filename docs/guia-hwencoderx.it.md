@@ -280,6 +280,7 @@ Un video ignorato non è un errore: l’applicazione ha verificato che non si de
 | --- | --- |
 | Contenitore, codec di input o gamma dinamica disattivati | **File da elaborare**, nella regola o nel profilo |
 | Dimensione o bitrate di input fuori dalla condizione | I limiti di **Dimensione e bitrate di input** |
+| Nessuna GPU selezionata può ricomprimere il codec | Usa **Converti video** per quel codec. In **Codec video di input** appare in grigio. |
 | Nessuna regola corrisponde al file | **Se nessuna regola corrisponde** |
 | Rispetta già il profilo di output | **Ignora i video che rispettano già il profilo** |
 | Il file contiene già solo le tracce scelte | Non ci sono tracce da eliminare |
@@ -423,7 +424,7 @@ Il risparmio dipende dall’originale, dalla sua compressione precedente, dalla 
 | HEVC (H.265) | Equilibrio tra dimensione e compatibilità. È l’unico che conserva l’HDR. | Intel, AMD o NVIDIA con encoder HEVC |
 | AV1 | Compressione maggiore, con una GPU e un lettore recenti. Non conserva l’HDR: un originale HDR va convertito in SDR. | Intel Arc o Core Ultra · NVIDIA RTX 40 o successiva · AMD Radeon RX 7000 o successiva, e grafica integrata come la Radeon 780M |
 
-HWEncoderX verifica ogni codec con una prova reale e non usa mai la CPU in sostituzione. Se la GPU non può creare un formato, l’opzione è disattivata. Molte GPU riproducono AV1 ma non possono crearlo. Lo stesso vale per **Ricomprimi video** con un originale AV1. **Accelerazione GPU** indica **Testato** o **Non disponibile** per ogni codec.
+HWEncoderX verifica ogni codec con una prova reale e non usa mai la CPU in sostituzione. Se la GPU non può creare un formato, l’opzione è disattivata. Molte GPU riproducono AV1 ma non possono crearlo. **Ricomprimi video** conserva il codec dell’originale: se la GPU non può crearlo, la regola non si applica a quel video e si usa la successiva. Se nessuna lo accetta, viene ignorato. Per elaborarlo, usa **Converti video**. **Accelerazione GPU** indica **Testato** o **Non disponibile** per ogni codec.
 
 Le GPU del banco di prova non creano AV1. Prima di convertire una raccolta in questo formato, controlla la dimensione e l’immagine di una scena con **Prova impostazioni**.
 

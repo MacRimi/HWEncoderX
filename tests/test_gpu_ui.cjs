@@ -368,6 +368,34 @@ assert.equal(vm.runInContext('supportsLimit({bitrate_formats:{hevc:["nv12","p010
 assert.equal(vm.runInContext('supportsCappedQuality({capped_quality_formats:{hevc:["nv12"]}},"hevc","10")',context),false);
 assert.equal(vm.runInContext('supportsCappedQuality({capped_quality_formats:{hevc:["nv12","p010le"]}},"hevc","10")',context),true);
 console.log('Optimization profile: controls adapt to copy, recompression and conversion — PASS');
+{
+  const boxes=['hevc','av1','vp9'].map(value=>({value,checked:true,disabled:false,parentElement:{title:''}}));
+  const query=context.document.querySelectorAll,gpu=context.fixture.gpu,disabled=context.fixture.disabled_gpus;
+  context.document.querySelectorAll=selector=>selector==='[data-rule="input_codecs"]'?boxes:[];
+  const A={...nvEngine,id:'nvenc',gpu_id:'pci:0a',pci_bus:'0a',codecs:['h264','hevc']},B={...A,gpu_id:'pci:0b',pci_bus:'0b',codecs:['h264','hevc','av1']};
+  const marks=(backends,{chosen=[],reserved=[],ready=true}={})=>{
+    context.fixture.gpu={...gpu,ready,backends};context.fixture.disabled_gpus=reserved;chooseGpus(...chosen);
+    vm.runInContext('state=fixture;syncInputCodecs()',context);
+    assert.ok(boxes.every(b=>b.checked && Boolean(b.parentElement.title)===b.disabled),'the saved choice is kept');
+    return boxes.filter(b=>b.disabled).map(b=>b.value).join();
+  };
+  get('backend').value='auto';
+  get('operation').value='convert';assert.equal(marks([A]),'');assert.equal(get('recompress-codecs-help').hidden,true);
+  get('operation').value='recompress';assert.equal(marks([A]),'av1,vp9');assert.equal(get('recompress-codecs-help').hidden,false);
+  assert.equal(marks([A,B]),'vp9');
+  assert.equal(marks([A,B],{chosen:['pci:0a']}),'av1,vp9');
+  // A reserved or missing card, or an unfinished check, is a wait.
+  assert.equal(marks([A,B],{reserved:['pci:0b']}),'vp9');
+  assert.equal(marks([A],{chosen:['pci:0a','pci:0b']}),'vp9');
+  assert.equal(marks([],{ready:false}),'vp9');
+  gpu.checking=true;assert.equal(marks([A]),'vp9');delete gpu.checking;
+  const signature=(operation,changes)=>{context.policyFixture={operation,gpus:['pci:0a'],...changes};return vm.runInContext('JSON.stringify(inventoryPolicy(policyFixture))',context);};
+  assert.notEqual(signature('recompress',{}),signature('recompress',{gpus:['pci:0b']}));
+  assert.equal(signature('convert',{}),signature('convert',{gpus:['pci:0b']}));
+  const before=signature('recompress',{});context.fixture.gpu={...context.fixture.gpu,checked_at:12345};assert.notEqual(before,signature('recompress',{}));
+  context.fixture.gpu=gpu;context.fixture.disabled_gpus=disabled;context.document.querySelectorAll=query;chooseGpus();
+}
+console.log('Recompression: input codecs without an encoder cannot be chosen — PASS');
 context.measuredJob={id:'measured',kind:'sample',info:{video_bitrates:{original:8100000,result:6070000,scope:'scene'}}};
 assert.match(vm.runInContext('comparisonBitrate(measuredJob,"original")',context),/8,10 Mbps/);
 assert.match(vm.runInContext('comparisonBitrate(measuredJob,"result")',context),/6,07 Mbps/);
@@ -1243,7 +1271,7 @@ process.on('exit',()=>{if(!finished){console.error('Some interface checks did no
 
   await check('Rule conditions: every box of a group can be marked or cleared at once',()=>{
     const app=openApp(multi(twins));
-    const boxes=[{checked:true},{checked:false}];
+    const boxes=[true,false].map(checked=>({checked,parentElement:{}}));
     app.selection['[data-rule="input_codecs"]']=boxes;
     const press=value=>app.get('profile-form').onclick({target:{closest:()=>({value,dataset:{ruleSelect:'input_codecs'}})}});
     press('none');assert.ok(boxes.every(box=>!box.checked));

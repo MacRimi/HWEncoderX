@@ -105,6 +105,99 @@ class ConversionRulesTests(unittest.TestCase):
         self.assertEqual(jobs['hevc.mkv']['audio_languages'], ['spa'])
         self.assertEqual(self.e.scan()['added'], 0)
 
+    def test_recompression_omits_codecs_that_no_selected_card_encodes(self):
+        def card(ident, *codecs, backend='vaapi'):
+            return {'id': backend, 'gpu_id': ident, 'name': ident, 'codecs': list(codecs)}
+        reason = 'ninguna GPU seleccionada puede recomprimir'
+        self.infos['av1.mkv'] = {**self.infos['hevc.mkv'], 'codec': 'av1'}
+        path = self.e.source/'av1.mkv'
+        path.write_bytes(b'video')
+        os.utime(path, (time.time()-60,)*2)
+        self.e.gpu = {'ready': True, 'error': '', 'backends': [card('pci:01', 'h264', 'hevc')]}
+        self.configure([rule('All', operation='recompress')], 'skip')
+        files = {f['path']: f for f in self.e.files()}
+        self.assertEqual({name for name, f in files.items() if f['excluded']}, {'av1.mkv', 'vp9.webm'})
+        self.assertIn(reason, files['av1.mkv']['reason'])
+        with self.assertRaisesRegex(ValueError, reason):
+            self.e.enqueue('av1.mkv')
+        result = self.e.scan()
+        self.assertEqual((result['added'], result['skipped'], result['errors']), (3, 2, []))
+        # A card that encodes the codec makes the same file available, unless the rule uses another card.
+        self.e.gpu['backends'].append(card('pci:02', 'h264', 'hevc', 'av1'))
+        self.assertFalse({f['path']: f for f in self.e.files()}['av1.mkv']['excluded'])
+        self.configure([rule('Old', operation='recompress', gpus=['pci:01'])], 'skip')
+        self.assertTrue({f['path']: f for f in self.e.files()}['av1.mkv']['excluded'])
+        # A missing card and a check in progress are not final, and a conversion has its own output codec.
+        for settings, ready in [({'operation': 'recompress', 'gpus': ['pci:03']}, True),
+                                ({'operation': 'recompress', 'gpus': ['pci:01']}, False), ({'operation': 'convert'}, True)]:
+            self.assertFalse(media.cannot_recompress({**DEFAULTS, **settings}, {**self.e.gpu, 'ready': ready}, 'av1'))
+
+    def test_unsupported_recompression_codec_moves_to_the_next_rule(self):
+        self.infos['hevc.mkv']['codec'] = 'av1'
+        self.e.gpu = {'ready': True, 'error': '', 'backends': [
+            {'id': 'vaapi', 'gpu_id': 'pci:01', 'name': 'card', 'codecs': ['h264', 'hevc']}]}
+        recompress, convert = rule('Recompress', operation='recompress'), rule('Convert', codec='hevc')
+        def routed(name):
+            return self.e.route_profile(self.e.source/name)[0]['_rule_name']
+        self.configure([recompress, convert], 'skip')
+        self.assertEqual([routed(name) for name in ('avc.mkv', 'hevc.mkv', 'vp9.webm')], ['Recompress', 'Convert', 'Convert'])
+        self.e.gpu['backends'][0]['codecs'].append('av1')
+        self.assertEqual(routed('hevc.mkv'), 'Recompress')
+        self.e.gpu['backends'][0]['codecs'].remove('av1')
+        self.configure([recompress], 'default')
+        self.assertEqual(routed('hevc.mkv'), 'Perfil predeterminado')
+        # A rule whose cards do not work with the general engine cannot recompress anything.
+        self.e.gpu['backends'].append({'id': 'nvenc', 'gpu_id': 'pci:02', 'name': 'other', 'codecs': ['h264', 'hevc']})
+        self.e.configure({'backend': 'nvenc'})
+        self.configure([rule('Recompress', operation='recompress', gpus=['pci:01']), convert], 'skip')
+        self.assertEqual(routed('avc.mkv'), 'Convert')
+        self.e.configure({'backend': 'auto'})
+        # Without another rule the omitted file still opens the comparison with its own profile.
+        self.configure([recompress], 'skip')
+        self.assertEqual(self.e.preview_source('hevc.mkv')['rule_name'], 'Recompress')
+
+    def test_queued_recompression_recovers_when_its_card_returns(self):
+        def card(ident, *codecs):
+            return {'id': 'vaapi', 'gpu_id': ident, 'name': ident, 'codecs': list(codecs)}
+        def queue():
+            with patch.object(self.e, 'launch') as launch:
+                self.e.dispatch_once()
+            launch.assert_not_called()
+            return next(j for j in self.e.jobs() if j['source'] == 'hevc.mkv')
+        self.infos['hevc.mkv']['codec'] = 'av1'
+        old, new = card('pci:01', 'hevc'), card('pci:02', 'hevc', 'av1')
+        self.e.gpu = {'ready': True, 'error': '', 'backends': [old]}
+        self.configure([rule('AV1', operation='recompress', input_codecs=['av1'], gpus=['pci:01', 'pci:02'])], 'skip')
+        # The chosen card that encodes the codec is missing: the job waits and the card is searched for.
+        self.assertEqual(self.e.scan()['added'], 1)
+        job = queue()
+        self.assertEqual(job['state'], 'queued')
+        self.assertEqual(self.e.missing_cards, {'pci:02'})
+        # Every chosen card is present and none encodes it: a failure that can be retried.
+        self.e.gpu['backends'] = [old, card('pci:02', 'hevc')]
+        job = queue()
+        self.assertEqual((job['state'], job['detail']),
+                         ('failed', 'Ninguna GPU seleccionada puede recomprimir este códec. Usa Convertir vídeo.'))
+        # Retrying too early keeps the failure, also when the default profile excludes the file.
+        for fallback in ('skip', 'default'):
+            self.e.configure({'input_codecs': ['h264']})
+            self.configure(self.e.routing['rules'], fallback)
+            self.assertEqual(self.e.retry_failed(), 0)
+            self.assertEqual(self.e.route_profile(self.e.source/'hevc.mkv')[0]['_rule_name'], 'AV1')
+        self.e.gpu['backends'] = [old, new]
+        self.assertEqual(self.e.retry_failed(), 1)
+
+    def test_running_gpu_check_does_not_omit_recompression(self):
+        self.infos['hevc.mkv']['codec'] = 'av1'
+        self.e.gpu = {'ready': True, 'error': '', 'backends': [
+            {'id': 'vaapi', 'gpu_id': 'pci:01', 'name': 'card', 'codecs': ['hevc']}]}
+        profile = {**DEFAULTS, 'operation': 'recompress'}
+        self.e.checking_gpu = True
+        self.assertTrue(self.e.enqueue('hevc.mkv', profile=profile))
+        # The application has no VP9 encoder, whatever the check finds.
+        with self.assertRaisesRegex(ValueError, 'ninguna GPU seleccionada'):
+            self.e.enqueue('vp9.webm', profile=profile)
+
     def test_reorder_disable_fallback_and_retry_keep_queue_snapshot(self):
         first = rule('One', input_codecs=['hevc'], quality=21)
         second = rule('Two', input_codecs=['hevc'], quality=31)

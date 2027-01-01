@@ -146,6 +146,37 @@ class IsoTests(unittest.TestCase):
         self.assertEqual(settings['resolution'], 'original')
         self.assertNotIn('input_resolution', app.Settings(input_resolution='4k').model_dump())
 
+    def test_recompression_omits_titles_before_extraction_when_no_card_encodes_them(self):
+        self.engine.gpu = {'ready': True, 'error': '', 'backends': [
+            {'id': 'vaapi', 'gpu_id': 'card', 'name': 'card', 'codecs': ['h264']}]}
+        rule = {'id': 'iso', 'name': 'iso', 'enabled': True,
+                'settings': {'input_extensions': ['.iso'], 'operation': 'recompress'}}
+        self.engine.configure_rules({'rules': [rule], 'fallback': 'skip'})
+        for title in self.titles:
+            title['codec'] = 'hevc'
+        with patch.object(iso, 'inspect', return_value=self.titles):
+            disc = self.engine.inspect_iso(self.relative)
+            self.assertFalse(any(title['convertible'] for title in disc['titles']))
+            self.assertIn('recomprimir', disc['titles'][0]['reason'])
+            result = self.engine.scan()
+            self.assertEqual((result['added'], result['skipped'], result['errors']), (0, 1, []))
+            with self.assertRaisesRegex(ValueError, 'ninguna GPU seleccionada'):
+                self.engine.enqueue_iso(self.relative, disc['fingerprint'], [801], 'convert')
+            # With a chosen card missing the titles wait, and nothing is extracted meanwhile.
+            waiting = {**rule, 'settings': {**rule['settings'], 'gpus': ['pci:01', 'pci:02']}}
+            self.engine.gpu['backends'][0]['gpu_id'] = 'pci:01'
+            self.engine.configure_rules({'rules': [waiting], 'fallback': 'skip'})
+            self.engine.enqueue_iso(self.relative, disc['fingerprint'], [801], 'convert')
+            with patch.object(self.engine, 'launch') as launch:
+                self.engine.dispatch_once()
+            launch.assert_not_called()
+            self.assertEqual(self.engine.jobs()[0]['state'], 'queued')
+            self.assertEqual(self.engine.missing_cards, {'pci:02'})
+            # A second rule that converts the codec keeps the titles available.
+            self.engine.configure_rules({'rules': [rule, {**rule, 'id': 'b', 'name': 'b', 'settings': {
+                'input_extensions': ['.iso'], 'operation': 'convert', 'codec': 'h264'}}], 'fallback': 'skip'})
+            self.assertTrue(self.engine.inspect_iso(self.relative)['titles'][0]['convertible'])
+
     def test_scans_respect_disc_manual_selection_and_stop_during_analysis(self):
         self.engine.gpu = {'ready': True, 'backends': []}
         self.engine.configure({'automatic': True, 'input_extensions': ['.iso']})

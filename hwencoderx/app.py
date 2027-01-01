@@ -339,7 +339,7 @@ def editable_settings(settings):
 def state(request: Request):
     e = request.app.state.engine
     return {'user': request.state.user, 'admins': request.app.state.admins.names(),
-            'settings': editable_settings(e.settings), 'routing': e.routing, 'perceptual_available': perceptual.available(), 'calibration':e.calibration_snapshot(), 'gpu': {**e.gpu, 'hardware': hardware.snapshot(), 'device': media.DEVICE, 'processes': hardware.sample_processes(e.process_snapshot())}, 'gpu_slots': e.gpu_slots(), 'disabled_gpus': e.control['disabled_gpus'], 'queue': e.queue_snapshot(), 'jobs': e.jobs(), 'job_counts': e.job_counts(), 'ai_configured': metadata.configured(e.providers),
+            'settings': editable_settings(e.settings), 'routing': e.routing, 'perceptual_available': perceptual.available(), 'calibration':e.calibration_snapshot(), 'gpu': {**e.gpu, 'checking': e.checking_gpu, 'hardware': hardware.snapshot(), 'device': media.DEVICE, 'processes': hardware.sample_processes(e.process_snapshot())}, 'gpu_slots': e.gpu_slots(), 'disabled_gpus': e.control['disabled_gpus'], 'queue': e.queue_snapshot(), 'jobs': e.jobs(), 'job_counts': e.job_counts(), 'ai_configured': metadata.configured(e.providers),
             'scan': e.scan_status, 'performance': {'live': e.performance_snapshot(), 'system': hardware.system_snapshot(), 'sampled_at': time.time()},
             'ai': {key: metadata.configuration(e.providers)[key] for key in ('model', 'base')},
             'telegram': telegram.status(e), 'catalog_configured': catalog.configured(), 'library_summary': library.summary(library.entries(e)),

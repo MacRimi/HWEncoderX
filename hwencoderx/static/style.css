@@ -2516,6 +2516,12 @@ select:disabled {
   margin: 0;
   accent-color: #f09759;
 }
+.option-checks label:has(input:disabled) { opacity: .4; cursor: not-allowed; }
+.option-checks input:disabled {
+  appearance: none;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+}
 .input-advanced summary {
   cursor: pointer;
   font-size: 13px;

@@ -280,6 +280,7 @@ Preskočené video nie je chyba: aplikácia zistila, že sa nemá spracovať ale
 | --- | --- |
 | Kontajner, vstupný kodek alebo dynamický rozsah je vypnutý | **Ktoré súbory spracovať** v pravidle alebo profile |
 | Veľkosť alebo dátový tok vstupu nespĺňa podmienku | Limity v časti **Veľkosť a dátový tok vstupu** |
+| Žiadna vybraná GPU nedokáže kodek znova komprimovať | Pre tento kodek použite **Konvertovať video**. V časti **Vstupné kodeky videa** je zobrazený sivou farbou. |
 | Súboru nevyhovuje žiadne pravidlo | **Ak nevyhovuje žiadne pravidlo** |
 | Už zodpovedá výstupnému profilu | **Preskočiť videá, ktoré už zodpovedajú profilu** |
 | Súbor už obsahuje len zvolené stopy | Nie sú stopy, ktoré by sa dali odstrániť |
@@ -423,7 +424,7 @@ Cieľom je zmenšiť veľkosť bez viditeľnej straty. Kvalitu možno zvoliť tr
 | HEVC (H.265) | Vyvážený pomer veľkosti a kompatibility. Ako jediný zachováva HDR. | Intel, AMD alebo NVIDIA s enkodérom HEVC |
 | AV1 | Vyššia kompresia, s novšou GPU a novším prehrávačom. HDR nezachováva: originál s HDR treba previesť na SDR. | Intel Arc alebo Core Ultra · NVIDIA RTX 40 alebo novšia · AMD Radeon RX 7000 alebo novšia a integrovaná grafika, napríklad Radeon 780M |
 
-HWEncoderX overuje každý kodek skutočným testom a nikdy ho nenahrádza výpočtom na CPU. Ak GPU nedokáže formát vytvoriť, možnosť je vypnutá. Mnohé GPU dokážu AV1 prehrať, ale nie vytvoriť. To isté platí pre **Znova komprimovať video** pri origináli AV1. **Akcelerácia GPU** zobrazuje pri každom kodeku **Otestované** alebo **Nedostupné**.
+HWEncoderX overuje každý kodek skutočným testom a nikdy ho nenahrádza výpočtom na CPU. Ak GPU nedokáže formát vytvoriť, možnosť je vypnutá. Mnohé GPU dokážu AV1 prehrať, ale nie vytvoriť. **Znova komprimovať video** zachováva kodek originálu: ak ho GPU nedokáže vytvoriť, pravidlo sa na toto video nepoužije a použije sa ďalšie. Ak mu nevyhovuje žiadne, preskočí sa. Na jeho spracovanie použite **Konvertovať video**. **Akcelerácia GPU** zobrazuje pri každom kodeku **Otestované** alebo **Nedostupné**.
 
 GPU v testovacej zostave nedokážu vytvoriť AV1. Pred konverziou zbierky do tohto formátu skontrolujte veľkosť a obraz jednej scény cez **Vyskúšať nastavenia**.
 
