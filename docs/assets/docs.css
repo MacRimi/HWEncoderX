@@ -56,6 +56,24 @@
   display: none;
 }
 
+/* Open mobile search at its final size before the input receives focus. */
+@media screen and (max-width: 59.984375em) {
+  .md-search__overlay,
+  [data-md-toggle="search"]:checked ~ .md-header .md-header__option {
+    display: none;
+  }
+
+  .md-header .md-search__inner,
+  [data-md-toggle="search"]:checked ~ .md-header .md-search__inner {
+    transform: none;
+    transition: none;
+  }
+
+  .md-search__input {
+    font-size: max(16px, .9rem);
+  }
+}
+
 /* Fit all eight languages, with scrolling for short landscape viewports. */
 .md-select:focus-within .md-select__inner,
 .md-select:hover .md-select__inner {
