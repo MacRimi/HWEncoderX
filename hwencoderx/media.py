@@ -455,7 +455,7 @@ def incompatibility_reason(settings, gpu, info=None):
         return 'No hay una GPU operativa que coincida con el dispositivo y motor seleccionados.'
     pool = [e for e in pool if settings['codec'] in e['codecs']]
     if not pool and profiles.operation(settings) == 'recompress':
-        return 'Ninguna GPU seleccionada puede recomprimir este códec. Usa Convertir vídeo.'
+        return 'Recomprimir vídeo no está disponible para este códec con la GPU seleccionada. Usa Convertir vídeo.'
     if not pool:
         return 'El códec elegido no supera la codificación con esta selección de GPU, motor y controlador.'
     if profiles.bitrate_mode(settings) and not any('bitrate_formats' not in e or

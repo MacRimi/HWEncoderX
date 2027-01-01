@@ -278,7 +278,7 @@ A skipped video is not an error: the application has checked it and found that i
 | --- | --- |
 | Container, input codec or dynamic range turned off | **Files to process**, in the rule or the profile |
 | Input size or bitrate outside the condition | The limits under **Input size and bitrate** |
-| No selected GPU can recompress the codec | Use **Convert video** for that codec. It is dimmed under **Input video codecs**. |
+| **Recompress video** is not available for the codec | Use **Convert video** for that codec. It is dimmed under **Input video codecs**. |
 | No rule matches the file | **If no rule matches** |
 | Already matches the output profile | **Skip videos that already match the profile** |
 | The file already contains only the chosen tracks | There are no tracks to remove |
@@ -422,7 +422,7 @@ Savings depend on the original, its previous compression, the GPU and the retain
 | HEVC (H.265) | Balances size and compatibility. It is the only one that preserves HDR. | Intel, AMD or NVIDIA with an HEVC encoder |
 | AV1 | Higher compression, with a recent GPU and player. It does not preserve HDR: an HDR original has to be converted to SDR. | Intel Arc or Core Ultra · NVIDIA RTX 40 or later · AMD Radeon RX 7000 or later, and integrated graphics such as the Radeon 780M |
 
-HWEncoderX checks each codec with a real test and never falls back to the CPU. If the GPU cannot create a format, the option is disabled. Many GPUs play AV1 but cannot create it. **Recompress video** keeps the codec of the original: if the GPU cannot create it, the rule does not apply to that video and the next one is used. If none accepts it, it is skipped. To process it, use **Convert video**. **GPU acceleration** shows **Tested** or **Unavailable** for each codec.
+HWEncoderX checks each codec with a real test and never falls back to the CPU. If the GPU cannot create a format, the option is disabled. Many GPUs play AV1 but cannot create it. **Recompress video** keeps the codec of the original and is available for H.264, HEVC and AV1, if the GPU can create them. With any other codec, the rule does not apply to that video and the next one is used. If none accepts it, it is skipped. To process it, use **Convert video**. **GPU acceleration** shows **Tested** or **Unavailable** for each codec.
 
 The GPUs on the test bench cannot create AV1. Before converting a collection to this format, check the size and image of a scene with **Test settings**.
 

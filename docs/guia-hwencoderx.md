@@ -278,7 +278,7 @@ Un vídeo omitido no es un error: la aplicación ha comprobado que no debe o no 
 | --- | --- |
 | Contenedor, códec de entrada o rango dinámico desactivado | **Qué archivos procesar**, en la regla o el perfil |
 | Tamaño o bitrate de entrada fuera de la condición | Los límites de **Tamaño y bitrate de entrada** |
-| Ninguna GPU seleccionada puede recomprimir el códec | Usa **Convertir vídeo** para ese códec. En **Códecs de vídeo de entrada** aparece sombreado. |
+| **Recomprimir vídeo** no está disponible para el códec | Usa **Convertir vídeo** para ese códec. En **Códecs de vídeo de entrada** aparece sombreado. |
 | Ninguna regla coincide con el archivo | **Si ninguna regla coincide** |
 | Ya cumple el perfil de salida | **Omitir vídeos que ya cumplen el perfil** |
 | El archivo ya conserva las pistas elegidas | No hay pistas que eliminar |
@@ -422,7 +422,7 @@ El ahorro depende del original, su compresión previa, la GPU y las pistas conse
 | HEVC (H.265) | Equilibrio entre tamaño y compatibilidad. Es el único que conserva el HDR. | Intel, AMD o NVIDIA con codificador HEVC |
 | AV1 | Mayor compresión, con una GPU y un reproductor recientes. No conserva el HDR: un original HDR hay que convertirlo a SDR. | Intel Arc o Core Ultra · NVIDIA RTX 40 o posterior · AMD Radeon RX 7000 o posterior, y gráficas integradas Radeon 780M y similares |
 
-HWEncoderX comprueba cada códec con una prueba real y nunca usa la CPU como sustituto. Si la GPU no puede crear un formato, la opción aparece desactivada. Muchas GPU reproducen AV1 pero no pueden crearlo. **Recomprimir vídeo** conserva el códec del original: si la GPU no puede crearlo, la regla no se aplica a ese vídeo y se usa la siguiente. Si ninguna lo admite, se omite. Para procesarlo, usa **Convertir vídeo**. **Aceleración GPU** indica **Probado** o **No disponible** para cada códec.
+HWEncoderX comprueba cada códec con una prueba real y nunca usa la CPU como sustituto. Si la GPU no puede crear un formato, la opción aparece desactivada. Muchas GPU reproducen AV1 pero no pueden crearlo. **Recomprimir vídeo** conserva el códec del original y está disponible para H.264, HEVC y AV1, si la GPU puede crearlos. Con otro códec, la regla no se aplica a ese vídeo y se usa la siguiente. Si ninguna lo admite, se omite. Para procesarlo, usa **Convertir vídeo**. **Aceleración GPU** indica **Probado** o **No disponible** para cada códec.
 
 Las GPU del banco de pruebas no crean AV1. Antes de convertir una colección a este formato, comprueba el tamaño y la imagen de una escena con **Probar ajustes**.
 

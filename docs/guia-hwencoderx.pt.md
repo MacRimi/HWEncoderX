@@ -280,7 +280,7 @@ Um vídeo ignorado não é um erro: a aplicação verificou que não deve ou nã
 | --- | --- |
 | Contentor, codec de entrada ou gama dinâmica desativados | **Ficheiros a processar**, na regra ou no perfil |
 | Tamanho ou taxa de bits de entrada fora da condição | Os limites de **Tamanho e taxa de bits de entrada** |
-| Nenhuma GPU selecionada pode recomprimir o codec | Use **Converter vídeo** para esse codec. Em **Codecs de vídeo de entrada** aparece esbatido. |
+| **Recomprimir vídeo** não está disponível para o codec | Use **Converter vídeo** para esse codec. Em **Codecs de vídeo de entrada** aparece esbatido. |
 | Nenhuma regra corresponde ao ficheiro | **Se nenhuma regra corresponder** |
 | Já cumpre o perfil de saída | **Ignorar vídeos que já cumprem o perfil** |
 | O ficheiro já contém apenas as faixas escolhidas | Não há faixas para eliminar |
@@ -424,7 +424,7 @@ A poupança depende do original, da sua compressão anterior, da GPU e das faixa
 | HEVC (H.265) | Equilíbrio entre tamanho e compatibilidade. É o único que conserva o HDR. | Intel, AMD ou NVIDIA com codificador HEVC |
 | AV1 | Maior compressão, com uma GPU e um leitor recentes. Não conserva o HDR: um original HDR tem de ser convertido para SDR. | Intel Arc ou Core Ultra · NVIDIA RTX 40 ou posterior · AMD Radeon RX 7000 ou posterior, e gráficos integrados como a Radeon 780M |
 
-O HWEncoderX verifica cada codec com um teste real e nunca usa a CPU em substituição. Se a GPU não puder criar um formato, a opção aparece desativada. Muitas GPU reproduzem AV1 mas não o podem criar. **Recomprimir vídeo** mantém o codec do original: se a GPU não o puder criar, a regra não se aplica a esse vídeo e é usada a seguinte. Se nenhuma o aceitar, é ignorado. Para o processar, use **Converter vídeo**. **Aceleração GPU** indica **Testado** ou **Não disponível** para cada codec.
+O HWEncoderX verifica cada codec com um teste real e nunca usa a CPU em substituição. Se a GPU não puder criar um formato, a opção aparece desativada. Muitas GPU reproduzem AV1 mas não o podem criar. **Recomprimir vídeo** mantém o codec do original e está disponível para H.264, HEVC e AV1, se a GPU os puder criar. Com outro codec, a regra não se aplica a esse vídeo e é usada a seguinte. Se nenhuma o aceitar, é ignorado. Para o processar, use **Converter vídeo**. **Aceleração GPU** indica **Testado** ou **Não disponível** para cada codec.
 
 As GPU da bancada de testes não criam AV1. Antes de converter uma coleção para este formato, verifique o tamanho e a imagem de uma cena com **Testar definições**.
 

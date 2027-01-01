@@ -157,10 +157,10 @@ class IsoTests(unittest.TestCase):
         with patch.object(iso, 'inspect', return_value=self.titles):
             disc = self.engine.inspect_iso(self.relative)
             self.assertFalse(any(title['convertible'] for title in disc['titles']))
-            self.assertIn('recomprimir', disc['titles'][0]['reason'])
+            self.assertIn('Recomprimir vídeo', disc['titles'][0]['reason'])
             result = self.engine.scan()
             self.assertEqual((result['added'], result['skipped'], result['errors']), (0, 1, []))
-            with self.assertRaisesRegex(ValueError, 'ninguna GPU seleccionada'):
+            with self.assertRaisesRegex(ValueError, 'Recomprimir vídeo no está disponible'):
                 self.engine.enqueue_iso(self.relative, disc['fingerprint'], [801], 'convert')
             # With a chosen card missing the titles wait, and nothing is extracted meanwhile.
             waiting = {**rule, 'settings': {**rule['settings'], 'gpus': ['pci:01', 'pci:02']}}

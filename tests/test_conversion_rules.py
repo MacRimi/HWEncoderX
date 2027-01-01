@@ -108,7 +108,7 @@ class ConversionRulesTests(unittest.TestCase):
     def test_recompression_omits_codecs_that_no_selected_card_encodes(self):
         def card(ident, *codecs, backend='vaapi'):
             return {'id': backend, 'gpu_id': ident, 'name': ident, 'codecs': list(codecs)}
-        reason = 'ninguna GPU seleccionada puede recomprimir'
+        reason = 'Recomprimir vídeo no está disponible'
         self.infos['av1.mkv'] = {**self.infos['hevc.mkv'], 'codec': 'av1'}
         path = self.e.source/'av1.mkv'
         path.write_bytes(b'video')
@@ -177,7 +177,7 @@ class ConversionRulesTests(unittest.TestCase):
         self.e.gpu['backends'] = [old, card('pci:02', 'hevc')]
         job = queue()
         self.assertEqual((job['state'], job['detail']),
-                         ('failed', 'Ninguna GPU seleccionada puede recomprimir este códec. Usa Convertir vídeo.'))
+                         ('failed', 'Recomprimir vídeo no está disponible para este códec con la GPU seleccionada. Usa Convertir vídeo.'))
         # Retrying too early keeps the failure, also when the default profile excludes the file.
         for fallback in ('skip', 'default'):
             self.e.configure({'input_codecs': ['h264']})
@@ -195,7 +195,7 @@ class ConversionRulesTests(unittest.TestCase):
         self.e.checking_gpu = True
         self.assertTrue(self.e.enqueue('hevc.mkv', profile=profile))
         # The application has no VP9 encoder, whatever the check finds.
-        with self.assertRaisesRegex(ValueError, 'ninguna GPU seleccionada'):
+        with self.assertRaisesRegex(ValueError, 'Recomprimir vídeo no está disponible'):
             self.e.enqueue('vp9.webm', profile=profile)
 
     def test_reorder_disable_fallback_and_retry_keep_queue_snapshot(self):

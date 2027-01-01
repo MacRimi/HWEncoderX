@@ -1326,7 +1326,7 @@ const fileActive = f => ["queued", "running"].includes(f.job?.state);
 const fileIncident = f => ["failed", "cancelled", "interrupted"].includes(f.job?.state);
 const fileSkipped = f => f.job?.state === "skipped";
 const fileCanProcess = f => f.stable && !fileActive(f) && !fileRequests.has(f.path) && (!f.excluded || f.manual_repeat);
-const fileCanPreview = f => f.stable && (!f.excluded || f.manual_repeat || ["Omitido: ya cumple el perfil de salida", "Omitido: el archivo ya conserva las pistas elegidas", "Omitido: ninguna GPU seleccionada puede recomprimir este códec. Usa Convertir vídeo."].includes(f.reason));
+const fileCanPreview = f => f.stable && (!f.excluded || f.manual_repeat || ["Omitido: ya cumple el perfil de salida", "Omitido: el archivo ya conserva las pistas elegidas", "Omitido: Recomprimir vídeo no está disponible para este códec con la GPU seleccionada. Usa Convertir vídeo."].includes(f.reason));
 function renderFilesSummary() {
   const processed = files.filter(f => f.completed_count > 0).length;
   const available = files.filter(f => fileCanProcess(f) && !fileSkipped(f)).length;

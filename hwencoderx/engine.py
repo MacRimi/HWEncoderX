@@ -381,7 +381,7 @@ class Engine:
         """A running check may still validate the codec, so until it ends the job can be queued."""
         gpu = {**self.gpu, 'ready': self.gpu['ready'] and not self.checking_gpu}
         if media.cannot_recompress(profile, gpu, codec):
-            return 'Omitido: ninguna GPU seleccionada puede recomprimir este códec. Usa Convertir vídeo.'
+            return 'Omitido: Recomprimir vídeo no está disponible para este códec con la GPU seleccionada. Usa Convertir vídeo.'
         return None
 
     def exclusion(self, path, profile, info=None):
@@ -1552,7 +1552,7 @@ class Engine:
                     relative = relative.parent / relative.stem / f"{relative.stem} - Título {disc['playlist']:05d}.mkv"
                 elif disc['action'] == 'convert' and self.iso_exclusion(codec):
                     # Found before extracting: the cards changed after the title was queued.
-                    raise ValueError('Ninguna GPU seleccionada puede recomprimir este códec. Usa Convertir vídeo.')
+                    raise ValueError('Recomprimir vídeo no está disponible para este códec con la GPU seleccionada. Usa Convertir vídeo.')
                 folder = self.destination / relative.parent
                 if folder.resolve() != self.destination and self.destination not in folder.resolve().parents:
                     raise ValueError('Destino no permitido')
